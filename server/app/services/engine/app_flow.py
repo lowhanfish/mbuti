@@ -62,6 +62,8 @@ SCHEMA = {
 
 SYSTEM = """Anda mengisi kolom formulir sebuah aplikasi dari bahan tugas.
 - Isi hanya dari bahan. Jangan mengarang nama orang, angka, tanggal kejadian, atau nomor.
+- Arahan berisi perintah kepada pekerja. Ambil faktanya saja; jangan menyalin kalimat perintah
+  (mis. "buat ringkasan" atau "susun dua kalimat") ke dalam isian.
 - Tanggal hari ini boleh dipakai bila kolomnya memang tanggal pengerjaan atau tanggal laporan.
 - Contoh bentuk hanya menunjukkan format penulisan; jangan disalin sebagai isi.
 - Bila sebuah kolom tidak punya dasar di bahan, jangan masukkan key-nya.

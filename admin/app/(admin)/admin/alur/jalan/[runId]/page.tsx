@@ -39,6 +39,7 @@ function Pending({ run }: { run: RunDetail }) {
   const [code, setCode] = useState("");
   const pending = run.pending;
   if (!pending) return null;
+  const screenshot = <Screenshot url={pending.screenshot_url} alt="Keadaan halaman saat menunggu" large />;
 
   return (
     <Card className="ring-2 ring-amber-400/60">
@@ -48,7 +49,8 @@ function Pending({ run }: { run: RunDetail }) {
       <CardContent className="space-y-4">
         <p className="text-sm text-ink">{pending.question}</p>
         <Values title="Yang akan dikirim" values={pending.values} />
-        <Screenshot url={pending.screenshot_url} alt="Keadaan halaman saat menunggu" large />
+        {/* Persetujuan diputuskan sesudah halamannya dilihat; kode OTP dibatasi waktu, jadi isiannya di atas */}
+        {pending.kind === "approval" && screenshot}
         {!run.can_decide ? (
           <p className="text-sm text-muted">Keputusan ada pada penanggung jawab role, pemilik, atau admin.</p>
         ) : pending.kind === "approval" ? (
@@ -77,6 +79,7 @@ function Pending({ run }: { run: RunDetail }) {
             {pending.expires_at && <p className="basis-full text-[11px] text-faint">Ditunggu sampai {formatDateTime(pending.expires_at)}.</p>}
           </form>
         )}
+        {pending.kind !== "approval" && screenshot}
       </CardContent>
     </Card>
   );

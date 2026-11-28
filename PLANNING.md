@@ -1,6 +1,6 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 29 November 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; uji dari halaman aplikasi terhadap backend asli menunggu sesi perbaikan.
+Diperbarui: 29 November 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
@@ -1212,6 +1212,29 @@ desktop dan ponsel tidak termasuk.
 4. Ulangi dengan aplikasi tiruan `--berubah` (perbaikan otomatis) dan `--kode sms` (memasukkan OTP)
 5. Buat tugas dan tugas rutin yang memakai alur itu, lalu putuskan dari halaman Persetujuan
 6. Aplikasi web sungguhan: hanya dengan akun uji dan data contoh, sesudah ketentuan aplikasinya diperiksa
+
+**Hasil uji dari halaman, 29 November 2026** (tanpa akun pengguna: backend, worker, dan halaman terpisah di
+`127.0.0.1`, database sementara `mbuti_uji_test` dengan akun uji acak, aplikasi tiruan lokal; sesudahnya database dan
+isinya dihapus):
+
+- Lulus: aktifkan dua langkah (QR dan kunci manual tampil), kode salah ditolak, masuk dengan kode cadangan; simpan
+  akun di brankas; ajari alur (Gemini, 9 langkah, 42 detik), setujui, jalankan, setujui kirim, nomor bukti terbaca;
+  sesi masuk dipakai ulang
+- Lulus: aplikasi mendadak meminta kode SMS dianggap tampilan berubah, perbaikan otomatis meminta kode dari pemilik,
+  versi 2 menunggu diperiksa; kode SMS saat memutar ulang; membebaskan persetujuan kirim sesudah 3 putaran berhasil
+- Lulus: tugas beralur sampai selesai (isian disusun model, persetujuan kirim di halaman tugas); tugas rutin beralur
+  yang dibebaskan, lewat "Jalankan sekarang", selesai tanpa persetujuan kirim; email pemberitahuan muncul di log
+- Diperbaiki: penutup kolom rahasia di tangkapan layar berwarna merah muda menyala (kini abu-abu); isian kode OTP
+  tersembunyi di bawah tangkapan layar (kini di atasnya); isian alur dari model ikut menyalin kalimat perintah arahan
+  (petunjuk ditambah, diuji satu panggilan); halaman tugas rutin tidak menyebut alur yang dipakai
+- Pengamatan, belum diubah: satu sambungan ke database Neon putus saat langkah tugas berjalan; tugas dipulihkan
+  otomatis, tetapi baru sekitar 11 menit kemudian
+- Gemini: 27 panggilan `gemini-3.5-flash-lite`, sekitar Rp221
+- Belum diuji dari halaman: `--berubah` (tercakup tes peramban), menolak persetujuan, mengubah dan menghapus akun
+  brankas, mematikan dua langkah, email sungguhan
+
+Yang tersisa untuk pengguna: butir 1 (pindai QR dengan ponsel sendiri) dan butir 6; butir 2–5 boleh diulang dengan
+akun sendiri bila ingin melihatnya langsung.
 
 #### Pertanyaan terbuka fase E
 

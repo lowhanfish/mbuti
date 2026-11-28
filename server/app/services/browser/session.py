@@ -148,6 +148,8 @@ class Session:
                     self.page.locator("input[type=password]"),
                     self.page.locator("[data-mbuti-secret]"),
                 ],
+                # Warna bawaan merah muda menyala terlihat seperti galat tampilan
+                mask_color="#4b5563",
                 timeout=settings.BROWSER_TIMEOUT_MS,
             )
         except PlaywrightError:

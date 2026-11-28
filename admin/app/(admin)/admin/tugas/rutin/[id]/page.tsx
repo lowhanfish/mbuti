@@ -59,6 +59,7 @@ function ScheduleDetailView() {
                 {s.entry_agent.name} · {s.entry_agent.title}
               </Badge>
               <Badge size="sm">{formatRupiah(s.budget_limit)} per putaran</Badge>
+              {s.flow_id && <Badge size="sm">Alur aplikasi: {s.flow_name || "sudah dihapus"}</Badge>}
             </div>
             <h2 className="text-2xl font-extrabold text-ink tracking-tight">{s.title}</h2>
             <p className="text-sm font-semibold text-ink">{s.rule_text}</p>
