@@ -1233,8 +1233,11 @@ isinya dihapus):
 - Belum diuji dari halaman: `--berubah` (tercakup tes peramban), menolak persetujuan, mengubah dan menghapus akun
   brankas, mematikan dua langkah, email sungguhan
 
-Yang tersisa untuk pengguna: butir 1 (pindai QR dengan ponsel sendiri) dan butir 6; butir 2–5 boleh diulang dengan
-akun sendiri bila ingin melihatnya langsung.
+Butir 1: pengguna mengaktifkan verifikasi dua langkah di akunnya (29 November 2026; tampil aktif dengan 8 kode
+cadangan, tombol "Tambah akun" di Brankas terbuka). Keluar lalu masuk lagi dengan kode belum diperiksa.
+
+Yang tersisa: butir 6. Butir 2–5 boleh diulang dengan akun sendiri bila ingin melihatnya langsung; datanya akan
+tersimpan di database `mbuti`.
 
 #### Pertanyaan terbuka fase E
 
