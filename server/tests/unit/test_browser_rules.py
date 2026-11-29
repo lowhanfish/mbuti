@@ -6,6 +6,7 @@ import pytest
 
 from app.core.config import settings
 from app.services.browser.network import (
+    RequestGate,
     connect_first,
     is_public,
     local_targets,
@@ -92,6 +93,23 @@ async def test_proxy_tries_the_next_address_when_one_does_not_answer():
         writer.close()
     with pytest.raises(OSError):
         await connect_first(["127.0.0.1"], port)
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("ws://localhost:3000/_next/hmr?id=1", True),
+        ("ws://localhost:3000/_next/webpack-hmr", True),
+        ("ws://localhost:3000/soket", False),
+        ("ws://localhost:3999/_next/hmr", False),
+        ("wss://app.test/_next/hmr", False),
+    ],
+)
+def test_only_the_local_dev_server_socket_is_opened(url, allowed, monkeypatch):
+    gate = RequestGate(frozenset({"http://localhost:3000", "https://app.test"}))
+    assert gate.is_dev_socket(url) is allowed
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    assert gate.is_dev_socket(url) is False
 
 
 @pytest.mark.parametrize(

@@ -415,7 +415,7 @@ async def open_session(
             context.set_default_timeout(settings.BROWSER_TIMEOUT_MS)
             gate = RequestGate(creds.origins)
             await context.route("**/*", gate.handle)
-            await context.route_web_socket("**/*", gate.refuse_socket)
+            await context.route_web_socket("**/*", gate.handle_socket)
             context.on("response", gate.saw_response)
             context.on("request", gate.started)
             context.on("requestfinished", gate.ended)

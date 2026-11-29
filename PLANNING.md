@@ -1263,6 +1263,12 @@ terbaca dan diminta berhenti, dan bagian utama halaman (`main`, `role=list/table
 MBUTI bukan tabel. Sesudahnya: belajar 40 detik (6 langkah), putaran 22 detik, isi halaman Tugas terbaca. Di akun
 pengguna belum dijalankan: perlu pengguna masuk dan mengetik kode verifikasi saat menyimpan akun di brankas.
 
+**Di akun pengguna** (29 November 2026): akun uji Pemantau diundang dan disimpan di brankas role Fendy. Belajar pertama
+gagal karena halaman masuk server pengembang Next.js tidak pernah aktif di peramban role: ia menunggu sambungan
+pembaruan `/_next/hmr`, sedangkan semua WebSocket ditolak. Kini sambungan itu saja yang dibuka, hanya di luar produksi,
+hanya ke aplikasi terdaftar di komputer sendiri, dan satu arah (pesan dari halaman dibuang). Belajar kedua ditolak
+karena kata sandi di brankas tidak cocok dengan akun uji; diisi ulang.
+
 #### Pertanyaan terbuka fase E
 
 1. Cara isolasi ruang kerja tanpa Docker (sandbox tingkat sistem operasi atau layanan sandbox terpisah).

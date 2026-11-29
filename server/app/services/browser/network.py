@@ -23,6 +23,9 @@ READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 BUFFER = 65536
 HEADER_LIMIT = 65536
 CONNECT_SECONDS = 5
+# Server pengembang Next.js baru mengaktifkan halaman bila sambungan pembaruan ini terbuka
+DEV_SOCKET_PATHS = {"/_next/hmr", "/_next/webpack-hmr"}
+LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 FORBIDDEN = b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
 
@@ -238,6 +241,21 @@ class RequestGate:
         ):
             self.failed_status = response.status
 
-    async def refuse_socket(self, socket_route) -> None:
+    def is_dev_socket(self, url: str) -> bool:
+        """Hanya di luar produksi, ke aplikasi terdaftar di komputer ini sendiri."""
+        parts = urlsplit(url)
+        return (
+            settings.APP_ENV != "production"
+            and request_origin(url) in self.origins
+            and parts.hostname in LOOPBACK_HOSTS
+            and parts.path in DEV_SOCKET_PATHS
+        )
+
+    async def handle_socket(self, socket_route) -> None:
         # WebSocket bisa mengubah data tanpa terlihat penjaga; belum didukung
-        await socket_route.close()
+        if not self.is_dev_socket(socket_route.url):
+            await socket_route.close()
+            return
+        socket_route.connect_to_server()
+        # Satu arah: pesan dari halaman dibuang, tidak diteruskan ke aplikasi
+        socket_route.on_message(lambda _: None)
