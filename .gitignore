@@ -31,3 +31,6 @@ server/.vault-key
 
 # Keadaan pemberitahuan pemantauan
 server/.periksa-status.json
+
+# Akun uji lokal untuk alur aplikasi (E4)
+server/.akun-uji-alur
