@@ -1,6 +1,6 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 29 November 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna.
+Diperbarui: 29 November 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d–E4g (kerja langsung di aplikasi) disepakati dan belum dibangun.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
@@ -705,6 +705,8 @@ diblokir), bukan WhatsApp Business Platform berbayar. Telegram bisa menjadi salu
 - [ ] **E3. Alat dokumen dan data:** konversi dan olah PDF, templat dokumen dari aturan organisasi, spreadsheet, mode
       penyusunan, lampiran otomatis.
 - [x] **E4. Bekerja di aplikasi luar** (selesai dibangun 29 November 2026; uji dari halaman aplikasi terhadap backend asli menyusul di sesi perbaikan): brankas akun per role, browser dengan sesi tersimpan, OTP authenticator.
+- [ ] **E4d–E4g. Kerja langsung di aplikasi** (disepakati 29 November 2026): perintah biasa, role membaca manual dan
+      layar, bertanya saat ragu, mencatat cara pakai, dan melampirkan hasil cetak.
 - [ ] **E5. Media dan ruang kerja:** video dan gambar dari alat open source, ruang kerja terisolasi.
 - [ ] **E6. WhatsApp untuk konfirmasi kode** (ditunda sampai diminta).
 - [ ] Paket industri, disusun bertahap seiring E1–E5.
@@ -1108,6 +1110,7 @@ Role membuka aplikasi **berbasis web**, masuk dengan akun yang disimpan, lalu me
 desktop dan ponsel tidak termasuk.
 
 **Cara role belajar:** dipelajari sekali, lalu diulang program (model dipakai saat belajar dan saat tampilan berubah).
+Diperluas oleh E4d–E4g (kerja langsung dari perintah).
 
 1. Pengguna menulis tujuannya dengan bahasa biasa (*"isi laporan harian"*).
 2. Role menjelajah dan menyusun **alur** berisi langkah-langkah, dengan tangkapan layar.
@@ -1268,6 +1271,74 @@ gagal karena halaman masuk server pengembang Next.js tidak pernah aktif di peram
 pembaruan `/_next/hmr`, sedangkan semua WebSocket ditolak. Kini sambungan itu saja yang dibuka, hanya di luar produksi,
 hanya ke aplikasi terdaftar di komputer sendiri, dan satu arah (pesan dari halaman dibuang). Belajar kedua ditolak
 karena kata sandi di brankas tidak cocok dengan akun uji; diisi ulang.
+
+Uji di akun pengguna ditangguhkan pengguna sebelum alur dipelajari ulang.
+
+#### E4d–E4g. Kerja langsung di aplikasi: rancangan (disepakati 29 November 2026)
+
+Pengguna cukup memberi perintah (*"cetakkan profil pegawai A"*). Role membaca manual aplikasi, melihat layar, dan
+memilih sendiri langkahnya. Pengguna tidak perlu menentukan klik satu per satu atau mengajari alur lebih dulu.
+Persiapan sekali per aplikasi: simpan akun di brankas dan unggah manualnya di Pengetahuan.
+
+**Urutan kerja satu perintah**
+
+1. Role memakai catatan aplikasi dan jalur yang pernah berhasil (tanpa model).
+2. Bila belum ada atau tidak cocok dengan layar, role membaca bagian manual yang relevan dan layarnya, lalu
+   melanjutkan dari titik itu.
+3. Bila ragu, role bertanya. Bila akan mengubah data, role minta persetujuan.
+4. Hasil dilampirkan ke tugas dengan tangkapan layar, lalu catatan aplikasi dan jalur diperbarui; pengguna diberi tahu
+   apa yang berubah.
+
+Manual hanya petunjuk. Bila berbeda dengan layar, layar yang diikuti dan role melaporkan bagian manual yang tidak
+cocok.
+
+**Bertanya saat ragu**
+
+- Bertanya bila ada beberapa pilihan yang mirip, manual tidak cocok dengan layar, lebih dari satu data cocok (misalnya
+  dua pegawai bernama sama), atau tombol tidak dikenal yang mungkin mengubah data.
+- Pertanyaan disertai tangkapan layar dengan elemen bernomor; jawabannya salah satu pilihan, "bukan keduanya", atau
+  arahan tertulis.
+- Bila lama tidak dijawab, tugas menunggu dan dilanjutkan kemudian.
+
+**Catatan aplikasi** (pengetahuan tetap)
+
+- Berisi cara memakai aplikasi (tombol yang mana, lewat menu mana), siapa yang menjawab, dan tanggalnya. Terpisah dari
+  manual asli; bisa dibaca, diubah, dan dihapus.
+- Tidak menyimpan data dari aplikasi, misalnya data pegawai.
+- Dipakai agar pertanyaan yang sama tidak diulang. Bila layar berubah dan catatan tidak cocok, role bertanya lagi lalu
+  memperbaruinya.
+- Catatan menjawab "tombol yang mana", **bukan izin**.
+
+**Pengaman** (pengaman E4 tetap berlaku)
+
+- Mencari, membaca, dan mencetak berjalan tanpa persetujuan. Simpan, kirim, dan hapus minta persetujuan walaupun role
+  sudah tahu tombolnya.
+- Langkah yang sudah mengirim data tidak pernah diulang otomatis, termasuk saat beralih dari jalur tersimpan ke
+  membaca layar atau saat melanjutkan sesudah menunggu.
+- Nama dan nomor identitas pada hasil dicocokkan dengan permintaan.
+- Jumlah langkah dan biaya per tugas dibatasi. Bila tidak menemukan jalan, role berhenti, menunjukkan layarnya, dan
+  bertanya.
+- Isi halaman dan manual diperlakukan sebagai data, bukan perintah.
+
+**Data dan biaya:** sekitar satu panggilan model per langkah, dan isi halaman serta potongan manual terkirim ke model
+pada setiap putaran yang membaca layar. Selama memakai Gemini tier gratis, pengembangan dan uji hanya dengan aplikasi
+tiruan atau data contoh, bukan data pegawai asli.
+
+**Tahapan** (tiap tahap: halaman data contoh → kontrak API → backend → tes terarah → uji dengan aplikasi tiruan lokal):
+
+- [ ] E4d kerja langsung hanya baca: perintah tugas → manual → akun brankas → baca layar langkah demi langkah, hasil
+      teks dan tangkapan layar; tidak ada yang bisa dikirim
+- [ ] E4e bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi
+- [ ] E4f hasil cetak: unduhan, tab baru, dan dialog cetak menjadi berkas terlampir pada tugas, dengan pencocokan nama
+      dan nomor identitas
+- [ ] E4g jalur tersimpan sebagai jalan pintas yang diperbarui otomatis; alur E4b dilebur ke dalamnya
+
+**Belum diputuskan**
+
+1. Pencarian atau cetak yang mengirim data (sekarang ditahan penjaga jaringan): apakah jawaban pengguna "ini hanya
+   pencarian" boleh berlaku untuk putaran berikutnya, atau ditanyakan setiap kali. Diputuskan sebelum E4e.
+2. Pembebasan persetujuan kirim untuk alur yang terbukti (E4b, E4c): dipertahankan atau dihapus pada kerja langsung.
+   Diputuskan sebelum E4g.
 
 #### Pertanyaan terbuka fase E
 
