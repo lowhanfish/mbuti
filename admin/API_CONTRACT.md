@@ -173,9 +173,10 @@ export interface AuthDataResponse {
   sandi). Kata sandi benar tetapi akun atau keanggotaan nonaktif: `403`.
 - Batas laju login: 20 percobaan per menit per alamat, dan 5 kegagalan per 5 menit untuk satu email dari satu
   alamat (`429`). Bila Redis mati, login dijawab `503`.
-- Cookie: `access_token` (15 menit) dan `refresh_token` (14 hari, hanya dikirim ke `/api/v1/auth`) HttpOnly;
-  `csrf_token` terbaca frontend. Semuanya `SameSite=Lax`, dan `Secure` di produksi. `data.csrf_token` juga dikirim
-  saat login.
+- Cookie: `mbuti_access` (15 menit) dan `mbuti_refresh` (14 hari, hanya dikirim ke `/api/v1/auth`) HttpOnly;
+  `mbuti_csrf` terbaca frontend. Semuanya `SameSite=Lax`, dan `Secure` di produksi. `data.csrf_token` juga dikirim
+  saat login. Namanya berawalan karena peramban tidak memisahkan cookie antar-port: nama umum ditimpa aplikasi lain
+  di host yang sama.
 - Token refresh diganti tiap dipakai. Token lama yang dipakai lagi setelah 10 detik mencabut seluruh sesi.
 - Logout tetap berhasil walau token akses sudah kedaluwarsa. Menonaktifkan atau mengeluarkan anggota mengakhiri
   sesinya.

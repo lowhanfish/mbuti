@@ -38,13 +38,13 @@ async def test_login_sets_cookies_and_returns_profile(application, world):
         assert data["user"]["access_role"] == "owner"
         assert data["user"]["organization"]["slug"] == "org-uji-a"
         assert data["user"]["created_at"].endswith("Z")
-        assert data["csrf_token"] == client.cookies["csrf_token"]
+        assert data["csrf_token"] == client.cookies["mbuti_csrf"]
 
         cookies = {c.split("=")[0]: c.lower() for c in response.headers.get_list("set-cookie")}
-        assert "httponly" in cookies["access_token"] and "samesite=lax" in cookies["access_token"]
-        assert "httponly" in cookies["refresh_token"]
-        assert "path=/api/v1/auth" in cookies["refresh_token"]
-        assert "httponly" not in cookies["csrf_token"]
+        assert "httponly" in cookies["mbuti_access"] and "samesite=lax" in cookies["mbuti_access"]
+        assert "httponly" in cookies["mbuti_refresh"]
+        assert "path=/api/v1/auth" in cookies["mbuti_refresh"]
+        assert "httponly" not in cookies["mbuti_csrf"]
 
         me = await client.get(ME)
         assert me.json()["data"]["user"]["email"] == "a_owner@uji.test"
@@ -123,7 +123,7 @@ async def test_repeated_failures_are_blocked(application, world):
 async def test_me_requires_a_valid_token(application, world):
     async with new_client(application) as client:
         assert (await client.get(ME)).status_code == 401
-        client.cookies.set("access_token", "bukan-token")
+        client.cookies.set("mbuti_access", "bukan-token")
         response = await client.get(ME)
 
     assert response.status_code == 401
@@ -155,19 +155,19 @@ async def _age_rotations(world) -> None:
 
 async def test_refresh_rotates_token_and_reuse_revokes_session(application, world, sign_in):
     client = await sign_in("a_owner")
-    old = client.cookies["refresh_token"]
-    csrf = client.cookies["csrf_token"]
+    old = client.cookies["mbuti_refresh"]
+    csrf = client.cookies["mbuti_csrf"]
 
     response = await client.post(REFRESH)
     assert response.status_code == 200, response.text
-    assert client.cookies["refresh_token"] != old
-    assert client.cookies["csrf_token"] == csrf
+    assert client.cookies["mbuti_refresh"] != old
+    assert client.cookies["mbuti_csrf"] == csrf
     assert (await client.get(ME)).status_code == 200
 
     await _age_rotations(world)
     async with new_client(application) as thief:
-        thief.cookies.set("refresh_token", old)
-        thief.cookies.set("csrf_token", csrf)
+        thief.cookies.set("mbuti_refresh", old)
+        thief.cookies.set("mbuti_csrf", csrf)
         reused = await thief.post(REFRESH, headers={"X-CSRF-Token": csrf})
 
     assert reused.status_code == 401
@@ -178,37 +178,46 @@ async def test_refresh_rotates_token_and_reuse_revokes_session(application, worl
 
 async def test_second_tab_within_grace_period_keeps_session(application, sign_in):
     client = await sign_in("a_owner")
-    old = client.cookies["refresh_token"]
-    csrf = client.cookies["csrf_token"]
+    old = client.cookies["mbuti_refresh"]
+    csrf = client.cookies["mbuti_csrf"]
     assert (await client.post(REFRESH)).status_code == 200
 
     async with new_client(application) as second_tab:
-        second_tab.cookies.set("refresh_token", old)
-        second_tab.cookies.set("csrf_token", csrf)
+        second_tab.cookies.set("mbuti_refresh", old)
+        second_tab.cookies.set("mbuti_csrf", csrf)
         response = await second_tab.post(REFRESH, headers={"X-CSRF-Token": csrf})
         assert response.status_code == 200
-        assert "access_token" in second_tab.cookies
+        assert "mbuti_access" in second_tab.cookies
 
+    assert (await client.post(REFRESH)).status_code == 200
+
+
+async def test_cookies_of_another_app_on_the_same_host_do_not_end_the_session(sign_in):
+    client = await sign_in("a_owner")
+    for name in ("access_token", "refresh_token", "csrf_token"):
+        client.cookies.set(name, "milik-aplikasi-lain")
+
+    assert (await client.get(ME)).status_code == 200
     assert (await client.post(REFRESH)).status_code == 200
 
 
 async def test_logout_revokes_the_session(application, sign_in):
     client = await sign_in("a_owner")
-    access = client.cookies["access_token"]
+    access = client.cookies["mbuti_access"]
 
     response = await client.post(LOGOUT)
     assert response.status_code == 200
-    assert "access_token" not in client.cookies
+    assert "mbuti_access" not in client.cookies
 
     # Token akses lama yang disalin tidak berlaku lagi
     async with new_client(application) as copy:
-        copy.cookies.set("access_token", access)
+        copy.cookies.set("mbuti_access", access)
         assert (await copy.get(ME)).status_code == 401
 
 
 async def test_logout_works_after_access_token_is_gone(world, sign_in):
     client = await sign_in("a_owner")
-    client.cookies.delete("access_token")
+    client.cookies.delete("mbuti_access")
 
     assert (await client.post(LOGOUT)).status_code == 200
     async with world.sessions() as session:

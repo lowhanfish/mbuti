@@ -169,7 +169,7 @@ async def sign_in(
             "/api/v1/auth/login", json={"email": world.email(name), "password": PASSWORD}
         )
         assert response.status_code == 200, response.text
-        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
+        client.headers["X-CSRF-Token"] = client.cookies["mbuti_csrf"]
         return client
 
     yield factory

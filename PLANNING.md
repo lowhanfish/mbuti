@@ -1251,6 +1251,12 @@ Di brankas: alamat masuk `http://localhost:3000/login`, alamat lain `http://loca
 akses terendah, bukan pemilik: role yang memegang akun pemilik bisa menekan tombol persetujuan miliknya sendiri
 sesudah disetujui. Isi halaman yang dibuka saat belajar terkirim ke Gemini tier gratis.
 
+**Keluar sendiri sekitar tiap 15 menit** (ditemukan dan diperbaiki 29 November 2026). Peramban tidak memisahkan cookie
+antar-port, dan proyek lain di `localhost` memakai nama yang sama (`access_token`, `refresh_token`, `csrf_token`),
+sehingga sesi MBUTI tertimpa dan perpanjangannya dijawab `401`. Cookie MBUTI kini bernama `mbuti_access`,
+`mbuti_refresh`, dan `mbuti_csrf`; pengguna perlu masuk sekali lagi. Cookie lain dengan nama umum tidak berpengaruh
+(ada tes integrasinya). Di server produksi nama berawalan ini juga mencegah tabrakan di domain yang sama.
+
 #### Pertanyaan terbuka fase E
 
 1. Cara isolasi ruang kerja tanpa Docker (sandbox tingkat sistem operasi atau layanan sandbox terpisah).

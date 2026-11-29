@@ -62,7 +62,7 @@ async def test_two_step_login(application, world, sign_in, clock):
     async with new_client(application) as visitor:
         needed = await visitor.post(LOGIN, json=credentials)
         assert (needed.status_code, needed.json()["code"]) == (403, "two_factor_required")
-        assert "access_token" not in visitor.cookies
+        assert "mbuti_access" not in visitor.cookies
         # Kata sandi salah tidak mengungkap bahwa akunnya memakai verifikasi dua langkah
         guess = await visitor.post(LOGIN, json={**credentials, "password": "salah-sekali"})
         assert guess.status_code == 401 and "code" not in guess.json()

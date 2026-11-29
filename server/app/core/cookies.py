@@ -4,9 +4,11 @@ from fastapi import Response
 
 from app.core.config import settings
 
-ACCESS_COOKIE = "access_token"
-REFRESH_COOKIE = "refresh_token"
-CSRF_COOKIE = "csrf_token"
+# Nama berawalan: peramban tidak memisahkan cookie antar-port, jadi aplikasi lain di host yang
+# sama (mis. di localhost) dengan nama umum akan menimpa sesi MBUTI
+ACCESS_COOKIE = "mbuti_access"
+REFRESH_COOKIE = "mbuti_refresh"
+CSRF_COOKIE = "mbuti_csrf"
 # Token refresh hanya dikirim peramban ke endpoint auth
 REFRESH_PATH = "/api/v1/auth"
 

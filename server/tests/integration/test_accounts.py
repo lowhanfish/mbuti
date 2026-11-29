@@ -59,7 +59,7 @@ async def test_register_verify_and_wait_for_approval(application, world, sent_em
         assert user["is_verified"] is True and user["access_role"] == "owner"
         assert user["organization"]["status"] == "pending"
         assert user["organization"]["slug"] == "sma-uji-harapan"
-        client.headers["X-CSRF-Token"] = client.cookies["csrf_token"]
+        client.headers["X-CSRF-Token"] = client.cookies["mbuti_csrf"]
 
         # Sesi ada, tetapi fitur aplikasi tertutup sampai disetujui
         assert (await client.get(f"{AUTH}/me")).status_code == 200

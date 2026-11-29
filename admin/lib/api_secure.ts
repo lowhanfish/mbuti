@@ -7,6 +7,9 @@ function getCookie(name: string): string | null {
   return match ? decodeURIComponent(match[3]) : null;
 }
 
+/** Sama dengan `CSRF_COOKIE` di backend. */
+const CSRF_COOKIE = "mbuti_csrf";
+
 let refreshPromise: Promise<void> | null = null;
 
 export interface FetchOption extends Omit<RequestInit, "body"> {
@@ -31,7 +34,7 @@ export const fetchData = async <T>(
   };
 
   if (typeof window !== "undefined" && ["POST", "PUT", "PATCH", "DELETE"].includes(httpMethod)) {
-    const csrfToken = getCookie("csrf_token");
+    const csrfToken = getCookie(CSRF_COOKIE);
     if (csrfToken && !headerObj["X-CSRF-Token"]) {
       headerObj["X-CSRF-Token"] = csrfToken;
     }
@@ -88,7 +91,7 @@ const refreshSession = async (): Promise<void> => {
   refreshPromise = (async () => {
     try {
       const refreshUrl = useUrlStore.getState().URL.REFRESH;
-      const csrfToken = getCookie("csrf_token");
+      const csrfToken = getCookie(CSRF_COOKIE);
       const result = await sendRequest(refreshUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}) },
