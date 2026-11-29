@@ -117,7 +117,9 @@
   const query =
     "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=menuitem], [role=tab], [onclick]";
   const elements = [...new Set(document.querySelectorAll(query))].filter(visible).slice(0, LIMIT).map(describe);
-  const readables = [...document.querySelectorAll("h1, h2, h3, table, dl, output, ul[id], ol[id], [role=status], [role=alert]")]
+  const readables = [...document.querySelectorAll(
+    "main, h1, h2, h3, table, dl, output, ul[id], ol[id], [role=main], [role=list], [role=table], [role=grid], [role=tabpanel], [role=status], [role=alert]"
+  )]
     .filter((el) => visible(el) && !el.hasAttribute("data-mbuti-ref"))
     .slice(0, 20)
     .map((el) => {

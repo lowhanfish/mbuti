@@ -1257,6 +1257,12 @@ sehingga sesi MBUTI tertimpa dan perpanjangannya dijawab `401`. Cookie MBUTI kin
 `mbuti_refresh`, dan `mbuti_csrf`; pengguna perlu masuk sekali lagi. Cookie lain dengan nama umum tidak berpengaruh
 (ada tes integrasinya). Di server produksi nama berawalan ini juga mencegah tabrakan di domain yang sama.
 
+**Alur "baca daftar tugas" di salinan MBUTI** (29 November 2026; database sementara, data contoh, akun Pemantau).
+Percobaan pertama gagal: role membaca judul yang sama berulang. Diperbaiki: model diberi tahu bagian yang sudah
+terbaca dan diminta berhenti, dan bagian utama halaman (`main`, `role=list/table/grid`) kini bisa dibaca karena daftar
+MBUTI bukan tabel. Sesudahnya: belajar 40 detik (6 langkah), putaran 22 detik, isi halaman Tugas terbaca. Di akun
+pengguna belum dijalankan: perlu pengguna masuk dan mengetik kode verifikasi saat menyimpan akun di brankas.
+
 #### Pertanyaan terbuka fase E
 
 1. Cara isolasi ruang kerja tanpa Docker (sandbox tingkat sistem operasi atau layanan sandbox terpisah).

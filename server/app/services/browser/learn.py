@@ -43,7 +43,8 @@ Pilih TEPAT SATU tindakan per jawaban, memakai nomor elemen pada halaman sekaran
 Tindakan:
 - fill: isi kolom teks. select: pilih satu pilihan (text = tulisan pilihannya, atau source input).
   check: centang kotak atau pilih tombol radio. click: tekan tombol atau tautan.
-  read: baca bagian halaman yang diminta tujuan (text = nama datanya).
+  read: baca bagian halaman yang diminta tujuan (text = nama datanya). Daftar yang tidak
+  berbentuk tabel dibaca lewat bagian utama halaman (main).
 - done: tujuan sudah tercapai. fail: tujuan tidak bisa dicapai (reason = sebabnya, singkat).
 
 Sumber nilai untuk fill dan select:
@@ -55,6 +56,8 @@ Sumber nilai untuk fill dan select:
 
 Aturan:
 - Masuk dulu bila halaman meminta, lalu kerjakan tujuan secepatnya tanpa menjelajah hal lain.
+- Sesudah semua data yang diminta tujuan terbaca, pilih done. Daftar yang masih kosong juga
+  hasil yang sah. Jangan membaca bagian yang sama dua kali.
 - Isi semua isian yang diberikan pada kolom yang sesuai sebelum menekan kirim atau simpan.
 - Bila formulir sudah lengkap, pilih click pada tombol kirim, simpan, atau hapus yang sesuai.
   Program TIDAK akan menekannya sekarang; belajar selesai di situ.
@@ -249,7 +252,12 @@ async def learn(
         steps.append(step)
         number = len(steps)
         line = session.redact(describe(step))
-        history.append(f"- {line}")
+        if step["action"] == "read":
+            # Tanpa ini model tidak tahu pembacaannya berhasil dan mengulanginya
+            found = session.redact(_clean(element["name"]))
+            history.append(f'- {line} (sudah terbaca: "{found}")')
+        else:
+            history.append(f"- {line}")
         if step["risk"] != "none":
             step["shot"] = await hooks.event(
                 f"{line}: tidak ditekan saat belajar.",
