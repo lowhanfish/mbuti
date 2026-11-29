@@ -1,9 +1,17 @@
 """Penggolongan tombol dan pengaman alamat (E4b)."""
 
+import asyncio
+
 import pytest
 
 from app.core.config import settings
-from app.services.browser.network import is_public, local_targets, request_origin, resolve_allowed
+from app.services.browser.network import (
+    connect_first,
+    is_public,
+    local_targets,
+    request_origin,
+    resolve_allowed,
+)
 from app.services.browser.risk import click_risk, is_card_field
 
 POST_FORM = {"method": "post", "action_path": "/laporan"}
@@ -73,6 +81,17 @@ async def test_internal_hosts_only_when_registered_outside_production(monkeypatc
     assert await resolve_allowed("127.0.0.1", 5432, local) is None
     monkeypatch.setattr(settings, "APP_ENV", "production")
     assert await resolve_allowed("127.0.0.1", 8765, local_targets(origins)) is None
+
+
+async def test_proxy_tries_the_next_address_when_one_does_not_answer():
+    server = await asyncio.start_server(lambda _, writer: writer.close(), "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    async with server:
+        _, writer = await connect_first(["::1", "127.0.0.1"], port)
+        assert writer.get_extra_info("peername")[0] == "127.0.0.1"
+        writer.close()
+    with pytest.raises(OSError):
+        await connect_first(["127.0.0.1"], port)
 
 
 @pytest.mark.parametrize(

@@ -1239,6 +1239,18 @@ cadangan, tombol "Tambah akun" di Brankas terbuka). Keluar lalu masuk lagi denga
 Yang tersisa: butir 6. Butir 2–5 boleh diulang dengan akun sendiri bila ingin melihatnya langsung; datanya akan
 tersimpan di database `mbuti`.
 
+**MBUTI sebagai aplikasi sasaran** (dipilih pengguna 29 November 2026 untuk butir 6). Dua penghalang ditemukan dan
+diperbaiki, diuji tanpa masuk dan 38 tes peramban dan aturan lulus:
+
+- perantara peramban hanya mencoba alamat pertama (`::1` untuk `localhost`), sehingga backend di `127.0.0.1` tidak
+  terjangkau; kini alamat yang diperbolehkan dicoba berurutan
+- pada aplikasi satu halaman, program menilai halaman sebelum jawaban server datang (masuk dianggap gagal, kiriman
+  tidak diperiksa); kini ditunggu sampai tidak ada permintaan berjalan (`--satu-halaman` di aplikasi tiruan)
+
+Di brankas: alamat masuk `http://localhost:3000/login`, alamat lain `http://localhost:8000`. Pakai akun uji dengan hak
+akses terendah, bukan pemilik: role yang memegang akun pemilik bisa menekan tombol persetujuan miliknya sendiri
+sesudah disetujui. Isi halaman yang dibuka saat belajar terkirim ke Gemini tier gratis.
+
 #### Pertanyaan terbuka fase E
 
 1. Cara isolasi ruang kerja tanpa Docker (sandbox tingkat sistem operasi atau layanan sandbox terpisah).

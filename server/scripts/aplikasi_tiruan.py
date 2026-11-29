@@ -4,6 +4,7 @@ Aplikasi web tiruan untuk menguji alur aplikasi luar (E4b). Semua datanya di mem
     python -m scripts.aplikasi_tiruan                 # http://127.0.0.1:8765/masuk
     python -m scripts.aplikasi_tiruan --kode sms      # minta kode SMS sesudah masuk
     python -m scripts.aplikasi_tiruan --berubah       # tampilan formulir berubah
+    python -m scripts.aplikasi_tiruan --satu-halaman  # formulir dikirim skrip, server lambat
 
 Akun uji ada di `USERNAME` dan `PASSWORD` di bawah; nilai itu hanya berlaku di aplikasi ini.
 """
@@ -37,6 +38,9 @@ class MockApp:
         self.reject = False
         # Tombol biasa yang diam-diam mengirim data
         self.hidden_write = False
+        # Formulir dikirim skrip tanpa memuat ulang halaman, dan server menjawab lambat
+        self.single_page = False
+        self.delay = 1.5
         self.password = PASSWORD
         self.reports: list[dict] = []
         self.deleted: list[str] = []
@@ -62,6 +66,20 @@ class MockApp:
         self.server.server_close()
 
 
+SINGLE_PAGE_SCRIPT = """<script>
+document.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const body = new URLSearchParams(new FormData(form));
+  const answer = await fetch(form.action, { method: "POST", body });
+  const page = new DOMParser().parseFromString(await answer.text(), "text/html");
+  history.pushState({}, "", answer.url);
+  document.title = page.title;
+  document.body.innerHTML = page.body.innerHTML;
+});
+</script>"""
+
+
 def _page(title: str, body: str) -> str:
     return (
         '<!doctype html><html lang="id"><head><meta charset="utf-8">'
@@ -81,6 +99,8 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, body: str, status: int = 200) -> None:
+        if self.app.single_page:
+            body = body.replace("<body>", f"<body>{SINGLE_PAGE_SCRIPT}", 1)
         data = body.encode()
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -205,6 +225,8 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlsplit(self.path).path
         form = self._form()
+        if self.app.single_page:
+            time.sleep(self.app.delay)
         if path == "/masuk":
             self.app.login_attempts += 1
             if form.get("username") != USERNAME or form.get("password") != self.app.password:
@@ -250,10 +272,12 @@ def main() -> int:
     parser.add_argument("--kode", choices=["totp", "sms"], default="")
     parser.add_argument("--berubah", action="store_true")
     parser.add_argument("--captcha", action="store_true")
+    parser.add_argument("--satu-halaman", action="store_true")
     options = parser.parse_args()
     app = MockApp(options.port)
     app.second_step = options.kode
     app.changed, app.captcha = options.berubah, options.captcha
+    app.single_page = options.satu_halaman
     print(f"Aplikasi tiruan di {app.url}/masuk (akun uji ada di berkas ini).")
     print("Tekan Ctrl+C untuk berhenti.")
     try:

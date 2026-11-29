@@ -28,6 +28,12 @@ PAGE_SCRIPT = (Path(__file__).parent / "page.js").read_text(encoding="utf-8")
 VIEWPORT = {"width": 1280, "height": 800}
 SHOT_WIDTH = 1280
 MAX_LOGIN_FAILURES = 2
+# Jaringan dianggap tenang bila selama ini tidak ada permintaan berjalan
+QUIET_SECONDS = 0.5
+# Batas menunggu permintaan baca (aplikasi yang terus bertanya ke server tidak pernah tenang)
+READ_WAIT_SECONDS = 8
+# Lama menunggu kolom masuk menghilang sesudah tombolnya ditekan
+LOGIN_GONE_MS = 3000
 HIDDEN = "‹rahasia›"
 BROWSER_ENV = ("HOME", "PATH", "TMPDIR", "LANG", "TZ")
 
@@ -112,7 +118,30 @@ class Session:
         ):
             with contextlib.suppress(PlaywrightError):
                 await self.page.wait_for_load_state(state, timeout=limit)
+        await self.quiet()
         await self.pause()
+
+    async def quiet(self) -> None:
+        """
+        Tunggu permintaan yang berjalan selesai. Aplikasi satu halaman tidak memuat ulang,
+        jadi keadaan muat halaman saja tidak menandakan jawaban server sudah datang.
+        """
+        started = time.monotonic()
+        total = settings.BROWSER_TIMEOUT_MS / 1000
+        calm_since = None
+        while True:
+            now = time.monotonic()
+            if self.gate.active:
+                calm_since = None
+                # Kiriman data ditunggu lebih lama daripada permintaan baca
+                limit = total if self.gate.writing() else min(total, READ_WAIT_SECONDS)
+                if now - started >= limit:
+                    return
+            elif calm_since is None:
+                calm_since = now
+            elif now - calm_since >= QUIET_SECONDS:
+                return
+            await asyncio.sleep(0.05)
 
     async def observe(self) -> dict:
         for attempt in range(3):
@@ -318,8 +347,11 @@ class Session:
         self.check_page()
         failed = False
         if probe:
+            field = self.page.locator(probe).first
             with contextlib.suppress(PlaywrightError):
-                failed = await self.page.locator(probe).first.is_visible()
+                await field.wait_for(state="hidden", timeout=LOGIN_GONE_MS)
+            with contextlib.suppress(PlaywrightError):
+                failed = await field.is_visible()
         if failed:
             self.login_failures += 1
             if self.login_failures >= MAX_LOGIN_FAILURES:
@@ -385,6 +417,9 @@ async def open_session(
             await context.route("**/*", gate.handle)
             await context.route_web_socket("**/*", gate.refuse_socket)
             context.on("response", gate.saw_response)
+            context.on("request", gate.started)
+            context.on("requestfinished", gate.ended)
+            context.on("requestfailed", gate.ended)
             page = await context.new_page()
             session = Session(page, context, gate, creds, hooks)
 

@@ -110,6 +110,21 @@ async def test_trusted_flow_sends_directly_and_reports_rejection(app):
     assert done.status == "succeeded" and len(app.reports) == 1
 
 
+async def test_single_page_app_waits_for_the_server(app):
+    """Aplikasi satu halaman: jawaban server datang sesudah klik, tanpa memuat ulang."""
+    app.single_page = True
+    outcome, _, _ = await teach(app, (*LOGIN, *REPORT))
+    assert outcome.status == "succeeded" and app.login_attempts == 1 and app.reports == []
+
+    app.reject = True
+    with pytest.raises(Stop, match="menolak"):
+        await play(app, outcome.steps, trusted=True)
+    app.reject = False
+    done, _, _ = await play(app, outcome.steps, trusted=True)
+    assert done.status == "succeeded" and len(app.reports) == 1
+    assert "Nomor bukti LH-001" in done.outputs[-1]["value"]
+
+
 async def test_changed_layout_needs_repair(app):
     outcome, _, _ = await teach(app, (*LOGIN, *REPORT))
     app.changed = True

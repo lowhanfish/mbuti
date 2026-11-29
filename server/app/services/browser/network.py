@@ -22,6 +22,7 @@ from app.services.vault.addresses import DEFAULT_PORTS, origin_of
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 BUFFER = 65536
 HEADER_LIMIT = 65536
+CONNECT_SECONDS = 5
 FORBIDDEN = b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
 
@@ -63,19 +64,35 @@ def local_targets(origins: frozenset[str]) -> set[tuple[str, int]]:
     return found
 
 
-async def resolve_allowed(host: str, port: int, local: set[tuple[str, int]]) -> str | None:
-    """Alamat IP yang boleh disambungi, atau None."""
+async def resolve_allowed(host: str, port: int, local: set[tuple[str, int]]) -> list[str] | None:
+    """Alamat-alamat IP yang boleh disambungi, atau None."""
     try:
         found = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
         return None
-    addresses = [item[4][0] for item in found]
+    addresses = list(dict.fromkeys(item[4][0] for item in found))
     if not addresses:
         return None
     if (host.lower(), port) in local:
-        return addresses[0]
+        return addresses
     # Satu saja alamat internal sudah cukup untuk menolak
-    return addresses[0] if all(is_public(a) for a in addresses) else None
+    return addresses if all(is_public(a) for a in addresses) else None
+
+
+async def connect_first(
+    addresses: list[str], port: int
+) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """
+    Sambung ke alamat pertama yang menjawab. Satu nama bisa punya alamat IPv6 dan IPv4
+    sementara hanya salah satunya yang dilayani (mis. `localhost`).
+    """
+    failure: OSError = OSError("Tidak ada alamat.")
+    for address in addresses:
+        try:
+            return await asyncio.wait_for(asyncio.open_connection(address, port), CONNECT_SECONDS)
+        except OSError as exc:
+            failure = exc
+    raise failure
 
 
 class AddressProxy:
@@ -119,15 +136,15 @@ class AddressProxy:
         tunnel = method == "CONNECT"
         parts = urlsplit(f"//{target}" if tunnel else target)
         host, port = parts.hostname, parts.port or (443 if tunnel else 80)
-        address = await resolve_allowed(host, port, self._local) if host else None
-        if address is None or (not tunnel and parts.scheme != "http"):
+        addresses = await resolve_allowed(host, port, self._local) if host else None
+        if addresses is None or (not tunnel and parts.scheme != "http"):
             self.refused.append(host or "")
             writer.write(
                 b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             )
             await writer.drain()
             return
-        upstream_reader, upstream = await asyncio.open_connection(address, port)
+        upstream_reader, upstream = await connect_first(addresses, port)
         try:
             if tunnel:
                 writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -164,6 +181,8 @@ class RequestGate:
     def __init__(self, origins: frozenset[str]):
         self.origins = origins
         self._permitted = False
+        # Permintaan yang sedang berjalan
+        self.active: set = set()
         # Permintaan mengubah data ke aplikasi: yang ditahan dan yang diteruskan
         self.blocked_writes = 0
         self.writes = 0
@@ -201,6 +220,15 @@ class RequestGate:
                 return
             self.writes += 1
         await route.continue_()
+
+    def started(self, request) -> None:
+        self.active.add(request)
+
+    def ended(self, request) -> None:
+        self.active.discard(request)
+
+    def writing(self) -> bool:
+        return any(r.method.upper() not in READ_METHODS for r in self.active)
 
     def saw_response(self, response) -> None:
         if (
