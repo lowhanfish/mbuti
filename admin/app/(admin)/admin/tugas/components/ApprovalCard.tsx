@@ -9,7 +9,7 @@ import { Avatar2D } from "../../../_components/agent/avatar-2d";
 import { useDecideApproval } from "../hooks/crud";
 import { APPROVAL_REASON_LABEL, type ApprovalInterface } from "../types";
 import AnswerForm from "../../alur/components/AnswerForm";
-import { Screenshot } from "../../alur/components/FlowParts";
+import { Screenshot } from "../../alur/components/RunParts";
 
 /** Kartu keputusan manusia: setujui, minta revisi, atau tolak. */
 export default function ApprovalCard({ approval, showTask = false }: { approval: ApprovalInterface; showTask?: boolean }) {

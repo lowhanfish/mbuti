@@ -2,12 +2,12 @@
 
 import React from "react";
 import { Select } from "../../../_components/ui";
-import { useResponseListFlow } from "../../alur/hooks/crud";
+import { useResponseAppAccounts } from "../../alur/hooks/crud";
 
-/** Kerja langsung di aplikasi (E4d): cukup pilih akunnya, perintahnya adalah judul dan arahan tugas. */
+/** Kerja di aplikasi: cukup pilih akunnya, perintahnya adalah judul dan arahan tugas. */
 export default function AppSelect({ roleId, roleName, value, onChange }: { roleId: string; roleName: string; value: string; onChange: (id: string) => void }) {
-  const { Flows } = useResponseListFlow(roleId);
-  const accounts = Flows?.can_manage ? Flows.accounts : [];
+  const { Accounts } = useResponseAppAccounts(roleId);
+  const accounts = Accounts?.can_manage ? Accounts.accounts : [];
   // Tanpa akun yang boleh dipakai: tidak perlu ditampilkan
   if (!accounts.length) return null;
 

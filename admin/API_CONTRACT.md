@@ -3508,3 +3508,47 @@ Hanya penanggung jawab role (bukan pemantau), pemilik, atau admin (`403`). Jejak
 - Isian yang tidak tertulis persis di perintah (disusun role atau dari jawaban) tidak ikut: jalan pintas berhenti
   sebelum isian itu dan model meneruskan.
 - Alur tersimpan (bagian 22 dan 23) tetap ada dan tidak berubah.
+
+---
+
+## 28. Peleburan alur ke kerja di aplikasi
+
+Alur tersimpan (bagian 22 dan 23) **dicabut**; yang berlaku adalah bagian 24–27. Bagian 22 tinggal berlaku untuk
+alamat putaran, bukti, OTP, hak akses 22.3, dan pengaman 22.5 yang tidak menyangkut alur.
+
+### 28.1 Dicabut
+
+- `GET` dan `POST /admin/role/{role_id}/alur`, semua `/admin/alur/{id}…`.
+- `flow_id`, `flow_values`, `flow_name` pada tugas dan tugas rutin; `DetailInterface.flow`; `TaskFlow`.
+- `ApprovalReason` `flow`; peristiwa linimasa `flow_started`, `flow_waiting`, `flow_done`; status putaran
+  `needs_repair`.
+
+### 28.2 Baru
+
+`GET /admin/role/{role_id}/akun-aplikasi` → `{ accounts: { id, name, locked }[], can_manage }`. Terlihat semua anggota.
+
+### 28.3 Berubah
+
+```ts
+export interface RunDetail {
+  id: string;
+  status: RunStatus;
+  message: string;
+  task_id: string;
+  app_name: string;
+  role_id: string;
+  role_name: string;
+  created_by_name: string;
+  created_at: string;
+  finished_at: string | null;
+  inputs: NamedValue[];
+  events: RunEvent[];
+  outputs: NamedValue[];
+  pending: RunPending | null;
+  files: AppFile[];
+  can_decide: boolean;
+}
+```
+
+- Alamat putaran tetap `/admin/alur-jalan/{run_id}…`. Putaran alur lama dijawab `404`.
+- Persetujuan kerja di aplikasi tetap memakai kolom `ApprovalInterface.flow` (bentuk 25.1).

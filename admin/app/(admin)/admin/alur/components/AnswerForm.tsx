@@ -51,7 +51,7 @@ export default function AnswerForm({ runId, kind, choices }: { runId: string; ki
           </div>
         </form>
       )}
-      {kind === "button" && <p className="text-[11px] text-faint">Jawaban diingat untuk tombol ini dan bisa dihapus di tab Alur aplikasi pada role.</p>}
+      {kind === "button" && <p className="text-[11px] text-faint">Jawaban diingat untuk tombol ini dan bisa dihapus di tab Aplikasi pada role.</p>}
     </div>
   );
 }

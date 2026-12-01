@@ -5,7 +5,7 @@ import React from "react";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
 import AppFiles from "../../../alur/components/AppFiles";
-import { RunStatusBadge, Screenshot } from "../../../alur/components/FlowParts";
+import { RunStatusBadge, Screenshot } from "../../../alur/components/RunParts";
 import type { RunStatus } from "../../../alur/types";
 import type { TaskApp, TaskStatus } from "../../types";
 

@@ -11,7 +11,6 @@ import { InputControl } from "../../components/CreateTaskModal";
 import { PRIORITY_LABEL, formatRupiah, type TaskPriority, type ComposeChoice, type WebSearchMode } from "../../types";
 import AppSelect from "../../components/AppSelect";
 import { ComposeSelect } from "../../components/Compose";
-import FlowSelect, { type FlowChoice } from "../../components/FlowSelect";
 import { useParseSchedule, useResponsePreview, useSaveSchedule } from "../hooks/crud";
 import { emptyRule, todayIso, type CreateScheduleRequest, type ScheduleItem, type ScheduleRule } from "../types";
 import OccurrenceList from "./OccurrenceList";
@@ -35,7 +34,6 @@ export default function ScheduleModal({ editing, onClose, onSaved }: { editing?:
   const [priority, setPriority] = useState<TaskPriority>(editing?.priority ?? "normal");
   const [webSearch, setWebSearch] = useState<WebSearchMode>(editing?.web_search ?? "role");
   const [composeMode, setComposeMode] = useState<ComposeChoice>(editing?.compose_mode ?? "role");
-  const [flow, setFlow] = useState<FlowChoice>({ flow_id: editing?.flow_id ?? "", flow_values: editing?.flow_values ?? {} });
   const [appAccount, setAppAccount] = useState(editing?.app_account_id ?? "");
   const [budgetInput, setBudgetInput] = useState<string | null>(editing ? String(editing.budget_limit) : null);
   const [touched, setTouched] = useState(false);
@@ -45,7 +43,7 @@ export default function ScheduleModal({ editing, onClose, onSaved }: { editing?:
   const budgetText = budgetInput ?? (Budget ? String(Budget.default_task_budget) : "");
   const budget = Number(budgetText);
   const budgetValid = Number.isInteger(budget) && budget >= LIMITS.task_budget.min && budget <= LIMITS.task_budget.max;
-  // Susun bebas (E3c) dan kerja langsung di aplikasi (E4g) tidak meminta isian wajib role
+  // Susun bebas (E3c) dan kerja di aplikasi tidak meminta isian wajib role
   const free = Boolean(appAccount) || (composeMode === "role" ? agent?.compose_mode : composeMode) === "free";
   const missing = free ? [] : (agent?.input_spec ?? []).filter((f) => f.required && !inputs[f.key]?.trim()).map((f) => f.label);
   const titleError = touched && title.trim().length < 5 ? "Judul minimal 5 karakter." : undefined;
@@ -75,8 +73,6 @@ export default function ScheduleModal({ editing, onClose, onSaved }: { editing?:
           budget_limit: budget,
           web_search: webSearch,
           compose_mode: composeMode,
-          flow_id: flow.flow_id || null,
-          flow_values: flow.flow_id ? flow.flow_values : {},
           app_account_id: appAccount || null,
           rule,
           source_text: sentence.trim(),
@@ -168,7 +164,6 @@ export default function ScheduleModal({ editing, onClose, onSaved }: { editing?:
             onChange={(e) => {
               setAgentId(e.target.value);
               setInputs({});
-              setFlow({ flow_id: "", flow_values: {} });
               setAppAccount("");
             }}
           >
@@ -192,8 +187,7 @@ export default function ScheduleModal({ editing, onClose, onSaved }: { editing?:
           </div>
         )}
         {agent && <ComposeSelect value={composeMode} roleMode={agent.compose_mode} onChange={setComposeMode} />}
-        {agent && !flow.flow_id && <AppSelect roleId={agent.id} roleName={agent.name} value={appAccount} onChange={setAppAccount} />}
-        {agent && !appAccount && <FlowSelect roleId={agent.id} value={flow} onChange={setFlow} />}
+        {agent && <AppSelect roleId={agent.id} roleName={agent.name} value={appAccount} onChange={setAppAccount} />}
         {agent?.web_search && (
           <label className="flex items-center gap-2 text-xs text-muted cursor-pointer">
             <input type="checkbox" className="accent-[#7c4dff]" checked={webSearch === "off"} onChange={(e) => setWebSearch(e.target.checked ? "off" : "role")} />

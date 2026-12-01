@@ -259,7 +259,6 @@ export const startRun = (db: MockDatabase, s: MockSchedule, plannedFor: string, 
         web_search: s.web_search,
         compose_mode: s.compose_mode,
         app: s.app_account_id ? { account_id: s.app_account_id, account_name: db.vault_accounts.find((a) => a.id === s.app_account_id)?.name ?? "" } : null,
-        flow: s.flow_id ? { flow_id: s.flow_id, name: db.browser_flows.find((f) => f.id === s.flow_id)?.name ?? "", values: s.flow_values ?? {} } : null,
       },
       at
     ).id;

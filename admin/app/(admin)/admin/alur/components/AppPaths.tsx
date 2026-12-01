@@ -4,7 +4,7 @@ import React from "react";
 import { confirmAlert } from "@/lib/show_swall";
 import { Button, Card, CardHeader, CardTitle } from "../../../_components/ui";
 import { useDeletePath, useResponsePaths } from "../hooks/crud";
-import { formatDateTime } from "./FlowParts";
+import { formatDateTime } from "./RunParts";
 
 /** Jalan pintas: langkah yang pernah berhasil, diikuti program lebih dulu (E4g). */
 export default function AppPaths({ roleId, roleName, enabled }: { roleId: string; roleName: string; enabled: boolean }) {
@@ -23,7 +23,7 @@ export default function AppPaths({ roleId, roleName, enabled }: { roleId: string
         </div>
       </CardHeader>
       {Paths.length === 0 ? (
-        <p className="px-6 py-5 text-sm text-muted">Belum ada jalan pintas. Terbentuk sesudah kerja langsung berhasil.</p>
+        <p className="px-6 py-5 text-sm text-muted">Belum ada jalan pintas. Terbentuk sesudah kerja di aplikasi berhasil.</p>
       ) : (
         <ul className="divide-y divide-line/70">
           {Paths.map((path) => (

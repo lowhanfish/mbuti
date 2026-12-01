@@ -176,15 +176,8 @@ export const brankasRoutes: MockRoute[] = [
       const input = readInput(ctx, scope, account);
       if ("status" in input) return input;
       const { newPassword, ...fields } = input;
-      const before = new Set([account.url, ...account.other_urls].map(originOf));
-      const moved = [fields.url, ...fields.other_urls].some((u) => !before.has(originOf(u)));
       Object.assign(account, fields, { updated_at: nowIso() });
       if (newPassword) Object.assign(account, { password_changed_at: account.updated_at, login_failed: false });
-      if (moved) {
-        for (const flow of ctx.db.browser_flows.filter((f) => f.account_id === account.id)) {
-          Object.assign(flow, { trusted_submit: false, status: "needs_repair", note: "Alamat akun berubah. Pelajari ulang alur ini." });
-        }
-      }
       return ok(toAccount(scope, account), "Akun diperbarui.");
     },
   },
@@ -211,7 +204,6 @@ export const brankasRoutes: MockRoute[] = [
       account.responsible_member_id = scope.self.id;
       account.login_failed = false;
       account.updated_at = nowIso();
-      for (const flow of ctx.db.browser_flows.filter((f) => f.account_id === account.id)) flow.trusted_submit = false;
       return ok(toAccount(scope, account), "Akun dikonfirmasi.");
     },
   },

@@ -16,7 +16,6 @@ import type { InputField } from "../../role/types";
 import { PRIORITY_LABEL, formatRupiah, type CreateInterface, type ComposeChoice, type TaskPriority, type TaskAttachment, type WebSearchMode } from "../types";
 import { ComposeSelect } from "./Compose";
 import AppSelect from "./AppSelect";
-import FlowSelect, { NO_FLOW, type FlowChoice } from "./FlowSelect";
 
 export function InputControl({ field, value, onChange }: { field: InputField; value: string; onChange: (v: string) => void }) {
   if (field.type === "long_text") return <Textarea label={field.label} required={field.required} rows={2} value={value} onChange={(e) => onChange(e.target.value)} />;
@@ -119,7 +118,6 @@ export default function CreateTaskModal({
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [webSearch, setWebSearch] = useState<WebSearchMode>("role");
   const [composeMode, setComposeMode] = useState<ComposeChoice>("role");
-  const [flow, setFlow] = useState<FlowChoice>(NO_FLOW);
   const [appAccount, setAppAccount] = useState("");
   const { Budget } = useResponseBudgetSettings();
   const budgetText = budgetInput ?? (Budget ? String(Budget.default_task_budget) : "");
@@ -131,7 +129,7 @@ export default function CreateTaskModal({
   const exhausted = Boolean(Budget && Budget.usage.remaining <= 0);
 
   const agent = roles.find((r) => r.id === agentId);
-  // Susun bebas (E3c) dan kerja langsung di aplikasi (E4d) tidak meminta isian wajib role
+  // Susun bebas dan kerja di aplikasi tidak meminta isian wajib role
   const free = Boolean(appAccount) || (composeMode === "role" ? agent?.compose_mode : composeMode) === "free";
   const missing = free ? [] : (agent?.input_spec ?? []).filter((f) => f.required && !inputs[f.key]?.trim()).map((f) => f.label);
   const titleError = touched && title.trim().length < 5 ? "Judul minimal 5 karakter." : undefined;
@@ -150,7 +148,6 @@ export default function CreateTaskModal({
       attachment_ids: attachments.map((a) => a.id),
       web_search: webSearch,
       compose_mode: composeMode,
-      ...(flow.flow_id ? flow : {}),
       ...(appAccount ? { app_account_id: appAccount } : {}),
     });
   };
@@ -195,7 +192,6 @@ export default function CreateTaskModal({
               onClick={() => {
                 setAgentId(r.id);
                 setInputs({});
-                setFlow(NO_FLOW);
                 setAppAccount("");
               }}
               className={`flex items-center gap-2 rounded-2xl border p-2 text-left transition-all cursor-pointer ${
@@ -241,9 +237,7 @@ export default function CreateTaskModal({
               </label>
             )}
             <ComposeSelect value={composeMode} roleMode={agent.compose_mode} onChange={setComposeMode} />
-            {/* Satu tugas memakai kerja langsung atau alur tersimpan, tidak keduanya */}
-            {!flow.flow_id && <AppSelect roleId={agent.id} roleName={agent.name} value={appAccount} onChange={setAppAccount} />}
-            {!appAccount && <FlowSelect roleId={agent.id} value={flow} onChange={setFlow} />}
+            <AppSelect roleId={agent.id} roleName={agent.name} value={appAccount} onChange={setAppAccount} />
             {agent.input_spec.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {agent.input_spec.map((f) => (

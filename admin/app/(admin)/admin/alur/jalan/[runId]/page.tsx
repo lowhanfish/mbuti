@@ -7,9 +7,9 @@ import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Sk
 import { Icon } from "../../../../_components/admin-icons";
 import AnswerForm from "../../components/AnswerForm";
 import AppFiles from "../../components/AppFiles";
-import { RunStatusBadge, Screenshot, formatDateTime } from "../../components/FlowParts";
+import { RunStatusBadge, Screenshot, formatDateTime } from "../../components/RunParts";
 import { useDecideRun, useResponseDetailRun, useStopRun, useSubmitOtp } from "../../hooks/crud";
-import { RUN_MODE_LABEL, isActiveRun, type NamedValue, type RunDetail, type RunEvent } from "../../types";
+import { isActiveRun, type NamedValue, type RunDetail, type RunEvent } from "../../types";
 
 const EVENT_DOT: Record<RunEvent["status"], string> = {
   done: "bg-emerald-500",
@@ -112,9 +112,9 @@ function RunView() {
 
   return (
     <div className="space-y-5">
-      <Link href={Run.flow_id ? `/admin/alur/${Run.flow_id}` : `/admin/tugas/${Run.task_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand">
+      <Link href={`/admin/tugas/${Run.task_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand">
         <Icon name="chevron" size={14} className="rotate-90" />
-        {Run.flow_name}
+        Kembali ke tugas
       </Link>
 
       <Card>
@@ -122,12 +122,12 @@ function RunView() {
           <div className="flex-1 min-w-52 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-extrabold text-ink tracking-tight">
-                {RUN_MODE_LABEL[Run.mode]} {formatDateTime(Run.created_at)}
+                {Run.app_name} · {formatDateTime(Run.created_at)}
               </h2>
               <RunStatusBadge status={Run.status} />
             </div>
             <p className="text-[11px] text-faint">
-              {Run.role_name} · {Run.flow_id ? `versi ${Run.flow_version}` : "kerja langsung"} · dimulai {Run.created_by_name}
+              {Run.role_name} · dimulai {Run.created_by_name}
             </p>
             {Run.message && <p className="text-sm text-muted">{Run.message}</p>}
           </div>

@@ -70,10 +70,7 @@ export type ScheduleTemplate = {
   budget_limit: number;
   web_search: WebSearchMode;
   compose_mode: ComposeChoice;
-  /** Alur aplikasi yang dijalankan tiap putaran (E4c) */
-  flow_id: string | null;
-  flow_values: Record<string, string>;
-  /** Akun brankas untuk kerja langsung tiap putaran (E4g); tidak bersama `flow_id` */
+  /** Akun brankas bila tiap putaran bekerja di aplikasi */
   app_account_id: string | null;
 };
 
@@ -86,8 +83,6 @@ export type CreateScheduleRequest = ScheduleTemplate & {
 export type ScheduleItem = Omit<ScheduleTemplate, "entry_agent_id"> & {
   id: string;
   entry_agent: AgentRef;
-  /** Kosong bila tanpa alur atau alurnya sudah dihapus */
-  flow_name: string;
   /** Kosong bila tidak bekerja di aplikasi atau akunnya sudah dihapus */
   app_account_name: string;
   rule: ScheduleRule;

@@ -5,7 +5,7 @@ import { confirmAlert } from "@/lib/show_swall";
 import { Badge, Button, Card, CardHeader, CardTitle, Textarea } from "../../../_components/ui";
 import { useDeleteNote, useResponseNotes, useUpdateNote } from "../hooks/crud";
 import type { AppNote } from "../types";
-import { formatDateTime } from "./FlowParts";
+import { formatDateTime } from "./RunParts";
 
 function NoteRow({ note }: { note: AppNote }) {
   const update = useUpdateNote();

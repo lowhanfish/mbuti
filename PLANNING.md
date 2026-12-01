@@ -1435,10 +1435,14 @@ dan worker terpisah, aplikasi tiruan; sesudahnya dihapus):
 - Belum diuji: aplikasi web sungguhan, memasukkan OTP dari halaman, tugas rutin yang dijalankan penjadwal sungguhan,
   dan akun pengguna sendiri
 
-**Keputusan E4g yang masih terbuka**
+**Keputusan peleburan** (2 Desember 2026, pengguna: "lebur sekarang"):
 
-2. Alur tersimpan E4b dan E4c: dipertahankan berdampingan dengan kerja langsung, atau dilebur (alur lama dipindah
-   atau dihapus).
+- Alur E4b/E4c dicabut dari halaman, API, dan mesin; yang tersisa satu cara: **kerja di aplikasi** dengan jalan pintas.
+- Datanya **tidak dihapus**: tabel `browser_flows` serta kolom `tasks.flow` dan `schedules.flow` dibiarkan di database.
+  Saat dilebur hanya ada satu alur gagal dengan dua putaran belajar; tidak ada alur aktif, tugas, atau tugas rutin yang
+  memakainya.
+- Yang ikut hilang: kirim tanpa persetujuan untuk alur terbukti, mengulang dengan isian berbeda tanpa model, dan
+  memeriksa langkah sebelum pertama kali dijalankan.
 
 #### Pertanyaan terbuka fase E
 

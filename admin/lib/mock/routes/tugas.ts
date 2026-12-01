@@ -15,7 +15,7 @@ import {
 import { UNIT_COLORS } from "@/app/(admin)/admin/organisasi/unit/types";
 import { isFailure, newId, nowIso, requireMember, text } from "../context";
 import { cancelTask, createTask, decideApproval, type MockApproval, type MockTask } from "../engine";
-import { readTaskApp, readTaskFlow } from "../task-flow";
+import { readTaskApp } from "../task-app";
 import { findAgent, findRelation } from "../lookup";
 import { fail, ok, paging, type MockRoute } from "../router";
 import type { MockDatabase, MockMembership } from "../seed";
@@ -72,25 +72,10 @@ const toApprovalFlow = (db: MockDatabase, a: MockApproval): ApprovalInterface["f
   const kind = waiting?.kind === "question" || waiting?.kind === "button" ? waiting.kind : null;
   return {
     run_id: run.id,
-    values: run.mode === "live" ? (waiting?.values ?? []) : run.inputs,
+    values: waiting?.values ?? [],
     screenshot_url: waiting?.screenshot_url ?? asked?.screenshot_url ?? null,
     question_kind: kind,
     choices: kind ? waiting!.choices : [],
-  };
-};
-
-const toTaskFlow = (db: MockDatabase, t: MockTask): DetailInterface["flow"] => {
-  if (!t.flow) return null;
-  const run = db.browser_runs.filter((r) => r.task_id === t.id).at(-1);
-  return {
-    flow_id: t.flow.flow_id,
-    name: t.flow.name,
-    stage: t.flow_stage ?? "waiting",
-    run_id: run?.id ?? null,
-    run_status: run?.status ?? null,
-    run_message: run?.message ?? "",
-    values: run?.inputs ?? [],
-    outputs: run?.outputs ?? [],
   };
 };
 
@@ -134,7 +119,7 @@ const hideApproval = (a: ApprovalInterface): ApprovalInterface => ({
 
 const toTaskApp = (db: MockDatabase, self: MockMembership, t: MockTask): DetailInterface["app"] => {
   if (!t.app) return null;
-  const run = db.browser_runs.filter((r) => r.task_id === t.id && r.mode === "live").at(-1);
+  const run = db.browser_runs.filter((r) => r.task_id === t.id).at(-1);
   const sees = seesApp(db, self, t);
   return {
     account_id: t.app.account_id,
@@ -168,7 +153,6 @@ const toDetail = (db: MockDatabase, t: MockTask): DetailInterface => {
     attachments: db.task_attachments.filter((a) => (t.attachment_ids ?? []).includes(a.id)).map((a) => toAttachment(db, a)),
     web_search: t.web_search ?? "role",
     compose_mode: t.compose_mode ?? "role",
-    flow: toTaskFlow(db, t),
     app: null,
     steps: db.task_steps
       .filter((s) => s.task_id === t.id)
@@ -344,9 +328,7 @@ export const tugasRoutes: MockRoute[] = [
       if (monthUsage(ctx.db, self.organization_id, Date.now()).remaining <= 0) {
         return fail(409, "Anggaran bulan ini sudah habis. Naikkan batas bulanan di Pengaturan > Batas Biaya.");
       }
-      const flow = readTaskFlow(ctx.db, self, agent.id, b.flow_id, b.flow_values);
-      if (typeof flow === "string") return fail(422, flow);
-      const app = readTaskApp(ctx.db, self, agent.id, b.app_account_id, b.flow_id);
+      const app = readTaskApp(ctx.db, self, agent.id, b.app_account_id);
       if (typeof app === "string") return fail(422, app);
       const attachments = claimAttachments(ctx.db, self.organization_id, b.attachment_ids);
       if (typeof attachments === "string") return fail(422, attachments);
@@ -366,7 +348,6 @@ export const tugasRoutes: MockRoute[] = [
           attachment_ids: attachments.map((a) => a.id),
           web_search: b.web_search === "off" ? "off" : "role",
           compose_mode: choice,
-          flow,
           app,
         },
         Date.now()
@@ -437,7 +418,7 @@ export const tugasRoutes: MockRoute[] = [
       if (!["approved", "rejected", "revise"].includes(b.decision ?? "")) return fail(422, "Keputusan tidak valid.");
       const comment = text(b.comment, 1000);
       if (b.decision !== "approved" && comment.length < 5) return fail(422, "Tuliskan alasan atau catatan perbaikan (minimal 5 karakter).");
-      if (b.decision === "revise" && (a.reason === "flow" || a.reason === "app" || a.reason === "app_question")) return fail(422, "Persetujuan ini hanya bisa disetujui atau ditolak.");
+      if (b.decision === "revise" && (a.reason === "app" || a.reason === "app_question")) return fail(422, "Persetujuan ini hanya bisa disetujui atau ditolak.");
       if (b.decision === "approved" && a.reason === "app_question") return fail(422, "Jawab pertanyaannya.");
       decideApproval(ctx.db, a, b.decision as "approved" | "rejected" | "revise", comment, self.id, Date.now());
       return ok(toApproval(ctx.db, a), "Keputusan tersimpan.");
