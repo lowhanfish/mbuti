@@ -134,6 +134,8 @@ export interface RunDetail extends RunSummary {
   /** Data yang dibaca dari halaman */
   outputs: NamedValue[];
   pending: RunPending | null;
+  /** Berkas yang diterima dari aplikasi; kosong bagi yang tidak boleh mengelola */
+  files: AppFile[];
   can_decide: boolean;
 }
 
@@ -160,6 +162,24 @@ export interface AppNote {
   text: string;
   answered_by_name: string;
   updated_at: string;
+}
+
+/** Dari mana berkas diterima: unduhan, halaman di tab baru, atau dialog cetak */
+export type AppFileSource = "download" | "new_tab" | "print";
+/** Pencocokan nama dan nomor identitas di dalam berkas dengan permintaan */
+export type AppFileCheck = "matched" | "mismatch" | "unchecked";
+
+/** Berkas hasil dari aplikasi (E4f) */
+export interface AppFile {
+  id: string;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+  source: AppFileSource;
+  check: AppFileCheck;
+  check_detail: string;
+  /** Backend: path API yang perlu sesi; data contoh: data URL */
+  url: string;
 }
 
 export const MAX_FLOW_INPUTS = 10;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import React from "react";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
+import AppFiles from "../../../alur/components/AppFiles";
 import { RunStatusBadge, Screenshot } from "../../../alur/components/FlowParts";
 import type { RunStatus } from "../../../alur/types";
 import type { TaskApp, TaskStatus } from "../../types";
@@ -28,6 +29,7 @@ export default function TaskAppCard({ app, status }: { app: TaskApp; status: Tas
         </div>
         {app.run_message && <p className="text-xs text-muted">{app.run_message}</p>}
         {!app.can_view && <p className="text-xs text-muted">Isi aplikasi hanya terlihat oleh penanggung jawab role, pemilik, atau admin.</p>}
+        <AppFiles files={app.files} />
         {app.outputs.length > 0 && (
           <div className="space-y-1.5">
             <p className="text-[11px] font-semibold text-faint">Dibaca dari aplikasi</p>

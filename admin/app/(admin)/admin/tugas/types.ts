@@ -1,4 +1,4 @@
-import type { NamedValue, RunChoice, RunStatus } from "../alur/types";
+import type { AppFile, NamedValue, RunChoice, RunStatus } from "../alur/types";
 import type { LetterSource } from "../pengaturan/persuratan/types";
 import type { AvatarConfig } from "../../_components/agent/avatar-config";
 import type { SearchHit, WebSource } from "../pengetahuan/types";
@@ -66,6 +66,8 @@ export interface TaskApp {
   outputs: NamedValue[];
   /** Tangkapan layar terakhir */
   screenshot_url: string | null;
+  /** Berkas yang diterima dari aplikasi (E4f) */
+  files: AppFile[];
   /** Penanggung jawab role, pemilik, atau admin. Selain itu isi aplikasi disembunyikan */
   can_view: boolean;
 }

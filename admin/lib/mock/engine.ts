@@ -490,6 +490,23 @@ const finishStep = (db: MockDatabase, task: MockTask, step: MockStep, at: number
     log(db, task, "step_done", `${agent.name} memberi masukan.`, at, step.id);
   }
 
+  // Berkas yang tidak cocok dengan permintaan diputuskan manusia sebelum diteruskan
+  if (step.kind === "work" && db.browser_runs.some((r) => r.step_id === step.id && r.files?.some((f) => f.check === "mismatch"))) {
+    requestApproval(
+      db,
+      task,
+      {
+        step_id: step.id,
+        reason: "escalate",
+        question: `${agent.name} menerima berkas yang tidak cocok dengan permintaan. Lanjutkan dengan hasil ini? Pilih minta revisi untuk mengulang.`,
+        requested_from_member_id: ownerOf(db, agent.id, task),
+        follow_up: { type: "route_after", step_id: step.id, skip_relation_id: "" },
+      },
+      at
+    );
+    return;
+  }
+
   if (task.cost_used > task.budget_limit) {
     halt(db, task, "stopped_budget", "Biaya mencapai batas tugas. Tugas dihentikan otomatis.", at, step.id);
     return;

@@ -102,6 +102,7 @@ const toRun = (ctx: MockContext, self: MockMembership, run: MockBrowserRun): Run
     events: sees ? run.events : run.events.map((e) => ({ ...e, screenshot_url: null })),
     outputs: sees ? run.outputs : [],
     pending: sees ? run.pending : null,
+    files: sees ? (run.files ?? []) : [],
     can_decide: sees,
   };
 };

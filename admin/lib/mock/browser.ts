@@ -1,5 +1,5 @@
 /** Simulasi alur aplikasi luar (E4b): belajar dan putaran berjalan bertahap seiring waktu. */
-import type { FlowInput, FlowStatus, FlowStep, NamedValue, RunEvent, RunMode, RunPending, RunStatus } from "@/app/(admin)/admin/alur/types";
+import type { AppFile, FlowInput, FlowStatus, FlowStep, NamedValue, RunEvent, RunMode, RunPending, RunStatus } from "@/app/(admin)/admin/alur/types";
 import { newId } from "./context";
 import type { MockDatabase } from "./seed";
 
@@ -51,6 +51,8 @@ export interface MockBrowserRun {
   answer?: string;
   /** Titik berhenti kerja langsung, urut menurut langkah (E4e) */
   gates?: MockGate[];
+  /** Berkas yang diterima dari aplikasi (E4f) */
+  files?: AppFile[];
   mode: RunMode;
   status: RunStatus;
   message: string;
@@ -273,6 +275,7 @@ export const startLiveRun = (
     cleared: false,
     needs_otp: /otp/i.test(command),
     gates,
+    files: [],
     answer: writes
       ? "Data sudah ditemukan dan perubahan yang Anda setujui sudah dikirim. Rinciannya ada pada bagian yang dibaca dari aplikasi."
       : "Data yang diminta sudah ditemukan. Rinciannya ada pada bagian yang dibaca dari aplikasi.",
@@ -281,12 +284,29 @@ export const startLiveRun = (
   return run;
 };
 
+/** Berkas contoh; kata "salah" pada perintah meniru berkas milik orang lain */
+const mockFile = (runId: string, wrong: boolean): AppFile => {
+  const body = `Profil pegawai (data contoh fiktif)\nNama: ${wrong ? "Pegawai Lain" : "Pegawai Contoh"}\nUnit: Bagian Umum\n`;
+  return {
+    id: `${runId}-berkas`,
+    name: "profil-pegawai-contoh.txt",
+    mime_type: "text/plain",
+    size_bytes: body.length,
+    source: "print",
+    check: wrong ? "mismatch" : "matched",
+    check_detail: wrong ? "Nama yang diminta tidak ada di dalam berkas." : "Nama yang diminta ada di dalam berkas.",
+    url: `data:text/plain;charset=utf-8,${encodeURIComponent(body)}`,
+  };
+};
+
 const advanceLive = (run: MockBrowserRun, at: number) => {
   run.status = "running";
   const step = run.plan[run.cursor];
   if (!step) {
     run.outputs = [{ label: "Hasil pencarian", value: "Contoh data (fiktif)\nNama: Pegawai Contoh\nUnit: Bagian Umum\nStatus: Aktif" }];
-    finishRun(run, "succeeded", "Selesai dibaca dari aplikasi.", at);
+    const command = run.inputs[0]?.value ?? "";
+    if (/\b(cetak|unduh)/i.test(command)) run.files = [mockFile(run.id, /salah/i.test(command))];
+    finishRun(run, "succeeded", "Selesai dikerjakan di aplikasi.", at);
     return;
   }
   if (run.needs_otp && step.no === 5) {

@@ -144,6 +144,7 @@ const toTaskApp = (db: MockDatabase, self: MockMembership, t: MockTask): DetailI
     run_message: run?.message ?? "",
     outputs: sees ? (run?.outputs ?? []) : [],
     screenshot_url: sees ? ([...(run?.events ?? [])].reverse().find((e) => e.screenshot_url)?.screenshot_url ?? null) : null,
+    files: sees ? (run?.files ?? []) : [],
     can_view: sees,
   };
 };

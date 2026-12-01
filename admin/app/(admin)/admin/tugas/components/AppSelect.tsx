@@ -19,7 +19,7 @@ export default function AppSelect({ roleId, roleName, value, onChange }: { roleI
         onChange={(e) => onChange(e.target.value)}
         helperText={
           value
-            ? `${roleName} membaca manual dan layar, lalu mengerjakan judul dan arahan di atas. Mencari dan membaca berjalan sendiri; bila ragu ia bertanya, dan sebelum mengirim, menyimpan, atau menghapus ia meminta persetujuan.`
+            ? `${roleName} membaca manual dan layar, lalu mengerjakan judul dan arahan di atas. Mencari dan membaca berjalan sendiri; bila ragu ia bertanya, dan sebelum mengirim, menyimpan, atau menghapus ia meminta persetujuan. Cetakan dan unduhan dilampirkan ke tugas.`
             : "Opsional. Pilih akun agar role mengerjakan arahan langsung di aplikasinya."
         }
       >

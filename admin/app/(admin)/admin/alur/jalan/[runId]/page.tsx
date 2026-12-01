@@ -6,6 +6,7 @@ import React, { Suspense, useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Skeleton } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
 import AnswerForm from "../../components/AnswerForm";
+import AppFiles from "../../components/AppFiles";
 import { RunStatusBadge, Screenshot, formatDateTime } from "../../components/FlowParts";
 import { useDecideRun, useResponseDetailRun, useStopRun, useSubmitOtp } from "../../hooks/crud";
 import { RUN_MODE_LABEL, isActiveRun, type NamedValue, type RunDetail, type RunEvent } from "../../types";
@@ -165,6 +166,16 @@ function RunView() {
         </Card>
 
         <div className="space-y-4">
+          {Run.files.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Berkas dari aplikasi</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <AppFiles files={Run.files} />
+              </CardContent>
+            </Card>
+          )}
           {(Run.inputs.length > 0 || Run.outputs.length > 0) && (
             <Card>
               <CardContent className="space-y-4">
