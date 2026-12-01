@@ -1,6 +1,6 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 1 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d–E4f (kerja langsung, bertanya, persetujuan, catatan aplikasi, hasil cetak) selesai dibangun 1 Desember 2026; E4g belum dibangun.
+Diperbarui: 2 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d–E4g (kerja langsung, bertanya, persetujuan, catatan aplikasi, hasil cetak, jalan pintas) selesai dibangun 1–2 Desember 2026 dan sudah diuji dari halaman aplikasi di lingkungan uji terpisah; peleburan alur E4b menunggu keputusan.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
@@ -705,8 +705,9 @@ diblokir), bukan WhatsApp Business Platform berbayar. Telegram bisa menjadi salu
 - [ ] **E3. Alat dokumen dan data:** konversi dan olah PDF, templat dokumen dari aturan organisasi, spreadsheet, mode
       penyusunan, lampiran otomatis.
 - [x] **E4. Bekerja di aplikasi luar** (selesai dibangun 29 November 2026; uji dari halaman aplikasi terhadap backend asli menyusul di sesi perbaikan): brankas akun per role, browser dengan sesi tersimpan, OTP authenticator.
-- [ ] **E4d–E4g. Kerja langsung di aplikasi** (disepakati 29 November 2026): perintah biasa, role membaca manual dan
-      layar, bertanya saat ragu, mencatat cara pakai, dan melampirkan hasil cetak.
+- [x] **E4d–E4g. Kerja langsung di aplikasi** (disepakati 29 November 2026, selesai dibangun 2 Desember 2026):
+      perintah biasa, role membaca manual dan layar, bertanya saat ragu, mencatat cara pakai, melampirkan hasil cetak,
+      dan menyimpan jalan pintas. Alur E4b belum dilebur.
 - [ ] **E5. Media dan ruang kerja:** video dan gambar dari alat open source, ruang kerja terisolasi.
 - [ ] **E6. WhatsApp untuk konfirmasi kode** (ditunda sampai diminta).
 - [ ] Paket industri, disusun bertahap seiring E1–E5.
@@ -1331,7 +1332,8 @@ tiruan atau data contoh, bukan data pegawai asli.
 - [x] E4e bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi (1 Desember 2026)
 - [x] E4f hasil cetak: unduhan, tab baru, dan dialog cetak menjadi berkas terlampir pada tugas, dengan pencocokan nama
       dan nomor identitas (1 Desember 2026)
-- [ ] E4g jalur tersimpan sebagai jalan pintas yang diperbarui otomatis; alur E4b dilebur ke dalamnya
+- [x] E4g jalur tersimpan sebagai jalan pintas yang diperbarui otomatis (2 Desember 2026)
+- [ ] Alur E4b dilebur ke dalam jalan pintas: menunggu keputusan pengguna
 
 **Catatan E4d** (1 Desember 2026):
 
@@ -1407,10 +1409,36 @@ tiruan atau data contoh, bukan data pegawai asli.
 - Keterbatasan: cetakan dari dalam bingkai (iframe) belum tertangkap; berkas pindaian atau gambar tidak bisa
   dicocokkan
 
-**Belum diputuskan**
+**Catatan E4g** (2 Desember 2026):
 
-2. Pembebasan persetujuan kirim untuk alur yang terbukti (E4b, E4c): dipertahankan atau dihapus pada kerja langsung.
-   Diputuskan sebelum E4g.
+- Halaman: **Jalan pintas** di tab Alur aplikasi, dan pilihan **Kerja di aplikasi** pada tugas rutin. Dicoba di
+  peramban mode data contoh
+- Kontrak: bagian 27. Backend: `services/browser/paths.py`, tabel `app_paths`, kolom `schedules.app`, migrasi
+  `a9c5e3f7d142` (terpasang di database `mbuti`)
+- Dipilih saat membangun (pengguna menyerahkan ke usul, bisa dibalik):
+  - kerja langsung **selalu** minta persetujuan sebelum mengirim; pembebasan hanya tetap berlaku pada alur E4b/E4c
+  - alur E4b **tidak** dihapus
+  - jalan pintas hanya untuk akun dan perintah yang sama persis; tidak disimpan bila ada pertanyaan tentang data, berkas
+    tidak cocok, atau bahan dari role lain; berhenti sebelum isian yang tidak tertulis di perintah
+- Keterbatasan: jalan pintas yang terbentuk saat sesi masuk masih berlaku tidak memuat langkah masuk; saat sesinya
+  habis, model mengambil alih sekali lalu jalannya diperbarui
+- Uji: tes unit, tes peramban, dan 24 tes integrasi terarah (kerja langsung, migrasi, tugas rutin, jadwal, alur tugas)
+  lulus. Gemini sungguhan: "cetakkan profil" 7 panggilan (sekitar Rp52), putaran kedua lewat jalan pintas 1 panggilan
+  (sekitar Rp10)
+
+**Uji E4d–E4g dari halaman aplikasi** (2 Desember 2026; database sementara `mbuti_uji_test`, akun uji acak, backend
+dan worker terpisah, aplikasi tiruan; sesudahnya dihapus):
+
+- Lulus: tugas kerja langsung, pertanyaan "Andi yang mana" dijawab di detail tugas, PDF cetakan cocok dan bisa diunduh,
+  persetujuan hapus dari menu Persetujuan, jalan pintas tampil di role
+- Ditemukan dan diperbaiki: model kadang bertanya tanpa mengisi kolom pertanyaannya sehingga ditolak tiga kali
+- Belum diuji: aplikasi web sungguhan, memasukkan OTP dari halaman, tugas rutin yang dijalankan penjadwal sungguhan,
+  dan akun pengguna sendiri
+
+**Keputusan E4g yang masih terbuka**
+
+2. Alur tersimpan E4b dan E4c: dipertahankan berdampingan dengan kerja langsung, atau dilebur (alur lama dipindah
+   atau dihapus).
 
 #### Pertanyaan terbuka fase E
 
