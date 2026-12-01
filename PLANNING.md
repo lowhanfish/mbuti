@@ -1,6 +1,6 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 29 November 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d–E4g (kerja langsung di aplikasi) disepakati dan belum dibangun.
+Diperbarui: 1 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d (kerja langsung, hanya baca) selesai dibangun 1 Desember 2026; E4e–E4g belum dibangun.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
@@ -1326,12 +1326,42 @@ tiruan atau data contoh, bukan data pegawai asli.
 
 **Tahapan** (tiap tahap: halaman data contoh → kontrak API → backend → tes terarah → uji dengan aplikasi tiruan lokal):
 
-- [ ] E4d kerja langsung hanya baca: perintah tugas → manual → akun brankas → baca layar langkah demi langkah, hasil
-      teks dan tangkapan layar; tidak ada yang bisa dikirim
+- [x] E4d kerja langsung hanya baca (1 Desember 2026): perintah tugas → manual → akun brankas → baca layar langkah demi
+      langkah, hasil teks dan tangkapan layar; tidak ada yang bisa dikirim
 - [ ] E4e bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi
 - [ ] E4f hasil cetak: unduhan, tab baru, dan dialog cetak menjadi berkas terlampir pada tugas, dengan pencocokan nama
       dan nomor identitas
 - [ ] E4g jalur tersimpan sebagai jalan pintas yang diperbarui otomatis; alur E4b dilebur ke dalamnya
+
+**Catatan E4d** (1 Desember 2026):
+
+- Halaman: pilihan **Kerja di aplikasi** pada formulir tugas, kartu hasil di detail tugas, dan halaman putaran
+  "Kerja langsung". Dicoba di peramban mode data contoh sampai role pemeriksa bekerja
+- Kontrak: bagian 24. Backend: `services/browser/live.py`, `services/engine/app_work.py`, migrasi `d6f2b9c4a813`
+- Keputusan saat membangun:
+  - pekerjaan role pertama (juga pengerjaan ulang sesudah revisi) dilakukan di aplikasi; konsultasi, pemeriksaan, dan
+    role penerima bekerja seperti biasa
+  - isian wajib role tidak diminta; tidak bisa digabung dengan alur tersimpan; tugas rutin menyusul di E4g
+  - hanya penanggung jawab role, pemilik, atau admin yang bisa memakai dan **melihat hasilnya**, termasuk hasil role
+    berikutnya dan berkas tugas itu
+  - selain tombol berisiko yang tidak ditekan, penjaga jaringan menahan semua kiriman di luar formulir masuk;
+    sesudah masuk, username dan password hanya diisikan lagi bila halaman masuk muncul kembali
+  - paling banyak 25 tindakan (`BROWSER_LIVE_MAX_STEPS`), biayanya masuk batas biaya tugas
+  - manual: sampai 6 potongan dari dokumen dalam lingkup role, dicari dari perintahnya; menjadi rujukan hasil
+- Uji: tes unit (255), tes peramban (15, termasuk 4 baru), dan 25 tes integrasi terarah (kerja langsung, tugas, alur,
+  worker eksekusi, migrasi) lulus. Satu tes persetujuan yang tertinggal sejak E4c disesuaikan. Aplikasi tiruan kini
+  punya menu **Data Pegawai** (data fiktif)
+- **Migrasi `d6f2b9c4a813` belum dipasang di database `mbuti`**: jalankan `alembic upgrade head` di `server/`, lalu
+  nyalakan ulang backend dan worker. Backend dengan kode baru tidak jalan tanpa migrasi ini
+- Coba Gemini sungguhan terhadap aplikasi tiruan, tanpa database: profil ditemukan dalam 7 panggilan
+  `gemini-3.5-flash-lite` (5.882 token masuk, 232 keluar, sekitar Rp46); username dan password tidak ada di
+  permintaan, tidak ada yang terkirim atau terhapus. Dua kekurangan diperbaiki pada petunjuknya (manual yang tidak
+  cocok tidak dilaporkan; perintah "cari lalu hapus" langsung menyerah), dan program kini meminta bagian layar dibaca
+  sebelum menjawab
+- Keterbatasan: pencarian yang mengirim data (formulir POST) belum bisa dipakai; tidak ada tombol kembali atau tekan
+  Enter, jadi kotak cari tanpa tombol hanya jalan bila halamannya menyaring sendiri; nama dan nomor pada hasil belum
+  dicocokkan dengan permintaan (E4f)
+- Belum diuji: dari halaman aplikasi terhadap backend asli dengan worker, dan aplikasi web sungguhan
 
 **Belum diputuskan**
 
