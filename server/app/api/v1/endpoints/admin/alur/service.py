@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import MANAGERS, CurrentMember
 from app.api.v1.common import parse_id
 from app.api.v1.endpoints.admin.alur import schema
+from app.api.v1.endpoints.admin.alur.files import file_items
 from app.core import encryption
 from app.core.exceptions import (
     ConflictException,
@@ -19,6 +20,7 @@ from app.core.exceptions import (
 )
 from app.models import (
     Agent,
+    AppFile,
     AppNote,
     BrowserFlow,
     BrowserRun,
@@ -474,6 +476,7 @@ async def _run_detail(
         ],
         outputs=run.outputs if sees else [],
         pending=pending,
+        files=await file_items(session, AppFile.run_id == run.id) if sees else [],
         can_decide=sees,
     )
 
@@ -642,6 +645,22 @@ async def stop(session: AsyncSession, member: CurrentMember, run_id: str) -> sch
     if task and run.mode == "live" and task.status in ("queued", "running"):
         await enqueue_task(task.id)
     return await _run_detail(session, scope, flow, run)
+
+
+async def run_file(
+    session: AsyncSession, member: CurrentMember, run_id: str, file_id: str
+) -> tuple[Path, str, str]:
+    """(alamat berkas, nama unduhan, jenis)."""
+    scope, _, run = await _run(session, member, run_id)
+    scope.require_manage()
+    missing = "Berkas tidak ditemukan."
+    found = await session.scalar(
+        select(AppFile).where(AppFile.id == parse_id(file_id, missing), AppFile.run_id == run.id)
+    )
+    path = storage.path_of(found.path) if found else None
+    if path is None or not path.is_file():
+        raise NotFoundException(missing)
+    return path, found.name, found.mime_type
 
 
 async def evidence_file(

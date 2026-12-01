@@ -37,7 +37,7 @@ def app():
 async def command(app, script, hooks=None, *, memory=None, rules=None):
     hooks = hooks or FakeHooks()
     model = ScriptedModel(*script)
-    async with open_session(credentials(app), hooks) as browser:
+    async with open_session(credentials(app), hooks, captures=True) as browser:
         outcome = await live.work(
             browser,
             model,
@@ -157,3 +157,33 @@ async def test_a_repeated_action_asks_for_directions(app):
     script = (*LOGIN, *[("click", "Data Pegawai")] * 5)
     outcome, _, _ = await command(app, script)
     assert outcome.status == "waiting_answer" and "mengulang" in outcome.pending["question"]
+
+
+@pytest.mark.parametrize(
+    ("button", "source"),
+    [("Unduh profil", "download"), ("Cetak profil", "print"), ("Buka lembar", "new_tab")],
+)
+async def test_printed_files_are_kept_and_matched(app, button, source):
+    script = (*PROFILE, ("click", button), ("done", "Berkas terlampir.", ["Budi Teladan"]))
+    outcome, _, hooks = await command(app, script)
+
+    assert outcome.status == "succeeded" and not outcome.mismatch, hooks.events
+    [found] = hooks.files
+    assert found["source"] == source and found["data"]
+    assert hooks.checks["1"][0] == "matched", hooks.checks
+
+
+async def test_a_file_of_someone_else_is_reported(app):
+    script = (
+        *LOGIN,
+        ("click", "Data Pegawai"),
+        ("click", "Lihat profil Andi Contoh"),
+        ("click", "Unduh profil"),
+        # Diingatkan sekali, lalu hasilnya ditandai
+        ("done", "Terlampir.", ["Budi Teladan"]),
+        ("done", "Terlampir.", ["Budi Teladan"]),
+    )
+    outcome, model, hooks = await command(app, script)
+
+    assert outcome.status == "succeeded" and outcome.mismatch
+    assert hooks.checks["1"][0] == "mismatch" and "tidak cocok" in model.prompts[-1]

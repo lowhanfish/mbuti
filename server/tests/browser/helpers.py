@@ -16,6 +16,8 @@ class FakeHooks:
     submitted: int = 0
     asked_otp: int = 0
     memory: dict | None = None
+    files: list[dict] = field(default_factory=list)
+    checks: dict = field(default_factory=dict)
 
     async def event(self, message, status="done", step_no=None, shot=None) -> int:
         self.events.append((message, status, step_no))
@@ -31,6 +33,13 @@ class FakeHooks:
 
     async def remember(self, memory) -> None:
         self.memory = memory
+
+    async def keep_file(self, name, extension, source, data) -> str:
+        self.files.append({"name": name, "source": source, "data": data})
+        return str(len(self.files))
+
+    async def check_file(self, file_id, check, detail) -> None:
+        self.checks[file_id] = (check, detail)
 
     async def wait_otp(self, question, shot) -> str | None:
         self.asked_otp += 1
@@ -59,7 +68,8 @@ class ScriptedModel:
             return {"action": "done"}
         action, name, source, value = (*self.script.pop(0), "", "", "")[:4]
         if action in ("done", "fail"):
-            return {"action": action, "reason": name, "answer": name}
+            # Untuk done, `source` berisi istilah yang harus ada di berkas
+            return {"action": action, "reason": name, "answer": name, "expect": source or []}
         if action == "ask":
             # `name` = pertanyaan, `source` = nama elemen pilihan, `value` = topik
             picked = [self._ref(item, user) for item in source or []]

@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.models import (
     Agent,
+    AppFile,
     AppNote,
     BrowserFlow,
     BrowserRun,
@@ -28,7 +29,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget, mailer
-from app.services.browser import accounts, live
+from app.services.browser import accounts, evidence, files, live, records
 from app.services.browser.learn import learn
 from app.services.browser.records import (
     OUTDATED,
@@ -48,6 +49,7 @@ from app.services.engine import flow as engine
 from app.services.engine.dispatch import enqueue_task
 from app.services.engine.execution import store_result_in
 from app.services.engine.runner import Caller, RunResult, generate_with_fallback
+from app.services.knowledge import storage
 from app.services.knowledge.scope import visible_to
 from app.services.knowledge.search import Hit, rank_chunks, reference_order, to_hit, tokenize
 from app.services.llm.embedding import EmbeddingProvider, get_embedding_provider
@@ -141,6 +143,36 @@ class DbHooks:
         async with self.sessions() as session:
             run = await self._alive(session)
             run.memory = dict(memory)
+            await session.commit()
+
+    async def keep_file(self, name: str, extension: str, source: str, data: bytes) -> str:
+        async with self.sessions() as session:
+            run = await self._alive(session)
+            found = AppFile(
+                id=uuid.uuid4(),
+                organization_id=run.organization_id,
+                task_id=run.task_id,
+                run_id=run.id,
+                name=name[:200],
+                mime_type=files.MIME[extension],
+                size_bytes=len(data),
+                source=source,
+            )
+            folder = evidence.folder(run.organization_id, records.evidence_owner(run))
+            found.path = f"{folder}/{run.id}/berkas/{found.id}{extension}"
+            path = storage.path_of(found.path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            session.add(found)
+            await session.commit()
+        return str(found.id)
+
+    async def check_file(self, file_id: str, check: str, detail: str) -> None:
+        async with self.sessions() as session:
+            await self._alive(session)
+            found = await session.get(AppFile, uuid.UUID(file_id))
+            if found is not None:
+                found.check_status, found.check_detail = check, detail[:500]
             await session.commit()
 
     async def wait_otp(self, question: str, shot) -> str | None:
@@ -441,7 +473,7 @@ class Result:
 async def _drive(
     job: Job, hooks: DbHooks, ask, state: dict | None, manual: list[str] | None = None
 ) -> Result:
-    async with open_session(job.creds, hooks, state) as browser:
+    async with open_session(job.creds, hooks, state, captures=job.mode == "live") as browser:
         try:
             if job.mode == "live":
                 outcome = await live.work(
@@ -525,10 +557,15 @@ def _answer(outcome: Outcome, usage: Usage, citations: list[Hit]) -> RunResult:
     if outcome.outputs:
         parts.append("Dibaca dari aplikasi:")
         parts += [f"{item['label']}:\n{item['value']}" for item in outcome.outputs]
+    received = (outcome.memory or {}).get("files") or []
+    if received and outcome.status == "succeeded":
+        listed = "\n".join(f"- {item['name']}" for item in received)
+        warning = " Ada yang tidak cocok dengan permintaan." if outcome.mismatch else ""
+        parts.append(f"Berkas terlampir pada tugas:{warning}\n{listed}")
     if outcome.note:
         parts.append(f"Catatan manual:\n{outcome.note}")
     return RunResult(
-        status="done",
+        status="file_mismatch" if outcome.mismatch else "done",
         output="\n\n".join(parts),
         notes="",
         prompt_preview="",

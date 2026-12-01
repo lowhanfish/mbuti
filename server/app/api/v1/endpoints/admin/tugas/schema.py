@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.common import ApiListResponse, RequestModel
+from app.api.v1.endpoints.admin.alur.schema import AppFileItem
 from app.api.v1.endpoints.admin.pengetahuan.schema import SearchHit
 from app.services.engine.views import AgentRef, ApprovalItem
 
@@ -140,6 +141,7 @@ class TaskApp(BaseModel):
     run_message: str = ""
     outputs: list[InputValue] = []
     screenshot_url: str | None = None
+    files: list[AppFileItem] = []
     can_view: bool
 
 

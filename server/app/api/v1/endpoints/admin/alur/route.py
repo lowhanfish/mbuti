@@ -214,6 +214,23 @@ async def stop(
     return ApiResponse(message="Putaran dihentikan.", data=data)
 
 
+@router.get("/alur-jalan/{browser_run_id}/berkas/{file_id}", response_class=FileResponse)
+async def run_file(
+    browser_run_id: str,
+    file_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> FileResponse:
+    path, name, media = await service.run_file(session, member, browser_run_id, file_id)
+    # Selalu diunduh, tidak pernah ditampilkan sebagai halaman
+    return FileResponse(
+        path,
+        media_type=media,
+        filename=name,
+        headers={"Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"},
+    )
+
+
 @router.get("/alur-jalan/{browser_run_id}/bukti/{number}", response_class=FileResponse)
 async def evidence(
     browser_run_id: str,

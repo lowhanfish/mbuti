@@ -265,7 +265,7 @@ async def answer(
         await _save_note(session, run, member, "how", f"{pending['question']}\nJawaban: {reply}")
     memory["history"] = [
         *memory["history"],
-        f'- Anda bertanya: "{pending["question"]}" Jawaban pemilik: "{reply}"',
+        f'- Anda bertanya: "{pending["question"]}" {live.ANSWERED} "{reply}"',
     ]
     name = await engine.member_name(session, member.id)
     if approval is not None:

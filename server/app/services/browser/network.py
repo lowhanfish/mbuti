@@ -16,6 +16,8 @@ import socket
 from collections.abc import Iterator
 from urllib.parse import urlsplit
 
+from playwright.async_api import Error as PlaywrightError
+
 from app.core.config import settings
 from app.services.vault.addresses import DEFAULT_PORTS, origin_of
 
@@ -178,6 +180,14 @@ async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> N
     writer.close()
 
 
+def _is_top_level(request) -> bool:
+    try:
+        return request.frame.parent_frame is None
+    except PlaywrightError:
+        # Halaman pertama sebuah jendela baru: bingkainya belum ada
+        return True
+
+
 class RequestGate:
     """Dipasang pada context peramban. Nilai bawaannya: hanya membaca."""
 
@@ -209,7 +219,7 @@ class RequestGate:
         request = route.request
         origin = request_origin(request.url)
         registered = origin in self.origins
-        if request.is_navigation_request() and request.frame.parent_frame is None:
+        if request.is_navigation_request() and _is_top_level(request):
             if not registered:
                 self.blocked_pages.append(origin)
                 await route.abort()

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentMember
 from app.api.v1.common import Paging, like_pattern, parse_id
+from app.api.v1.endpoints.admin.alur.files import file_items
 from app.api.v1.endpoints.admin.pengaturan.schema import rupiah
 from app.api.v1.endpoints.admin.pengetahuan.schema import SearchHit
 from app.api.v1.endpoints.admin.role.service import live_agents
@@ -31,6 +32,7 @@ from app.core.exceptions import (
 from app.models import (
     Agent,
     AgentRelation,
+    AppFile,
     Approval,
     BrowserFlow,
     BrowserRun,
@@ -233,6 +235,7 @@ async def _task_app(session: AsyncSession, task: Task, sees: bool) -> TaskApp | 
         run_message=run.message if run else "",
         outputs=[InputValue(**item) for item in run.outputs] if run and sees else [],
         screenshot_url=f"/api/v1/admin/alur-jalan/{run.id}/bukti/{shot}" if shot else None,
+        files=await file_items(session, AppFile.task_id == task.id) if sees else [],
         can_view=sees,
     )
 

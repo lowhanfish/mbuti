@@ -201,6 +201,17 @@ class RunPending(BaseModel):
     expires_at: datetime.datetime | None = None
 
 
+class AppFileItem(BaseModel):
+    id: str
+    name: str
+    mime_type: str
+    size_bytes: int
+    source: Literal["download", "new_tab", "print"]
+    check: Literal["matched", "mismatch", "unchecked"]
+    check_detail: str
+    url: str
+
+
 class RunDetail(RunSummary):
     # Kosong untuk kerja langsung (E4d)
     flow_id: str | None
@@ -212,6 +223,7 @@ class RunDetail(RunSummary):
     events: list[RunEvent]
     outputs: list[NamedValue]
     pending: RunPending | None
+    files: list[AppFileItem] = []
     can_decide: bool
 
 

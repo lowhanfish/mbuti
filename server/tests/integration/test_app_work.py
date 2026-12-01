@@ -239,3 +239,34 @@ async def test_rejecting_presses_nothing_and_data_answers_are_not_kept(
     assert rejected.status_code == 200, rejected.text
     task = await detail(owner, task_id)
     assert task["status"] == "failed" and app.deleted == [] and queued_runs == []
+
+
+async def test_printed_file_is_attached_and_a_wrong_one_waits_for_a_human(
+    world, sign_in, database, app, queued_runs, queued_tasks
+):
+    owner, agent, account, task_id = await start(world, sign_in, database, app, queued_runs)
+    script = (*LOGIN, ("click", "Data Pegawai"), ("click", "Lihat profil Andi Contoh"))
+    wrong = ("done", "Terlampir.", ["Budi Teladan"])
+    await browse(world, queued_runs, BrowserLlm(*script, ("click", "Unduh profil"), wrong, wrong))
+    task = await detail(owner, task_id)
+    [approval] = pending(task)
+    assert approval["reason"] == "escalate" and "tidak cocok" in approval["question"]
+    [found] = task["app"]["files"]
+    assert found["check"] == "mismatch" and found["source"] == "download", found
+    assert found["name"].endswith(".csv")
+
+    downloaded = await owner.get(found["url"])
+    assert downloaded.status_code == 200 and "10001" in downloaded.text
+    assert "attachment" in downloaded.headers["content-disposition"]
+    run_page = (await owner.get(f"{ADMIN}/alur-jalan/{task['app']['run_id']}")).json()["data"]
+    assert run_page["files"][0]["id"] == found["id"]
+
+    viewer = await sign_in("a_viewer")
+    hidden = await detail(viewer, task_id)
+    assert hidden["app"]["files"] == [] and (await viewer.get(found["url"])).status_code == 403
+    outsider = await sign_in("b_owner")
+    assert (await outsider.get(found["url"])).status_code == 404
+
+    assert (await decide(owner, approval["id"], "approved")).status_code == 200
+    await run(database, task_id, ScriptedLlm())
+    assert (await detail(owner, task_id))["status"] == "completed"

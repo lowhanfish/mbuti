@@ -20,6 +20,7 @@ from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
 
 from app.core.config import settings
+from app.services.browser.files import MAX_BYTES, Received
 from app.services.browser.network import AddressProxy, RequestGate, request_origin
 from app.services.browser.risk import click_risk, is_card_field
 from app.services.vault.secrets import Credentials
@@ -35,6 +36,11 @@ READ_WAIT_SECONDS = 8
 # Lama menunggu kolom masuk menghilang sesudah tombolnya ditekan
 LOGIN_GONE_MS = 3000
 HIDDEN = "‹rahasia›"
+# Dialog cetak tidak ada di peramban tanpa jendela: halaman hanya ditandai, lalu dicetak ke PDF
+PRINT_HOOK = "window.print = () => document.documentElement.setAttribute('data-mbuti-print', '1')"
+PRINT_MARK = "data-mbuti-print"
+# Jeda agar unduhan yang dipicu klik sempat muncul
+DOWNLOAD_GRACE_SECONDS = 0.5
 BROWSER_ENV = ("HOME", "PATH", "TMPDIR", "LANG", "TZ")
 
 CAPTCHA = (
@@ -82,6 +88,10 @@ class Hooks(Protocol):
 
     async def remember(self, memory: dict) -> None: ...
 
+    async def keep_file(self, name: str, extension: str, source: str, data: bytes) -> str: ...
+
+    async def check_file(self, file_id: str, check: str, detail: str) -> None: ...
+
 
 @dataclass
 class Outcome:
@@ -96,6 +106,8 @@ class Outcome:
     note: str = ""
     # Kerja langsung: bekal untuk melanjutkan sesudah menunggu manusia
     memory: dict | None = None
+    # Kerja langsung: ada berkas hasil yang tidak cocok dengan permintaan
+    mismatch: bool = False
 
 
 class Session:
@@ -111,6 +123,86 @@ class Session:
         self.login_failures = 0
         self.logged_in = False
         self._codes: set[str] = set()
+        # Diisi hanya bila sesi ini menerima berkas (kerja langsung)
+        self.captures = False
+        self.received: list[Received] = []
+        self.refused_files: list[str] = []
+        self.arriving: set[asyncio.Task] = set()
+
+    # ---------- berkas ----------
+
+    def expect(self, job) -> None:
+        task = asyncio.ensure_future(job)
+        self.arriving.add(task)
+        task.add_done_callback(self.arriving.discard)
+
+    def _from_app(self, url: str) -> bool:
+        if url.startswith("data:"):
+            return request_origin(self.page.url) in self.creds.origins
+        return request_origin(url.removeprefix("blob:")) in self.creds.origins
+
+    async def download(self, found) -> None:
+        name = found.suggested_filename
+        if not self._from_app(found.url):
+            self.refused_files.append(f"{name}: bukan dari alamat yang terdaftar")
+            return
+        try:
+            path = await found.path()
+            if os.path.getsize(path) > MAX_BYTES:
+                self.refused_files.append(f"{name}: lebih dari 15 MB")
+                return
+            data = Path(path).read_bytes()
+        except (PlaywrightError, OSError):
+            self.refused_files.append(f"{name}: unduhan gagal")
+            return
+        self.received.append(Received(name, data, "download"))
+
+    async def print_page(self, page, source: str) -> None:
+        if request_origin(page.url) not in self.creds.origins:
+            return
+        try:
+            title = await page.title()
+            data = await page.pdf(print_background=True, format="A4")
+        except PlaywrightError:
+            self.refused_files.append("Halaman tidak bisa disimpan sebagai PDF")
+            return
+        self.received.append(Received(f"{title or 'halaman'}.pdf", data, source))
+
+    async def new_tab(self, page) -> None:
+        """Halaman di tab baru disimpan sebagai PDF, lalu ditutup."""
+        downloads: list = []
+        page.on("download", lambda found: downloads.append(found))
+        with contextlib.suppress(PlaywrightError):
+            await page.wait_for_load_state("domcontentloaded", timeout=settings.BROWSER_TIMEOUT_MS)
+            await page.wait_for_load_state("networkidle", timeout=4000)
+        await asyncio.sleep(DOWNLOAD_GRACE_SECONDS)
+        if downloads:
+            for found in downloads:
+                await self.download(found)
+        else:
+            await self.print_page(page, "new_tab")
+        with contextlib.suppress(PlaywrightError):
+            await page.close()
+
+    async def collect(self) -> tuple[list[Received], list[str]]:
+        """Berkas yang datang sejak pemanggilan terakhir, beserta yang ditolak."""
+        if not self.captures:
+            return [], []
+        await asyncio.sleep(DOWNLOAD_GRACE_SECONDS)
+        if self.arriving:
+            await asyncio.wait(set(self.arriving), timeout=settings.BROWSER_TIMEOUT_MS / 1000)
+        with contextlib.suppress(PlaywrightError):
+            if await self.page.evaluate(
+                f"() => document.documentElement.hasAttribute('{PRINT_MARK}')"
+            ):
+                await self.page.evaluate(
+                    f"() => document.documentElement.removeAttribute('{PRINT_MARK}')"
+                )
+                await self.print_page(self.page, "print")
+        found, refused = self.received[:], self.refused_files[:]
+        self.received.clear()
+        self.refused_files.clear()
+        return found, refused
 
     # ---------- membaca ----------
 
@@ -398,7 +490,11 @@ def match_element(observation: dict, target: dict, *, reading: bool = False) -> 
 
 @contextlib.asynccontextmanager
 async def open_session(
-    creds: Credentials, hooks: Hooks, storage_state: dict | None = None
+    creds: Credentials,
+    hooks: Hooks,
+    storage_state: dict | None = None,
+    *,
+    captures: bool = False,
 ) -> AsyncIterator[Session]:
     async with AddressProxy(creds.origins) as proxy, async_playwright() as playwright:
         browser = await playwright.chromium.launch(
@@ -416,8 +512,10 @@ async def open_session(
                 locale="id-ID",
                 storage_state=storage_state,
                 service_workers="block",
-                accept_downloads=False,
+                accept_downloads=captures,
             )
+            if captures:
+                await context.add_init_script(PRINT_HOOK)
             context.set_default_timeout(settings.BROWSER_TIMEOUT_MS)
             gate = RequestGate(creds.origins)
             await context.route("**/*", gate.handle)
@@ -428,6 +526,9 @@ async def open_session(
             context.on("requestfailed", gate.ended)
             page = await context.new_page()
             session = Session(page, context, gate, creds, hooks)
+            session.captures = captures
+            if captures:
+                page.on("download", lambda found: session.expect(session.download(found)))
 
             async def dialog(found) -> None:
                 with contextlib.suppress(PlaywrightError):
@@ -437,9 +538,13 @@ async def open_session(
                         await found.dismiss()
 
             async def popup(other) -> None:
-                if other is not page:
-                    with contextlib.suppress(PlaywrightError):
-                        await other.close()
+                if other is page:
+                    return
+                if captures:
+                    session.expect(session.new_tab(other))
+                    return
+                with contextlib.suppress(PlaywrightError):
+                    await other.close()
 
             page.on("dialog", lambda found: asyncio.ensure_future(dialog(found)))
             context.on("page", lambda other: asyncio.ensure_future(popup(other)))

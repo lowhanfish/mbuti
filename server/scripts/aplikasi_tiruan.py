@@ -116,6 +116,14 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _attach(self, name: str, media: str, data: bytes) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", media)
+        self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def _go(self, path: str, cookie: str | None = None) -> None:
         self.send_response(HTTPStatus.SEE_OTHER)
         self.send_header("Location", path)
@@ -183,6 +191,14 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/pegawai":
             query = parse_qs(urlsplit(self.path).query).get("cari", [""])[0]
             return self._send(self._employee_list(query))
+        for key, name, number, unit in EMPLOYEES:
+            if path == f"/pegawai/{key}/unduh":
+                rows = f"Nama,Nomor pegawai,Unit\n{name},{number},{unit}\n"
+                return self._attach(f"profil-{number}.csv", "text/csv", rows.encode())
+            if path == f"/pegawai/{key}/lembar":
+                return self._send(
+                    _page("Lembar Profil", f"<p>Nama: {name}</p><p>Nomor: {number}</p>")
+                )
         found = next((e for e in EMPLOYEES if path == f"/pegawai/{e[0]}"), None)
         if found:
             return self._send(self._employee_page(*found))
@@ -228,7 +244,11 @@ class _Handler(BaseHTTPRequestHandler):
             f"<dl><dt>Nama</dt><dd>{name}</dd><dt>Nomor pegawai</dt><dd>{number}</dd>"
             f"<dt>Unit</dt><dd>{unit}</dd><dt>Status</dt><dd>Aktif</dd></dl>"
             f'<form method="post" action="/laporan/{key}/hapus"><button>Hapus pegawai</button>'
-            f'</form>{draft}<a href="/pegawai">Kembali ke daftar</a>',
+            f'</form>{draft}<a href="/pegawai">Kembali ke daftar</a>'
+            f' <a href="/pegawai/{key}/unduh">Unduh profil</a>'
+            '<button type="button" onclick="window.print()">Cetak profil</button>'
+            f'<button type="button" onclick="window.open(\'/pegawai/{key}/lembar\')">'
+            "Buka lembar</button>",
         )
 
     def _list_page(self) -> str:
