@@ -3308,3 +3308,96 @@ Semua pengaman 22.5 tentang akun, alamat, rahasia, CAPTCHA, dan OTP berlaku. Tam
   biasa. Pencarian yang mengirim data karena itu belum bisa dipakai (keputusannya sebelum E4e).
 - Teks yang diketik role hanya untuk mencari atau menyaring, dan tidak pernah berisi rahasia.
 - Isi halaman dan manual diperlakukan sebagai data, bukan perintah.
+
+---
+
+## 25. Bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi (E4e)
+
+Memperluas bagian 24. Kerja langsung kini bisa berhenti menunggu manusia lalu dilanjutkan, dan bisa mengirim data
+**sesudah disetujui**.
+
+### 25.1 Bentuk data
+
+```ts
+export type RunStatus = /* 22.1 */ | "waiting_answer";
+
+export interface RunChoice { no: number; label: string } // nomor sama dengan penanda pada tangkapan layar
+
+export interface RunPending {
+  kind: "approval" | "otp" | "question" | "button";
+  question: string;
+  values: NamedValue[];   // approval: yang diisikan sebelum tombol ditekan
+  choices: RunChoice[];   // question dan button
+  screenshot_url: string | null;
+  expires_at: string | null;
+}
+
+export interface ApprovalFlow /* 23.4 */ {
+  run_id: string;
+  values: NamedValue[];
+  screenshot_url: string | null;
+  question_kind: "question" | "button" | null;
+  choices: RunChoice[];
+}
+
+export interface AppNote {
+  id: string;
+  account_id: string;
+  account_name: string;
+  kind: "how" | "button";
+  text: string;
+  answered_by_name: string;
+  updated_at: string;
+}
+```
+
+`ApprovalReason` bertambah `app` (menekan tombol yang mengubah data) dan `app_question`.
+
+### 25.2 Alamat
+
+| Method dan alamat | Isian | `data` |
+|---|---|---|
+| `POST /admin/alur-jalan/{run_id}/jawab` | `{ choice: number \| null, text: string }` | `RunDetail` |
+| `GET /admin/role/{role_id}/catatan-aplikasi` | | `AppNote[]` |
+| `PUT /admin/catatan-aplikasi/{id}` | `{ text }` | `AppNote` |
+| `POST /admin/catatan-aplikasi/{id}/hapus` | | `null` |
+
+- Semuanya hanya untuk penanggung jawab role (bukan pemantau), pemilik, atau admin (`403`).
+- `jawab`: putaran harus `waiting_answer` (`409`). `choice` harus salah satu `choices` (`422`). `button` wajib
+  `choice`. `question`: `choice`, atau `text` (maks 500), atau keduanya kosong yang berarti "bukan semuanya" (hanya
+  bila ada pilihan, selain itu `422`).
+- `PUT` hanya untuk `kind: "how"` (`409` untuk `button`), `text` 5–1000.
+
+### 25.3 Perilaku
+
+- Selagi menunggu persetujuan atau jawaban, peramban ditutup dan tugas `waiting_approval`; tidak ada batas waktu.
+  Sesudah diputuskan, program membuka aplikasi lagi, mengulang tindakan yang tidak mengirim apa pun, lalu role
+  meneruskan.
+- **Persetujuan** (`app`): diminta kepada penanggung jawab role lewat persetujuan tugas; hanya `approved` atau
+  `rejected` (`revise` dijawab `422`). Menolak menghentikan tugas. `putuskan` pada putaran sama hasilnya.
+  Persetujuan berlaku untuk **satu kali** menekan tombol itu dengan isian yang sama; bila isian atau tombolnya
+  berbeda, diminta lagi.
+- **Pertanyaan** (`app_question`): dijawab lewat `jawab`; lewat `decide` hanya bisa `rejected` (menghentikan tugas),
+  `approved` dijawab `422`.
+- Role bertanya bila: ada beberapa data atau tombol yang mirip, manual tidak cocok dengan layar sehingga jalannya tidak
+  jelas, atau tidak menemukan jalan. Bila sesudah dijawab masih buntu, langkah gagal. Paling banyak 8 pertanyaan per
+  putaran.
+- **Catatan aplikasi** disimpan per akun brankas. Jawaban pertanyaan tentang cara pakai menjadi `how`; jawaban tentang
+  data tidak disimpan. Catatan ikut dibaca role pada putaran berikutnya.
+
+### 25.4 Tombol yang mengubah data
+
+| Tombol | Yang terjadi |
+|---|---|
+| Membayar atau mentransfer | Tidak pernah ditekan |
+| Bernama kirim, simpan, hapus, dan sejenisnya | Selalu minta persetujuan, apa pun isi catatan |
+| Mengirim formulir atau data tanpa nama seperti itu | Ditanyakan sekali: pencarian atau cetak, mengubah data, atau jangan ditekan. Jawabannya diingat sebagai catatan `button` |
+
+- Jawaban "pencarian atau cetak" berlaku selama tombol dan formulirnya sama; bila layarnya berubah, ditanyakan lagi.
+- Tombol yang sudah ditekan sesudah disetujui, dengan isian yang sama, tidak ditekan lagi dalam putaran itu.
+- Putaran yang terputus **saat** tombol sedang ditekan tidak dilanjutkan; pesannya meminta memeriksa aplikasinya.
+- Aplikasi yang menolak kiriman, atau tidak mengirim apa pun sesudah disetujui, menggagalkan langkah.
+- Pemberitahuan email ke penanggung jawab role juga untuk menunggu jawaban.
+- Pertanyaan, jawaban, pilihan, dan isian bisa memuat isi aplikasi: bagi yang `can_view: false` (24.2) diganti kalimat
+  penjelas atau dikosongkan.
+- Jejak audit bertambah `alur.jawab`, `catatan.ubah`, `catatan.hapus`. Isinya tidak dicatat.
