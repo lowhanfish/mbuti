@@ -1,6 +1,6 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 1 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d dan E4e (kerja langsung, bertanya, persetujuan, catatan aplikasi) selesai dibangun 1 Desember 2026; E4f–E4g belum dibangun.
+Diperbarui: 1 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d–E4f (kerja langsung, bertanya, persetujuan, catatan aplikasi, hasil cetak) selesai dibangun 1 Desember 2026; E4g belum dibangun.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
@@ -1329,8 +1329,8 @@ tiruan atau data contoh, bukan data pegawai asli.
 - [x] E4d kerja langsung hanya baca (1 Desember 2026): perintah tugas → manual → akun brankas → baca layar langkah demi
       langkah, hasil teks dan tangkapan layar; tidak ada yang bisa dikirim
 - [x] E4e bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi (1 Desember 2026)
-- [ ] E4f hasil cetak: unduhan, tab baru, dan dialog cetak menjadi berkas terlampir pada tugas, dengan pencocokan nama
-      dan nomor identitas
+- [x] E4f hasil cetak: unduhan, tab baru, dan dialog cetak menjadi berkas terlampir pada tugas, dengan pencocokan nama
+      dan nomor identitas (1 Desember 2026)
 - [ ] E4g jalur tersimpan sebagai jalan pintas yang diperbarui otomatis; alur E4b dilebur ke dalamnya
 
 **Catatan E4d** (1 Desember 2026):
@@ -1388,6 +1388,24 @@ tiruan atau data contoh, bukan data pegawai asli.
 - Coba Gemini sungguhan terhadap aplikasi tiruan: bertanya saat ada dua "Andi" lalu melanjutkan, dan "hapus data"
   menunggu persetujuan, terhapus tepat sekali sesudah disetujui; 18 panggilan, sekitar Rp130
 - Belum diuji: dari halaman aplikasi terhadap backend asli dengan worker, dan aplikasi web sungguhan
+
+**Catatan E4f** (1 Desember 2026):
+
+- Halaman: daftar berkas di detail tugas dan halaman putaran, dengan tanda cocok. Dicoba di peramban mode data contoh
+- Kontrak: bagian 26. Backend: `services/browser/files.py`, tabel `app_files`, migrasi `f8b4d2e6c031` (terpasang di
+  database `mbuti`). Tidak memakai pustaka baru
+- Keputusan saat membangun:
+  - yang dicocokkan: nomor 5 angka atau lebih pada permintaan dan jawaban pemilik, serta nama atau nomor yang disebut
+    role dan memang muncul di permintaan atau layar. Tanpa satu pun dari permintaan: "belum bisa diperiksa"
+  - tidak cocok: role diberi satu kesempatan mengambil yang benar; bila tetap, tugas menunggu keputusan
+  - paling banyak 5 berkas per putaran, 15 MB, jenis PDF, DOCX, XLSX, CSV, TXT, PNG, JPG
+- Diperbaiki sekalian: permintaan dari jendela baru membuat penjaga jaringan galat
+- Uji: 258 tes unit, tes peramban (11 kerja langsung termasuk unduhan, cetak, tab baru, dan berkas salah; 11 alur),
+  dan 9 tes integrasi terarah (kerja langsung, migrasi) lulus
+- Coba Gemini sungguhan terhadap aplikasi tiruan: "cetakkan profil" menghasilkan PDF yang cocok, 7 panggilan, sekitar
+  Rp52
+- Keterbatasan: cetakan dari dalam bingkai (iframe) belum tertangkap; berkas pindaian atau gambar tidak bisa
+  dicocokkan
 
 **Belum diputuskan**
 
