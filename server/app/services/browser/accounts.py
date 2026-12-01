@@ -6,7 +6,7 @@ from app.models import Agent, Membership, VaultAccount
 from app.services.vault import secrets
 from app.services.vault.addresses import origin_of
 
-DELETED = "Akun brankas alur ini sudah dihapus."
+DELETED = "Akun brankas yang dipilih sudah dihapus."
 LOCKED = "Akun brankas perlu dikonfirmasi penanggung jawab di tab Brankas."
 BLOCKED = (
     "Akun brankas ini gagal masuk sebelumnya. Ganti passwordnya atau konfirmasi di tab Brankas."

@@ -18,7 +18,6 @@ from app.models import (
     Agent,
     AppFile,
     AppNote,
-    BrowserFlow,
     BrowserRun,
     Membership,
     Task,
@@ -29,22 +28,16 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget, mailer
-from app.services.browser import accounts, evidence, files, live, paths, records
-from app.services.browser.learn import learn
+from app.services.browser import accounts, evidence, files, live, paths
 from app.services.browser.records import (
-    OUTDATED,
     add_event,
     close,
     lock_run,
     lock_run_and_task,
-    new_run,
     otp_context,
-    reset_approval,
 )
-from app.services.browser.replay import replay
 from app.services.browser.session import Cancelled, Outcome, Stop, open_session
-from app.services.browser.steps import describe
-from app.services.engine import app_flow
+from app.services.engine import app_work
 from app.services.engine import flow as engine
 from app.services.engine.dispatch import enqueue_task
 from app.services.engine.execution import store_result_in
@@ -70,39 +63,28 @@ MAYBE_SENT = (
     "Putaran terputus sesudah tombol ditekan. Mungkin sudah terkirim: periksa aplikasinya "
     "sebelum menjalankan lagi."
 )
-LEARNED = "Alur tersusun. Periksa langkahnya lalu setujui."
 WORK_DONE = "Selesai dikerjakan di aplikasi."
 MANUAL_PARTS = 6
 MANUAL_LIMIT = 1200
 OVER_BUDGET = "Biaya mencapai batas tugas. Tugas dihentikan otomatis."
+RETIRED = "Putaran alur lama tidak dijalankan lagi. Buat tugas dengan Kerja di aplikasi."
 
 
 async def notice(session: AsyncSession, run: BrowserRun, message: str) -> mailer.Email | None:
     """Email untuk penanggung jawab role; diantrekan pemanggil sesudah commit."""
-    if run.flow_id:
-        wanted = (
-            select(User.email, User.full_name, BrowserFlow.name)
-            .select_from(BrowserFlow)
-            .join(Agent, Agent.id == BrowserFlow.agent_id)
-            .where(BrowserFlow.id == run.flow_id)
-        )
-    else:
-        wanted = (
-            select(User.email, User.full_name, Task.title.label("name"))
-            .select_from(Agent)
-            .join(Task, Task.id == run.task_id)
-            .where(Agent.id == run.agent_id)
-        )
     row = (
         await session.execute(
-            wanted.join(Membership, Membership.id == Agent.owner_member_id)
+            select(User.email, User.full_name, Task.title)
+            .select_from(Agent)
+            .join(Task, Task.id == run.task_id)
+            .join(Membership, Membership.id == Agent.owner_member_id)
             .join(User, User.id == Membership.user_id)
-            .where(Membership.status == "active")
+            .where(Agent.id == run.agent_id, Membership.status == "active")
         )
     ).first()
     if row is None:
         return None
-    return mailer.browser_notice(row.email, row.full_name, row.name, message, str(run.id))
+    return mailer.browser_notice(row.email, row.full_name, row.title, message, str(run.id))
 
 
 class DbHooks:
@@ -158,7 +140,7 @@ class DbHooks:
                 size_bytes=len(data),
                 source=source,
             )
-            folder = evidence.folder(run.organization_id, records.evidence_owner(run))
+            folder = evidence.folder(run.organization_id, run.agent_id)
             found.path = f"{folder}/{run.id}/berkas/{found.id}{extension}"
             path = storage.path_of(found.path)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -193,7 +175,7 @@ class DbHooks:
                 "shot": number,
                 "expires_at": until.isoformat(),
             }
-            await app_flow.sync(session, task, run)
+            await app_work.sync(session, task, run)
             email = await notice(session, run, question)
             await session.commit()
         if email:
@@ -222,22 +204,14 @@ class DbHooks:
 class Job:
     organization_id: uuid.UUID
     agent_id: uuid.UUID
-    # Kosong untuk kerja langsung
-    flow_id: uuid.UUID | None
     account_id: uuid.UUID
     user_id: uuid.UUID | None
-    mode: str
-    goal: str
-    inputs: list[dict]
-    steps: list[dict]
-    given: dict[str, str]
-    approved_step: int | None
-    trusted: bool
+    task_id: uuid.UUID
+    step_id: uuid.UUID
+    command: str
+    material: str
     creds: object
     state: dict | None
-    # Hanya kerja langsung
-    task_id: uuid.UUID | None = None
-    step_id: uuid.UUID | None = None
     memory: dict | None = None
     notes: list[str] = field(default_factory=list)
     # {sidik tombol: fungsi} dari catatan aplikasi
@@ -251,43 +225,34 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
         task, run = await lock_run_and_task(session, run_id)
         if run is None or run.status != "queued":
             return None
+        if run.mode != "live":
+            close(run, "stopped", RETIRED)
+            await session.commit()
+            return None
         run.status = "running"
         run.pending = None
         run.claimed_at = utcnow()
         run.started_at = run.started_at or utcnow()
-        flow = await _flow_of(session, run)
-        agent = await session.get(Agent, flow.agent_id if flow else run.agent_id)
-        account_id = flow.account_id if flow else run.account_id
-        account = await session.get(VaultAccount, account_id) if account_id else None
-        responsible = (
-            await session.get(Membership, agent.owner_member_id) if agent.owner_member_id else None
-        )
-        reason = None
-        if run.task_id and (task is None or task.status not in OPEN_STATUSES):
+        if task is None or task.status not in OPEN_STATUSES:
             close(run, "stopped", "Tugas sudah berakhir.")
             await session.commit()
             return None
-        # Kerja langsung boleh dilanjutkan sesudah mengirim, kecuali terputus saat menekan
-        interrupted = (
-            (run.memory or {}).get("pressing")
-            if run.mode == "live"
-            else run.submitted_at is not None
+        agent = await session.get(Agent, run.agent_id)
+        account = await session.get(VaultAccount, run.account_id) if run.account_id else None
+        responsible = (
+            await session.get(Membership, agent.owner_member_id) if agent.owner_member_id else None
         )
-        if interrupted:
+        # Boleh dilanjutkan sesudah mengirim, kecuali terputus saat menekan
+        if (run.memory or {}).get("pressing"):
             reason = MAYBE_SENT
         elif agent.deleted_at is not None:
             reason = "Role sudah dihapus."
-        elif run.mode == "replay" and (
-            flow.status != "approved" or flow.version != run.flow_version
-        ):
-            reason = OUTDATED
         else:
             reason = accounts.problem(account, agent, responsible)
         if reason:
             await add_event(session, run, reason, "failed")
             close(run, "failed", reason)
-            _learning_failed(flow, run, reason)
-            await app_flow.sync(session, task, run)
+            await app_work.sync(session, task, run)
             email = await notice(session, run, reason)
             await session.commit()
         else:
@@ -295,36 +260,28 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
             if run.created_by_member_id:
                 member = await session.get(Membership, run.created_by_member_id)
                 user_id = member.user_id if member else None
-            notes = []
-            if run.mode == "live":
-                notes = list(
-                    await session.scalars(
-                        select(AppNote)
-                        .where(AppNote.account_id == account.id)
-                        .order_by(AppNote.updated_at)
-                    )
-                )
             memory = run.memory
-            if run.mode == "live" and memory is None:
+            if memory is None:
                 path = await paths.find(session, run)
                 memory = {"path": path.steps} if path else None
+            notes = list(
+                await session.scalars(
+                    select(AppNote)
+                    .where(AppNote.account_id == account.id)
+                    .order_by(AppNote.updated_at)
+                )
+            )
             job = Job(
                 organization_id=run.organization_id,
                 agent_id=agent.id,
-                flow_id=run.flow_id,
                 account_id=account.id,
                 user_id=user_id,
-                mode=run.mode,
-                goal=flow.goal if flow else run.inputs.get("perintah", ""),
-                inputs=flow.inputs if flow else [],
-                steps=flow.steps if flow else [],
-                given=run.inputs,
-                approved_step=run.approved_step,
-                trusted=bool(flow) and flow.trusted_submit and not run.force_approval,
-                creds=accounts.credentials(account),
-                state=accounts.stored_session(account) if run.mode in ("replay", "live") else None,
                 task_id=run.task_id,
                 step_id=run.step_id,
+                command=run.inputs.get("perintah", ""),
+                material=run.inputs.get("bahan", ""),
+                creds=accounts.credentials(account),
+                state=accounts.stored_session(account),
                 memory=memory,
                 notes=[note.text for note in notes],
                 rules={n.button_key: n.verdict for n in notes if n.button_key},
@@ -333,46 +290,10 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
             return job
     if email:
         mailer.queue(email)
+    # Role yang punya relasi untuk hasil gagal masih dikerjakan
+    if task.status in ("queued", "running"):
+        await enqueue_task(task.id)
     return None
-
-
-async def _flow_of(session: AsyncSession, run: BrowserRun) -> BrowserFlow | None:
-    return await session.get(BrowserFlow, run.flow_id) if run.flow_id else None
-
-
-def _learning_failed(flow: BrowserFlow | None, run: BrowserRun, message: str) -> None:
-    if flow and run.mode != "replay" and flow.status == "learning":
-        # Perbaikan yang gagal tetap menunggu diperbaiki; belajar pertama dianggap gagal
-        flow.status = "needs_repair" if run.mode == "repair" else "failed"
-        flow.note = message[:500]
-        flow.updated_at = utcnow()
-
-
-def _asker(sessions: Sessions, job: Job, llm: LlmProvider):
-    async def ask(system: str, user: str, schema: dict) -> dict:
-        for attempt in range(MODEL_RETRIES):
-            try:
-                async with sessions() as session:
-                    await budget.require_budget(session, job.organization_id)
-                    models = (await budget.read_settings(session, job.organization_id)).models
-                    generation, _, _ = await generate_with_fallback(
-                        session,
-                        Caller(job.organization_id, job.user_id, "browser"),
-                        job.agent_id,
-                        llm,
-                        [models["balanced"], models["fallback"]],
-                        system,
-                        user,
-                        schema,
-                    )
-                return generation.data
-            except AppException as exc:
-                if exc.status_code != 503 or attempt == MODEL_RETRIES - 1:
-                    raise Stop(exc.message) from None
-                await asyncio.sleep(MODEL_RETRY_SECONDS)
-        raise Stop("Model AI sedang tidak tersedia.")
-
-    return ask
 
 
 class OverBudget(Stop):
@@ -387,7 +308,7 @@ class Usage:
     tokens: int = 0
 
 
-def _live_asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
+def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
     """Satu panggilan per tindakan; biayanya langsung masuk tugas dan langkahnya."""
 
     async def ask(system: str, user: str, schema: dict) -> dict:
@@ -444,7 +365,7 @@ async def _manual(
                 await rank_chunks(
                     session,
                     job.organization_id,
-                    job.goal[:2000],
+                    job.command[:2000],
                     embedder,
                     visible_to(
                         literal(agent.knowledge_scope),
@@ -456,7 +377,7 @@ async def _manual(
             )[:MANUAL_PARTS]
         )
         await session.commit()
-    terms = tokenize(job.goal)
+    terms = tokenize(job.command)
     parts = [
         f"[{n}] {c.document_title}, halaman {c.page_no}, {c.heading}:\n{c.text[:MANUAL_LIMIT]}"
         for n, c in enumerate(chunks, start=1)
@@ -468,52 +389,31 @@ async def _manual(
 class Result:
     outcome: Outcome
     state: dict | None = None
-    # True: sesi tersimpan harus dibuang
-    forget_session: bool = False
     login_failed: bool = False
     over_budget: bool = False
 
 
-async def _drive(
-    job: Job, hooks: DbHooks, ask, state: dict | None, manual: list[str] | None = None
-) -> Result:
-    async with open_session(job.creds, hooks, state, captures=job.mode == "live") as browser:
+async def _drive(job: Job, hooks: DbHooks, ask, manual: list[str]) -> Result:
+    async with open_session(job.creds, hooks, job.state, captures=True) as browser:
         try:
-            if job.mode == "live":
-                outcome = await live.work(
-                    browser,
-                    ask,
-                    job.goal,
-                    job.given.get("bahan", ""),
-                    manual or [],
-                    job.notes,
-                    job.rules,
-                    job.memory,
-                )
-            elif job.mode == "replay":
-                outcome = await replay(
-                    browser,
-                    job.steps,
-                    job.inputs,
-                    job.given,
-                    approved_step=job.approved_step,
-                    trusted=job.trusted,
-                    resumed_session=state is not None,
-                )
-            else:
-                previous = (
-                    [f"- {describe(step)}" for step in job.steps] if job.mode == "repair" else None
-                )
-                outcome = await learn(browser, ask, job.goal, job.inputs, previous)
+            outcome = await live.work(
+                browser,
+                ask,
+                job.command,
+                job.material,
+                manual,
+                job.notes,
+                job.rules,
+                job.memory,
+            )
         except Stop as stop:
             await hooks.event(stop.message, "failed", None, await browser.screenshot())
             return Result(
                 Outcome(stop.status, stop.message),
-                forget_session=stop.login_failed,
                 login_failed=stop.login_failed,
                 over_budget=isinstance(stop, OverBudget),
             )
-        keep = browser.logged_in or (state is not None and not outcome.retry_fresh)
+        keep = browser.logged_in or job.state is not None
         return Result(outcome, state=await browser.state() if keep else None)
 
 
@@ -522,37 +422,26 @@ async def execute(
     run_id: uuid.UUID,
     llm_provider: Callable[[], LlmProvider],
     embedding_provider: Callable[[], EmbeddingProvider] = get_embedding_provider,
-) -> str | None:
-    """Kerjakan satu putaran. Mengembalikan ID putaran perbaikan yang perlu diantrekan."""
+) -> None:
     job = await _claim(sessions, run_id)
     if job is None:
-        return None
+        return
     hooks = DbHooks(sessions, run_id)
     usage, citations = Usage(tokens=(job.memory or {}).get("tokens", 0)), []
     try:
-        manual = []
-        if job.mode == "live":
-            manual, citations = await _manual(sessions, job, embedding_provider())
-            ask = _live_asker(sessions, job, llm_provider(), usage)
-        else:
-            ask = None if job.mode == "replay" else _asker(sessions, job, llm_provider())
-        result = await _drive(job, hooks, ask, job.state, manual)
-        if result.outcome.retry_fresh:
-            await hooks.event("Sesi tersimpan tidak berlaku, masuk ulang.", "failed")
-            result = await _drive(job, hooks, ask, None)
-            result.forget_session = result.state is None
+        manual, citations = await _manual(sessions, job, embedding_provider())
+        ask = _asker(sessions, job, llm_provider(), usage)
+        result = await _drive(job, hooks, ask, manual)
     except Cancelled:
-        return None
+        return
     except Exception as exc:
         # Pesan dan jejak galat peramban bisa memuat password: hanya jenisnya yang dicatat
         logger.error("Putaran %s gagal: %s", run_id, type(exc).__name__)
         result = Result(Outcome("failed", UNEXPECTED))
-    answered = None
-    if job.mode == "live":
-        answered = _answer(result.outcome, usage, citations)
-        if result.outcome.memory is not None:
-            result.outcome.memory["tokens"] = usage.tokens
-    return await _finish(sessions, run_id, job, result, answered)
+    answered = _answer(result.outcome, usage, citations)
+    if result.outcome.memory is not None:
+        result.outcome.memory["tokens"] = usage.tokens
+    await _finish(sessions, run_id, job, result, answered)
 
 
 def _answer(outcome: Outcome, usage: Usage, citations: list[Hit]) -> RunResult:
@@ -580,24 +469,18 @@ def _answer(outcome: Outcome, usage: Usage, citations: list[Hit]) -> RunResult:
 
 
 async def _finish(
-    sessions: Sessions,
-    run_id: uuid.UUID,
-    job: Job,
-    result: Result,
-    answered: RunResult | None = None,
-) -> str | None:
+    sessions: Sessions, run_id: uuid.UUID, job: Job, result: Result, answered: RunResult
+) -> None:
     outcome = result.outcome
-    email, follow_up = None, None
+    email = None
     async with sessions() as session:
         task, run = await lock_run_and_task(session, run_id)
         if run is None:
-            return None
-        flow = await _flow_of(session, run)
+            return
         account = await session.get(VaultAccount, job.account_id)
         if account is not None:
             if result.login_failed:
                 account.login_blocked_at = utcnow()
-            if result.forget_session:
                 accounts.keep_session(account, None)
             elif result.state is not None:
                 accounts.keep_session(account, result.state)
@@ -606,11 +489,11 @@ async def _finish(
         # Dihentikan pengguna saat langkah terakhir berjalan: keputusannya tidak ditimpa
         if run.status not in ("running", "waiting_otp"):
             await session.commit()
-            return None
+            return
         run.outputs = outcome.outputs
         if outcome.memory is not None:
             run.memory = outcome.memory
-        if run.mode == "live" and outcome.status in ("waiting_approval", "waiting_answer"):
+        if outcome.status in ("waiting_approval", "waiting_answer"):
             run.status = outcome.status
             run.pending = outcome.pending
             run.message = (
@@ -620,7 +503,7 @@ async def _finish(
             )
             run.claimed_at = None
             email = await notice(session, run, outcome.pending["question"])
-        elif run.mode == "live" and outcome.status == "succeeded":
+        elif outcome.status == "succeeded":
             close(run, "succeeded", WORK_DONE)
             step = await session.get(TaskStep, run.step_id)
             if task is not None and task.status in OPEN_STATUSES and step.status == "running":
@@ -635,66 +518,23 @@ async def _finish(
                 if saved:
                     engine.log(session, task, "app_done", saved, step.id)
                 await store_result_in(session, task, step, answered)
-        elif run.mode == "live" and result.over_budget:
+        elif result.over_budget:
             close(run, "failed", outcome.message)
             if task is not None and task.status in OPEN_STATUSES:
                 await engine.halt(session, task, "stopped_budget", outcome.message, run.step_id)
-        elif outcome.status == "waiting_approval":
-            run.status = "waiting_approval"
-            run.pending = outcome.pending
-            run.message = "Menunggu persetujuan."
-            run.claimed_at = None
-            email = await notice(session, run, outcome.pending["question"])
-        elif outcome.status == "succeeded" and run.mode != "replay":
-            used = {step["key"] for step in outcome.steps if step["source"] == "input"}
-            unused = [i["label"] for i in flow.inputs if i["key"] not in used]
-            flow.steps = [
-                {**step, "shot": [str(run.id), step["shot"]] if step["shot"] else None}
-                for step in outcome.steps
-            ]
-            flow.status = "review"
-            flow.note = (
-                f"Isian ini tidak terpakai: {', '.join(unused)}. Periksa sebelum menyetujui."[:500]
-                if unused
-                else ""
-            )
-            flow.updated_at = utcnow()
-            close(run, "succeeded", LEARNED)
-        elif outcome.status == "succeeded":
-            flow.successful_runs += 1
-            flow.updated_at = utcnow()
-            close(run, "succeeded", outcome.message)
-        elif outcome.status == "needs_repair":
-            close(run, "needs_repair", outcome.message)
-            email = await notice(session, run, outcome.message)
-            if flow.status == "approved" and flow.version == run.flow_version:
-                follow_up = _start_repair(session, flow, outcome.message)
         else:
             close(run, "failed", outcome.message)
-            _learning_failed(flow, run, outcome.message)
             email = await notice(session, run, outcome.message)
-        await app_flow.sync(session, task, run)
+        await app_work.sync(session, task, run)
         completed = task is not None and task.status == "completed"
-        # Sesudah kerja langsung, role berikutnya dikerjakan worker eksekusi
-        resume = task is not None and run.mode == "live" and task.status in ("queued", "running")
+        # Role berikutnya dikerjakan worker eksekusi
+        resume = task is not None and task.status in ("queued", "running")
         await session.commit()
     if email:
         mailer.queue(email)
     if completed or resume:
         # Juga untuk nomor dan berkas surat sesudah tugasnya selesai
         await enqueue_task(task.id)
-    return follow_up
-
-
-def _start_repair(session: AsyncSession, flow: BrowserFlow, reason: str) -> str:
-    """Satu percobaan perbaikan otomatis; hasilnya menunggu diperiksa manusia."""
-    flow.version += 1
-    reset_approval(flow)
-    flow.status = "learning"
-    flow.note = reason[:500]
-    run = new_run(flow, "repair", {i["key"]: i["sample"] for i in flow.inputs}, None)
-    session.add(run)
-    return str(run.id)
 
 
 async def recover(sessions: Sessions) -> list[str]:
@@ -717,11 +557,10 @@ async def recover(sessions: Sessions) -> list[str]:
             message = MAYBE_SENT if run.submitted_at else ABANDONED
             await add_event(session, run, message, "failed")
             close(run, "failed", message)
-            _learning_failed(await _flow_of(session, run), run, message)
-            await app_flow.sync(session, task, run)
+            await app_work.sync(session, task, run)
             emails.append(await notice(session, run, message))
             await session.commit()
-            if run.mode == "live" and task is not None and task.status in ("queued", "running"):
+            if task is not None and task.status in ("queued", "running"):
                 await enqueue_task(task.id)
     async with sessions() as session:
         waiting = await session.scalars(

@@ -40,7 +40,7 @@ cd server
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-playwright install --only-shell chromium   # untuk alur aplikasi luar
+playwright install --only-shell chromium   # untuk bekerja di aplikasi luar
 cp -n .env.example .env    # -n: berkas .env yang sudah ada tidak ditimpa
 ```
 
@@ -88,14 +88,14 @@ kuota model tidak cepat habis:
 celery -A app.workers.celery_app worker -Q execution --concurrency=1 -n eksekusi@%h --loglevel=info
 ```
 
-Worker ketiga membuka aplikasi luar dengan Chromium (alur aplikasi), satu putaran pada satu waktu:
+Worker ketiga membuka aplikasi luar dengan Chromium (Kerja di aplikasi), satu putaran pada satu waktu:
 
 ```bash
 celery -A app.workers.celery_app worker -Q browser --concurrency=1 -n browser@%h --loglevel=info
 ```
 
 Isi brankas dan kunci authenticator dienkripsi. Di pengembangan kuncinya dibuat otomatis di `server/.vault-key`
-(tidak masuk git); jangan dihapus. Untuk mencoba alur tanpa aplikasi sungguhan, nyalakan aplikasi tiruan lalu simpan
+(tidak masuk git); jangan dihapus. Untuk mencoba tanpa aplikasi sungguhan, nyalakan aplikasi tiruan lalu simpan
 alamatnya di brankas role (akun ujinya ada di `scripts/aplikasi_tiruan.py`):
 
 ```bash

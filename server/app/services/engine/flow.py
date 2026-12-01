@@ -201,7 +201,7 @@ async def stop_browser_runs(session: AsyncSession, task: Task) -> None:
 
 async def has_work(session: AsyncSession, task: Task) -> bool:
     """Ada yang bisa dikerjakan worker sekarang."""
-    if task.pending_routes or task.flow_stage == "prepare":
+    if task.pending_routes:
         return True
     queued = await session.scalar(
         select(TaskStep.id)
@@ -269,11 +269,6 @@ async def settle(session: AsyncSession, task: Task) -> None:
             task.status = "running"
     elif await pending_approvals(session, task) or await _ask_about_composed(session, task):
         task.status = "waiting_approval"
-    elif task.flow and task.flow_stage != "done":
-        # Alur aplikasi dijalankan paling akhir (E4c)
-        if task.flow_stage is None:
-            task.flow_stage = "prepare"
-        task.status = "running"
     else:
         # Langkah yang masih ditahan tanpa izin tertunda tidak akan pernah jalan
         await skip_unfinished_steps(session, task)

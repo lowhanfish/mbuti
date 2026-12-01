@@ -1,5 +1,5 @@
 """
-Aplikasi web tiruan untuk menguji alur aplikasi luar (E4b). Semua datanya di memori.
+Aplikasi web tiruan untuk menguji kerja di aplikasi luar. Semua datanya di memori.
 
     python -m scripts.aplikasi_tiruan                 # http://127.0.0.1:8765/masuk
     python -m scripts.aplikasi_tiruan --kode sms      # minta kode SMS sesudah masuk

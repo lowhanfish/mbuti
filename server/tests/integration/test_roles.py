@@ -13,6 +13,7 @@ ROLE_KEYS = {
     "unit_id",
     "goal",
     "status",
+    "compose_mode",
     "instructions",
     "input_spec",
     "output_format",

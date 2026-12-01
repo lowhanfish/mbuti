@@ -1,1 +1,1 @@
-"""Membuka aplikasi luar (E4b): belajar alur, memutar ulang, dan bukti."""
+"""Bekerja di aplikasi luar: peramban, pengaman, bukti, berkas, dan jalan pintas."""

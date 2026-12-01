@@ -40,7 +40,7 @@ class Task(Base):
     # role = ikut mode role; selain itu mengganti mode semua role di tugas ini (E3c)
     compose_mode = Column(String(8), nullable=False, default="role", server_default="role")
     # Alur aplikasi yang dijalankan sesudah pekerjaan selesai (E4c): {flow_id, name, values}.
-    # Tanpa kunci asing: alur yang dihapus harus membuat tugasnya gagal, bukan diam-diam dilewati
+    # Tidak dipakai lagi (alur lama); lihat BrowserFlow
     flow = Column(JSONB(none_as_null=True), nullable=True)
     # None (belum), prepare, running, done
     flow_stage = Column(String(8), nullable=True)

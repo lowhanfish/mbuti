@@ -11,7 +11,7 @@ from app.core.exceptions import (
     UnprocessableEntityException,
 )
 from app.models import Approval, ResultDocument, Task
-from app.services.engine import app_flow, app_work, decisions, flow
+from app.services.engine import app_work, decisions, flow
 from app.services.engine.dispatch import enqueue_task
 from app.services.engine.views import MANAGERS, ApprovalItem, approval_items, can_decide
 
@@ -83,7 +83,7 @@ async def decide(
         raise ForbiddenException("Permintaan ini ditujukan kepada orang lain.")
     if approval.status != "pending":
         raise ConflictException("Permintaan ini sudah diputuskan.")
-    if approval.reason in ("flow", "app", "app_question") and body.decision == "revise":
+    if approval.reason in ("app", "app_question") and body.decision == "revise":
         raise UnprocessableEntityException("Persetujuan ini hanya bisa disetujui atau ditolak.")
     if approval.reason == "app_question" and body.decision == "approved":
         raise UnprocessableEntityException("Jawab pertanyaannya.")
@@ -95,7 +95,7 @@ async def decide(
     await session.commit()
     follow = approval.follow_up or {}
     if follow.get("type") == "browser_run" and body.decision == "approved":
-        await app_flow.enqueue_run(follow["run_id"])
+        await app_work.enqueue_run(follow["run_id"])
     # Tugas yang selesai lewat persetujuan ini masih perlu nomor dan berkas suratnya
     has_letter = await session.scalar(
         select(ResultDocument.id)

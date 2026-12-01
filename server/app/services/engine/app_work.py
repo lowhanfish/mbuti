@@ -1,10 +1,12 @@
 """
-Kerja langsung di aplikasi di dalam tugas (E4d, kontrak API bagian 24).
+Kerja di aplikasi di dalam tugas (kontrak API bagian 24–28).
 
 Langkah kerja role pertama tidak memanggil model dari dokumen, melainkan membuat satu putaran
 peramban. Hasil putaran itu menjadi hasil langkahnya.
 """
 
+import asyncio
+import logging
 import uuid
 
 from sqlalchemy import select
@@ -26,6 +28,8 @@ from app.models.browser.flow import ACTIVE_RUN_STATUSES
 from app.models.tugas.task import OPEN_STATUSES
 from app.services.browser import accounts, live, records
 from app.services.engine import flow as engine
+
+logger = logging.getLogger("mbuti.app_work")
 
 GONE = "Akun brankas yang dipilih sudah dihapus atau bukan milik role ini."
 NOT_WAITING = "Putaran ini sudah tidak menunggu keputusan."
@@ -90,6 +94,46 @@ def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) ->
     )
 
 
+async def enqueue_run(run_id: object) -> None:
+    """Bila antrean tidak tersedia, penjadwal akan mengirim putaran ini kemudian."""
+    # Diimpor di sini: worker peramban mengimpor modul ini lewat pelarinya
+    from app.workers.browser import execute_browser_run
+
+    try:
+        await asyncio.to_thread(
+            execute_browser_run.apply_async,
+            args=[str(run_id)],
+            retry_policy={"max_retries": 1, "interval_start": 0.2},
+        )
+    except Exception as exc:
+        logger.error("Antrean peramban tidak tersedia: %s", type(exc).__name__)
+
+
+async def pending_approval(
+    session: AsyncSession, task_id: uuid.UUID, run_id: uuid.UUID
+) -> Approval | None:
+    return await session.scalar(
+        select(Approval)
+        .where(
+            Approval.task_id == task_id,
+            Approval.status == "pending",
+            Approval.follow_up["run_id"].astext == str(run_id),
+        )
+        .limit(1)
+    )
+
+
+async def decide_run(
+    session: AsyncSession, task: Task, run_id: str, decision: str, member: Membership
+) -> None:
+    """Akibat keputusan manusia atas persetujuan kerja di aplikasi. Tugas sudah dikunci."""
+    run = await records.lock_run(session, uuid.UUID(run_id))
+    # Pertanyaan pun boleh ditolak, yang menghentikan tugas
+    if run is None or run.status not in ("waiting_approval", "waiting_answer"):
+        raise ConflictException(NOT_WAITING)
+    await decide(session, task, run, decision, member)
+
+
 async def _close_approvals(session: AsyncSession, task: Task, run_id: uuid.UUID) -> None:
     for approval in await engine.pending_approvals(session, task):
         if (approval.follow_up or {}).get("run_id") == str(run_id):
@@ -137,7 +181,7 @@ async def sync(session: AsyncSession, task: Task | None, run: BrowserRun) -> Non
             announce=ANNOUNCE,
         )
         task.status = "waiting_approval"
-    elif run.status in ("failed", "needs_repair", "stopped"):
+    elif run.status in ("failed", "stopped"):
         await _close_approvals(session, task, run.id)
         await fail_step_in(
             session, task, step, f"kerja di aplikasi tidak selesai: {run.message}", "app_error"

@@ -97,11 +97,8 @@ class Hooks(Protocol):
 class Outcome:
     status: str
     message: str = ""
-    steps: list[dict] = field(default_factory=list)
     outputs: list[dict] = field(default_factory=list)
     pending: dict | None = None
-    # Sesi tersimpan tidak cocok; ulangi dari awal tanpa sesi itu
-    retry_fresh: bool = False
     # Kerja langsung: bagian manual yang tidak cocok dengan layar
     note: str = ""
     # Kerja langsung: bekal untuk melanjutkan sesudah menunggu manusia

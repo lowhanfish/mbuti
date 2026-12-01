@@ -26,7 +26,7 @@ from app.core.exceptions import (
 )
 from app.core.totp import TotpKey, parse_key
 from app.db.transaction import commit_or_raise_unique_conflict
-from app.models import Agent, BrowserFlow, Membership, User, VaultAccount
+from app.models import Agent, Membership, User, VaultAccount
 from app.models.base import utcnow
 from app.services import two_factor
 from app.services.browser.accounts import is_locked
@@ -244,8 +244,6 @@ async def update_account(
     if changed_identity or origins != known:
         # Sesi lama milik akun atau alamat sebelumnya
         account.session_encrypted = None
-    if origins - known:
-        await _distrust(session, account, "Alamat akun berubah. Pelajari ulang alur ini.")
     if key is not None:
         secrets.seal_totp(account, key)
     elif body.remove_totp:
@@ -253,22 +251,6 @@ async def update_account(
     account.updated_at = utcnow()
     await commit_or_raise_unique_conflict(session, NAME_TAKEN)
     return _item(scope, account)
-
-
-async def _distrust(session: AsyncSession, account: VaultAccount, repair: str = "") -> None:
-    """
-    Alur akun ini tidak boleh lagi mengirim tanpa persetujuan. `repair` diisi bila langkahnya
-    juga tidak bisa dipakai lagi.
-    """
-    flows = await session.scalars(
-        select(BrowserFlow).where(BrowserFlow.account_id == account.id).with_for_update()
-    )
-    for flow in flows:
-        flow.trusted_submit = False
-        if repair and flow.status != "learning":
-            flow.status = "needs_repair"
-            flow.note = repair
-        flow.updated_at = utcnow()
 
 
 async def delete_account(
@@ -289,7 +271,6 @@ async def confirm_account(
     await two_factor.require_code(session, member.user.id, code)
     account.responsible_member_id = member.membership.id
     account.login_blocked_at = None
-    await _distrust(session, account)
     account.updated_at = utcnow()
     await session.commit()
     return _item(scope, account)

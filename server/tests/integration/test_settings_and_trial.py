@@ -31,6 +31,8 @@ TRIAL_KEYS = {
     "attachments",
     "findings",
     "web_sources",
+    "compose_mode",
+    "composed",
 }
 
 

@@ -9,13 +9,13 @@ catatan tindakan, tindakan yang boleh diulang program, jawaban, dan tombol yang 
 
 import hashlib
 import re
+from collections.abc import Awaitable, Callable
 
 from playwright.async_api import Error as PlaywrightError
 
 from app.core.config import settings
 from app.services.browser import files
-from app.services.browser.learn import Ask, element_line
-from app.services.browser.replay import find_target, perform_risk
+from app.services.browser.actions import find_target, perform_risk
 from app.services.browser.risk import DELETE, PAYMENT, SEND, click_risk
 from app.services.browser.session import (
     CAPTCHA,
@@ -199,8 +199,28 @@ def new_memory() -> dict:
     }
 
 
+Ask = Callable[[str, str, dict], Awaitable[dict]]
+
+
 def _clean(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›")
+
+
+def element_line(session: Session, item: dict) -> str:
+    parts = [f'[{item["ref"]}] {item["role"]} "{item["name"]}"']
+    if item.get("type") and item["type"] not in ("text",):
+        parts.append(f"type={item['type']}")
+    if item.get("secret"):
+        parts.append("(sudah diisi program)")
+    elif item.get("value"):
+        parts.append(f'nilai="{item["value"]}"')
+    if item.get("checked"):
+        parts.append("(tercentang)")
+    if item.get("disabled"):
+        parts.append("(nonaktif)")
+    if item.get("options"):
+        parts.append(f"pilihan: {' | '.join(item['options'])}")
+    return session.redact(_clean(" ".join(parts)))
 
 
 def _digits_out(path: str) -> str:

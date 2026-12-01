@@ -17,7 +17,7 @@ from app.db.base import Base
 from app.models.base import created_at, updated_at, uuid_pk
 
 FLOW_STATUSES = ("learning", "review", "approved", "needs_repair", "failed")
-# live: kerja langsung dari arahan tugas, tanpa alur (E4d)
+# Hanya `live` yang masih dibuat; yang lain milik alur lama (dilebur 2 Desember 2026)
 RUN_MODES = ("learn", "replay", "repair", "live")
 RUN_STATUSES = (
     "queued",
@@ -52,7 +52,11 @@ def _member() -> Column:
 
 
 class BrowserFlow(Base):
-    """Satu pekerjaan di aplikasi luar yang sudah dipelajari role (E4b)."""
+    """
+    Alur lama (E4b). Tidak dipakai lagi sejak dilebur ke kerja di aplikasi; tabelnya disimpan
+    agar datanya tidak hilang. Hapus bersama kolom `tasks.flow` dan `schedules.flow` bila
+    pemilik sudah mengizinkan.
+    """
 
     __tablename__ = "browser_flows"
     __table_args__ = (CheckConstraint(f"status IN {FLOW_STATUSES}", name="status"),)
@@ -93,7 +97,7 @@ class BrowserFlow(Base):
 
 
 class BrowserRun(Base):
-    """Satu kali belajar, memutar ulang alur, atau kerja langsung."""
+    """Satu kali bekerja di aplikasi."""
 
     __tablename__ = "browser_runs"
     __table_args__ = (

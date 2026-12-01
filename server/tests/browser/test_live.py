@@ -1,5 +1,7 @@
 """Kerja langsung (E4d) dengan Chromium sungguhan terhadap aplikasi tiruan lokal."""
 
+import asyncio
+
 import pytest
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
@@ -247,3 +249,71 @@ async def test_a_data_question_is_never_turned_into_a_path(app):
     waiting, _, _ = await command(app, script)
     outcome, _, _ = await command(app, DONE, memory=waiting.memory)
     assert outcome.status == "succeeded" and outcome.path is None
+
+
+async def test_wrong_password_stops_after_two_attempts(app):
+    model = ScriptedModel(*LOGIN, *LOGIN, *LOGIN)
+    creds = credentials(app, password="sandi-yang-salah")
+    with pytest.raises(Stop) as stopped:
+        async with open_session(creds, FakeHooks(), captures=True) as browser:
+            await live.work(browser, model, COMMAND, "", [])
+    assert stopped.value.login_failed and app.login_attempts == 2
+
+
+async def test_captcha_is_not_passed(app):
+    app.captcha = True
+    with pytest.raises(Stop, match="CAPTCHA"):
+        await command(app, LOGIN)
+    assert app.login_attempts == 0
+
+
+async def test_password_only_goes_into_a_password_field(app):
+    script = (("fill", "Username", "secret", "password"), *DONE)
+    outcome, model, _ = await command(app, script)
+    assert outcome.status == "succeeded"
+    assert "Password hanya diisikan ke kolom password." in model.prompts[-1]
+
+
+async def test_a_single_page_app_is_awaited_and_a_rejection_is_reported(app):
+    """Aplikasi satu halaman: jawaban server datang sesudah klik, tanpa memuat ulang."""
+    app.single_page = True
+    form = (
+        *LOGIN,
+        ("click", "Laporan Harian"),
+        ("click", "Tambah laporan"),
+        ("fill", "Tanggal", "text", "2026-12-01"),
+        ("fill", "Uraian kegiatan", "text", "Rapat"),
+        ("click", "Kirim laporan"),
+    )
+    waiting, _, _ = await command(app, form)
+    assert waiting.status == "waiting_approval" and app.reports == []
+    assert {"label": "Uraian kegiatan", "value": "Rapat"} in waiting.pending["values"]
+    memory = waiting.memory
+    memory["approved"] = {k: waiting.pending[k] for k in ("key", "values", "target")}
+
+    app.reject = True
+    with pytest.raises(Stop, match="menolak"):
+        await command(app, DONE, memory={**memory})
+    assert app.reports == []
+
+
+async def test_other_internal_addresses_cannot_be_reached_at_all(app):
+    """Bukti bahwa lalu lintas localhost pun lewat perantara yang memeriksa alamat."""
+    with MockApp() as other:
+        async with open_session(credentials(app), FakeHooks()) as browser:
+            await browser.goto()
+            await browser.page.evaluate(
+                "url => fetch(url, {mode: 'no-cors'}).catch(() => null)", f"{other.url}/masuk"
+            )
+            await asyncio.sleep(0.5)
+        assert app.requests >= 1 and other.requests == 0
+
+
+async def test_pages_outside_the_registered_address_are_not_opened(app):
+    with MockApp() as other:
+        async with open_session(credentials(app), FakeHooks()) as browser:
+            await browser.goto()
+            await browser.page.evaluate("url => { location.href = url }", f"{other.url}/masuk")
+            await asyncio.sleep(1)
+            with pytest.raises(Stop, match="di luar alamat"):
+                browser.check_page()

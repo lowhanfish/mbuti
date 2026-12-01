@@ -29,7 +29,6 @@ from app.core.exceptions import (
 )
 from app.models import (
     Agent,
-    BrowserFlow,
     Membership,
     Schedule,
     ScheduleRun,
@@ -40,7 +39,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.services import budget
-from app.services.engine import app_flow, app_work, compose
+from app.services.engine import app_work, compose
 from app.services.engine.views import agent_refs
 from app.services.organisation import lock_organization
 from app.services.schedule import parsing, runner
@@ -152,12 +151,6 @@ async def _items(
             ),
         )
     )
-    # Nama alur yang sekarang; kosong bila sudah dihapus
-    flow_ids = [uuid.UUID(s.flow["flow_id"]) for s in schedules if s.flow]
-    flow_names = {
-        str(found.id): found.name
-        for found in await session.scalars(select(BrowserFlow).where(BrowserFlow.id.in_(flow_ids)))
-    }
     account_ids = [uuid.UUID(s.app["account_id"]) for s in schedules if s.app]
     account_names = {
         str(found.id): found.name
@@ -179,9 +172,6 @@ async def _items(
                 budget_limit=s.budget_limit,
                 web_search=s.web_search,
                 compose_mode=s.compose_mode,
-                flow_id=s.flow["flow_id"] if s.flow else None,
-                flow_name=flow_names.get(s.flow["flow_id"], "") if s.flow else "",
-                flow_values=s.flow.get("values", {}) if s.flow else {},
                 app_account_id=s.app["account_id"] if s.app else None,
                 app_account_name=account_names.get(s.app["account_id"], "") if s.app else "",
                 rule=rule,
@@ -294,26 +284,13 @@ async def _apply(
         raise UnprocessableEntityException("Batas biaya tugas melebihi batas bulanan organisasi.")
     calendar = await organization_calendar(session, organization_id)
     shift_id = _require_shift(calendar, body.rule)
-    # Hak mengelola jadwal sama dengan hak memakai alur role itu
-    chosen, chosen_app = None, None
+    # Hak mengelola jadwal sama dengan hak memakai akun aplikasi role itu
+    chosen_app = None
     if body.app_account_id:
-        if body.flow_id:
-            raise UnprocessableEntityException(
-                "Pilih salah satu: kerja langsung di aplikasi atau alur tersimpan."
-            )
         account = await app_work.availability(session, organization_id, agent, body.app_account_id)
         if isinstance(account, str):
             raise UnprocessableEntityException(account)
         chosen_app = {"account_id": str(account.id), "name": account.name}
-    if body.flow_id:
-        found = await app_flow.availability(session, organization_id, agent, body.flow_id)
-        if isinstance(found, str):
-            raise UnprocessableEntityException(found)
-        try:
-            chosen = app_flow.choice_of(found[0], body.flow_values)
-        except ValueError as exc:
-            raise UnprocessableEntityException(str(exc)) from None
-
     schedule.entry_agent_id = agent.id
     schedule.title = body.title
     schedule.brief = body.brief
@@ -322,7 +299,6 @@ async def _apply(
     schedule.budget_limit = body.budget_limit
     schedule.web_search = body.web_search
     schedule.compose_mode = body.compose_mode
-    schedule.flow = chosen
     schedule.app = chosen_app
     schedule.rule = body.rule.model_dump()
     schedule.shift_id = shift_id

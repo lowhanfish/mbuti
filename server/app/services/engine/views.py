@@ -29,7 +29,7 @@ class NamedValue(BaseModel):
 
 
 class ApprovalFlow(BaseModel):
-    """Persetujuan alur aplikasi (E4c): yang akan dikirim dan keadaan halamannya."""
+    """Persetujuan atau pertanyaan dari kerja di aplikasi, beserta keadaan halamannya."""
 
     run_id: str
     values: list[NamedValue]

@@ -21,10 +21,6 @@ class ScheduleRequest(RequestModel):
     budget_limit: int = Field(strict=True)
     web_search: Literal["role", "off"] = "role"
     compose_mode: Literal["role", "data", "complete", "free"] = "role"
-    flow_id: str | None = None
-    flow_values: dict[str, Annotated[str, Field(max_length=2000)]] = Field(
-        default_factory=dict, max_length=10
-    )
     # Kerja langsung di aplikasi tiap putaran (E4g)
     app_account_id: str | None = None
     rule: ScheduleRule
@@ -100,9 +96,6 @@ class ScheduleItem(BaseModel):
     budget_limit: int
     web_search: str
     compose_mode: str
-    flow_id: str | None
-    flow_name: str
-    flow_values: dict[str, str]
     app_account_id: str | None = None
     app_account_name: str = ""
     rule: ScheduleRule

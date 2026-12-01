@@ -12,7 +12,7 @@ from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 
 from fastapi import Depends, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentMember, get_current_member, get_db
@@ -22,7 +22,6 @@ from app.models import (
     AgentRelation,
     Approval,
     AuditLog,
-    BrowserFlow,
     BrowserRun,
     CalendarDay,
     Document,
@@ -59,7 +58,6 @@ SCHEDULE_RUN = Action("rutin.jalankan", "Menjalankan tugas rutin")
 LETTER_CORRECTION = Action("surat.koreksi", "Mengoreksi format surat")
 LETTER_NUMBER = Action("surat.nomor", "Mengatur nomor surat")
 LETTER_SETTINGS = Action("surat.pengaturan", "Mengubah pengaturan persuratan")
-FLOW_LEARN = Action("alur.belajar", "Mengajari alur aplikasi")
 
 # Kunci: (metode, alamat rute). None berarti sengaja tidak dicatat (tata letak peta, atau
 # permintaan yang tidak menyimpan apa pun).
@@ -109,16 +107,8 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
     ("POST", "/role/{role_id}/brankas/{account_id}/kode"): Action(
         "brankas.kode", "Melihat kode authenticator"
     ),
-    ("POST", "/role/{role_id}/alur"): FLOW_LEARN,
-    ("POST", "/alur/{flow_id}/pelajari"): FLOW_LEARN,
-    ("POST", "/alur/{flow_id}/setujui"): Action("alur.setujui", "Menyetujui alur aplikasi"),
-    ("POST", "/alur/{flow_id}/jalankan"): Action("alur.jalankan", "Menjalankan alur aplikasi"),
-    ("POST", "/alur/{flow_id}/tanpa-persetujuan"): Action(
-        "alur.persetujuan", "Mengubah persetujuan alur"
-    ),
-    ("POST", "/alur/{flow_id}/hapus"): Action("alur.hapus", "Menghapus alur aplikasi"),
     ("POST", "/alur-jalan/{browser_run_id}/putuskan"): Action(
-        "alur.putuskan", "Memutuskan putaran alur"
+        "alur.putuskan", "Memutuskan kerja di aplikasi"
     ),
     ("POST", "/alur-jalan/{browser_run_id}/otp"): Action("alur.otp", "Mengirim kode OTP"),
     ("POST", "/alur-jalan/{browser_run_id}/jawab"): Action(
@@ -130,7 +120,7 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
         "catatan.hapus", "Menghapus catatan aplikasi"
     ),
     ("POST", "/alur-jalan/{browser_run_id}/hentikan"): Action(
-        "alur.hentikan", "Menghentikan putaran alur"
+        "alur.hentikan", "Menghentikan kerja di aplikasi"
     ),
     ("POST", "/relasi/create"): Action("relasi.buat", "Membuat relasi"),
     ("PUT", "/relasi/update/{relation_id}"): Action("relasi.ubah", "Mengubah relasi"),
@@ -263,12 +253,9 @@ async def _name_of(
             .where(Membership.id == wanted, Membership.organization_id == organization_id)
         )
     elif key == "browser_run_id":
-        # Kerja langsung tidak punya alur; namanya diambil dari tugasnya
         query = (
-            select(func.coalesce(BrowserFlow.name, Task.title))
-            .select_from(BrowserRun)
-            .outerjoin(BrowserFlow, BrowserFlow.id == BrowserRun.flow_id)
-            .outerjoin(Task, Task.id == BrowserRun.task_id)
+            select(Task.title)
+            .join(BrowserRun, BrowserRun.task_id == Task.id)
             .where(BrowserRun.id == wanted, BrowserRun.organization_id == organization_id)
         )
     elif key == "approval_id":
@@ -304,7 +291,6 @@ async def _name_of(
             "sample_id": (LetterSample, LetterSample.file_name),
             "task_id": (Task, Task.title),
             "account_id": (VaultAccount, VaultAccount.name),
-            "flow_id": (BrowserFlow, BrowserFlow.name),
         }[key]
         query = select(column).where(model.id == wanted, model.organization_id == organization_id)
     return await session.scalar(query) or ""
@@ -344,7 +330,6 @@ async def _describe(session: AsyncSession, member: CurrentMember, request: Reque
         return " · ".join(part for part in (account, role) if part)
     # Parameter pertama menyebut benda utamanya, mis. dokumen sebelum versinya
     for key in (
-        "flow_id",
         "browser_run_id",
         "approval_id",
         "task_id",

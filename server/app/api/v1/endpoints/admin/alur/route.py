@@ -1,21 +1,19 @@
-"""/api/v1/admin/role/{role_id}/alur, /alur, dan /alur-jalan."""
+"""/api/v1/admin: akun aplikasi, putaran, catatan, dan jalan pintas (kontrak 24–28)."""
 
 import logging
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentMember, get_current_member, get_db, limited
+from app.api.deps import CurrentMember, get_current_member, get_db
 from app.api.v1.common import ApiResponse
 from app.api.v1.endpoints.admin.alur import schema, service
 from app.workers.browser import execute_browser_run
 
 logger = logging.getLogger("mbuti.alur")
 
-router = APIRouter(tags=["Alur aplikasi"])
-# Belajar dan menjalankan membuka peramban dan bisa memanggil model
-start_limit = [limited("alur", "RATE_BROWSER_PER_MINUTE")]
+router = APIRouter(tags=["Kerja di aplikasi"])
 
 
 def enqueue(run_id: str | None) -> None:
@@ -28,107 +26,16 @@ def enqueue(run_id: str | None) -> None:
         logger.exception("Putaran %s gagal dimasukkan ke antrean", run_id)
 
 
-@router.get("/role/{role_id}/alur", response_model=ApiResponse[schema.FlowList])
-async def read_flows(
+@router.get("/role/{role_id}/akun-aplikasi", response_model=ApiResponse[schema.AccountList])
+async def read_accounts(
     role_id: str,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
-) -> ApiResponse[schema.FlowList]:
-    return ApiResponse(data=await service.read_flows(session, member, role_id))
+) -> ApiResponse[schema.AccountList]:
+    return ApiResponse(data=await service.read_accounts(session, member, role_id))
 
 
 # Hak akses diperiksa service: penanggung jawab role, pemilik, atau admin
-@router.post(
-    "/role/{role_id}/alur",
-    response_model=ApiResponse[schema.FlowDetail],
-    status_code=status.HTTP_201_CREATED,
-    dependencies=start_limit,
-)
-async def create_flow(
-    role_id: str,
-    body: schema.LearnRequest,
-    member: CurrentMember = Depends(get_current_member),
-    session: AsyncSession = Depends(get_db),
-) -> ApiResponse[schema.FlowDetail]:
-    data, run_id = await service.create_flow(session, member, role_id, body)
-    enqueue(run_id)
-    return ApiResponse(statusCode=201, message="Role mulai belajar.", data=data)
-
-
-@router.get("/alur/{flow_id}", response_model=ApiResponse[schema.FlowDetail])
-async def read_flow(
-    flow_id: str,
-    member: CurrentMember = Depends(get_current_member),
-    session: AsyncSession = Depends(get_db),
-) -> ApiResponse[schema.FlowDetail]:
-    return ApiResponse(data=await service.read_flow(session, member, flow_id))
-
-
-@router.post(
-    "/alur/{flow_id}/pelajari",
-    response_model=ApiResponse[schema.FlowDetail],
-    dependencies=start_limit,
-)
-async def relearn(
-    flow_id: str,
-    body: schema.FlowBody,
-    member: CurrentMember = Depends(get_current_member),
-    session: AsyncSession = Depends(get_db),
-) -> ApiResponse[schema.FlowDetail]:
-    data, run_id = await service.relearn(session, member, flow_id, body)
-    enqueue(run_id)
-    return ApiResponse(message="Role mulai belajar.", data=data)
-
-
-@router.post("/alur/{flow_id}/setujui", response_model=ApiResponse[schema.FlowDetail])
-async def approve(
-    flow_id: str,
-    body: schema.ApproveRequest,
-    member: CurrentMember = Depends(get_current_member),
-    session: AsyncSession = Depends(get_db),
-) -> ApiResponse[schema.FlowDetail]:
-    data = await service.approve(session, member, flow_id, body.version)
-    return ApiResponse(message="Alur disetujui.", data=data)
-
-
-@router.post(
-    "/alur/{flow_id}/jalankan",
-    response_model=ApiResponse[schema.RunDetail],
-    status_code=status.HTTP_201_CREATED,
-    dependencies=start_limit,
-)
-async def start_run(
-    flow_id: str,
-    body: schema.RunRequest,
-    member: CurrentMember = Depends(get_current_member),
-    session: AsyncSession = Depends(get_db),
-) -> ApiResponse[schema.RunDetail]:
-    data, run_id = await service.start_run(session, member, flow_id, body.inputs)
-    enqueue(run_id)
-    return ApiResponse(statusCode=201, message="Putaran dimulai.", data=data)
-
-
-@router.post("/alur/{flow_id}/tanpa-persetujuan", response_model=ApiResponse[schema.FlowDetail])
-async def set_trust(
-    flow_id: str,
-    body: schema.TrustRequest,
-    member: CurrentMember = Depends(get_current_member),
-    session: AsyncSession = Depends(get_db),
-) -> ApiResponse[schema.FlowDetail]:
-    data = await service.set_trust(session, member, flow_id, body)
-    return ApiResponse(message="Pengaturan persetujuan tersimpan.", data=data)
-
-
-@router.post("/alur/{flow_id}/hapus", response_model=ApiResponse[None])
-async def delete_flow(
-    flow_id: str,
-    member: CurrentMember = Depends(get_current_member),
-    session: AsyncSession = Depends(get_db),
-) -> ApiResponse[None]:
-    await service.delete_flow(session, member, flow_id)
-    return ApiResponse(message="Alur dihapus.", data=None)
-
-
 @router.get("/alur-jalan/{browser_run_id}", response_model=ApiResponse[schema.RunDetail])
 async def read_run(
     browser_run_id: str,

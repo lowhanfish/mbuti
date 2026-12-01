@@ -23,9 +23,7 @@ SOFT_LIMIT_SECONDS = 15 * 60
     time_limit=SOFT_LIMIT_SECONDS + 60,
 )
 def execute_browser_run(run_id: str) -> None:
-    follow_up = _run(lambda sessions: runner.execute(sessions, uuid.UUID(run_id), get_llm_provider))
-    if follow_up:
-        execute_browser_run.apply_async(args=[follow_up])
+    _run(lambda sessions: runner.execute(sessions, uuid.UUID(run_id), get_llm_provider))
 
 
 @celery_app.task(name="app.workers.browser.recover_browser_runs")

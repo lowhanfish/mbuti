@@ -1,14 +1,20 @@
-"""Kerja langsung di aplikasi dalam tugas (E4d, kontrak API bagian 24)."""
+"""Kerja di aplikasi dalam tugas dan tugas rutin (kontrak API bagian 24–28)."""
+
+import uuid
 
 import pytest
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import async_playwright
+from sqlalchemy import select, update
 
+from app.models import Agent, BrowserRun, VaultAccount
 from app.services.browser import runner
 from app.services.engine import app_work
 from app.services.llm.embedding import MockEmbedding
 from app.services.llm.generation import Generation
-from scripts.aplikasi_tiruan import PASSWORD, MockApp
+from app.services.schedule.runner import dispatch
+from app.services.vault import secrets
+from scripts.aplikasi_tiruan import PASSWORD, USERNAME, MockApp
 from tests.browser.helpers import LOGIN, ScriptedModel
 from tests.browser.test_live import SEARCH
 from tests.integration.tasks import (
@@ -20,7 +26,8 @@ from tests.integration.tasks import (
     pending,
     run,
 )
-from tests.integration.test_flows import prepare
+from tests.integration.test_schedule_runner import DATES, FIRST, MINUTE
+from tests.integration.world import add_agents
 
 ADMIN = "/api/v1/admin"
 
@@ -51,6 +58,35 @@ class BrowserLlm:
 
     async def generate(self, model, system, user, schema):
         return Generation(await self.model(system, user, schema), 1000, 100)
+
+
+async def prepare(world, app, *, password: str = PASSWORD) -> tuple[str, str]:
+    """Role yang ditanggung `a_member` beserta satu akun brankas."""
+    [agent] = await add_agents(world, "a", "Rani")
+    async with world.sessions() as session:
+        await session.execute(
+            update(Agent)
+            .where(Agent.id == uuid.UUID(agent))
+            .values(owner_member_id=world.members["a_member"].id)
+        )
+        account = VaultAccount(
+            id=uuid.uuid4(),
+            organization_id=world.organizations["a"].id,
+            agent_id=uuid.UUID(agent),
+            name="Aplikasi Tiruan",
+            responsible_member_id=world.members["a_member"].id,
+            password_changed_at=world.members["a_member"].joined_at,
+        )
+        for column, value in (
+            ("url", f"{app.url}/masuk"),
+            ("other_urls", "[]"),
+            ("username", USERNAME),
+            ("password", password),
+        ):
+            secrets.seal(account, column, value)
+        session.add(account)
+        await session.commit()
+    return agent, str(account.id)
 
 
 async def browse(world, queued: list[str], llm) -> None:
@@ -102,7 +138,7 @@ async def test_task_reads_the_app_and_hides_it_from_others(
     shot = await owner.get(task["app"]["screenshot_url"])
     assert shot.status_code == 200 and shot.headers["content-type"] == "image/webp"
     run_page = (await owner.get(f"{ADMIN}/alur-jalan/{task['app']['run_id']}")).json()["data"]
-    assert run_page["mode"] == "live" and run_page["flow_id"] is None
+    assert run_page["app_name"] == "Aplikasi Tiruan" and run_page["status"] == "succeeded"
     assert run_page["task_id"] == task_id and run_page["inputs"][0]["label"] == "Perintah"
 
     viewer = await sign_in("a_viewer")
@@ -138,8 +174,6 @@ async def test_choice_is_checked_and_failures_end_the_task(
         "budget_limit": 50_000,
         "app_account_id": account,
     }
-    both = await owner.post(f"{ADMIN}/tugas/create", json={**body, "flow_id": account})
-    assert both.status_code == 422, both.text
     viewer = await sign_in("a_viewer")
     assert (await viewer.post(f"{ADMIN}/tugas/create", json=body)).status_code == 403
     unknown = await owner.post(f"{ADMIN}/tugas/create", json={**body, "app_account_id": agent})
@@ -321,20 +355,63 @@ async def test_the_same_command_follows_the_saved_path_and_routines_can_use_apps
 
     removed = await owner.post(f"{ADMIN}/jalan-pintas/{path['id']}/hapus")
     assert removed.status_code == 200, removed.text
-    both = await owner.post(
+
+
+async def test_routine_is_not_retried_after_a_button_was_pressed(
+    world, sign_in, database, app, queued_runs, queued_tasks
+):
+    agent, account = await prepare(world, app)
+    owner = await sign_in("a_member")
+    created = await owner.post(
         f"{ADMIN}/tugas-rutin",
         json={
-            "title": "Profil pegawai",
+            "title": "Hapus data Budi Teladan",
             "entry_agent_id": agent,
             "budget_limit": 5000,
             "app_account_id": account,
-            "flow_id": account,
             "rule": {
                 "frequency": "dates",
-                "dates": ["2099-03-02"],
+                "dates": DATES,
                 "time": "08:00",
                 "start_date": "2099-01-01",
             },
         },
     )
-    assert both.status_code == 422, both.text
+    assert created.status_code == 201, created.text
+    schedule = created.json()["data"]["id"]
+
+    await dispatch(database, FIRST + MINUTE)
+    task_id = queued_tasks[-1]
+    await run(database, task_id, ScriptedLlm())
+    script = (*LOGIN, ("click", "Data Pegawai"), ("click", "Lihat profil Budi Teladan"))
+    await browse(world, queued_runs, BrowserLlm(*script, ("click", "Hapus pegawai")))
+    [approval] = pending(await detail(owner, task_id))
+    assert (await decide(owner, approval["id"], "approved")).status_code == 200
+    # Sesudah tombol ditekan, role buntu: putaran gagal
+    await browse(world, queued_runs, BrowserLlm(("fail", "Buntu."), ("fail", "Buntu.")))
+    run_id = (await detail(owner, task_id))["app"]["run_id"]
+    await owner.post(f"{ADMIN}/alur-jalan/{run_id}/hentikan")
+    task = await detail(owner, task_id)
+    assert task["status"] == "failed" and app.deleted == ["3"], task["events"]
+    async with world.sessions() as session:
+        assert await session.scalar(select(BrowserRun.submitted_at)) is not None
+
+    await dispatch(database, FIRST + 2 * MINUTE)
+    runs = (await owner.get(f"{ADMIN}/tugas-rutin/{schedule}")).json()["data"]["runs"]
+    first = next(r for r in runs if r["task_id"] == task_id)
+    assert first["status"] == "failed" and "Mungkin sudah terkirim" in first["reason"]
+
+
+async def test_account_list_is_for_choosing_and_old_flow_routes_are_gone(world, sign_in, app):
+    agent, account = await prepare(world, app)
+    owner, viewer = await sign_in("a_member"), await sign_in("a_viewer")
+    listed = (await owner.get(f"{ADMIN}/role/{agent}/akun-aplikasi")).json()["data"]
+    assert listed == {
+        "accounts": [{"id": account, "name": "Aplikasi Tiruan", "locked": False}],
+        "can_manage": True,
+    }
+    seen = (await viewer.get(f"{ADMIN}/role/{agent}/akun-aplikasi")).json()["data"]
+    assert seen["can_manage"] is False
+    outsider = await sign_in("b_owner")
+    assert (await outsider.get(f"{ADMIN}/role/{agent}/akun-aplikasi")).status_code == 404
+    assert (await owner.get(f"{ADMIN}/role/{agent}/alur")).status_code == 404

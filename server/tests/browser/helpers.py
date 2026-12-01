@@ -101,16 +101,3 @@ LOGIN = (
     ("fill", "Password", "secret", "password"),
     ("click", "Masuk"),
 )
-REPORT = (
-    ("click", "Laporan Harian"),
-    ("click", "Tambah laporan"),
-    ("fill", "Tanggal", "input", "tanggal"),
-    ("fill", "Uraian kegiatan", "input", "uraian"),
-    ("select", "Jenis", "text", "Lembur"),
-    ("check", "Data sudah benar"),
-    ("click", "Kirim laporan"),
-)
-INPUTS = [
-    {"key": "tanggal", "label": "Tanggal", "sample": "2026-11-29"},
-    {"key": "uraian", "label": "Uraian", "sample": "Rapat koordinasi pagi"},
-]
