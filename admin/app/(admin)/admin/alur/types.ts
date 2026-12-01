@@ -1,6 +1,7 @@
 /** Alur aplikasi luar: belajar, memutar ulang, dan bukti (E4b, kontrak API bagian 22). */
 export type FlowStatus = "learning" | "review" | "approved" | "needs_repair" | "failed";
-export type RunMode = "learn" | "replay" | "repair";
+/** `live`: kerja langsung dari arahan tugas, tanpa alur (E4d) */
+export type RunMode = "learn" | "replay" | "repair" | "live";
 export type RunStatus = "queued" | "running" | "waiting_approval" | "waiting_otp" | "succeeded" | "failed" | "stopped" | "needs_repair";
 export type StepAction = "open" | "login" | "fill" | "select" | "check" | "click" | "read";
 export type StepRisk = "none" | "submit" | "delete";
@@ -109,7 +110,10 @@ export interface RunPending {
 }
 
 export interface RunDetail extends RunSummary {
-  flow_id: string;
+  /** null untuk kerja langsung */
+  flow_id: string | null;
+  /** Tugas pemilik putaran, bila ada */
+  task_id: string | null;
   flow_name: string;
   role_id: string;
   role_name: string;
@@ -151,7 +155,7 @@ export const RUN_STATUS: Record<RunStatus, { label: string; variant: "success" |
   needs_repair: { label: "Tampilan berubah", variant: "danger" },
 };
 
-export const RUN_MODE_LABEL: Record<RunMode, string> = { learn: "Belajar", replay: "Putaran", repair: "Perbaikan" };
+export const RUN_MODE_LABEL: Record<RunMode, string> = { learn: "Belajar", replay: "Putaran", repair: "Perbaikan", live: "Kerja langsung" };
 export const RISK_LABEL: Record<Exclude<StepRisk, "none">, string> = { submit: "Mengirim atau menyimpan", delete: "Menghapus" };
 
 export const isActiveRun = (status: RunStatus) => ["queued", "running", "waiting_approval", "waiting_otp"].includes(status);

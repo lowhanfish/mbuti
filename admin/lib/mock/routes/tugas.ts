@@ -15,7 +15,7 @@ import {
 import { UNIT_COLORS } from "@/app/(admin)/admin/organisasi/unit/types";
 import { isFailure, newId, nowIso, requireMember, text } from "../context";
 import { cancelTask, createTask, decideApproval, type MockApproval, type MockTask } from "../engine";
-import { readTaskFlow } from "../task-flow";
+import { readTaskApp, readTaskFlow } from "../task-flow";
 import { findAgent, findRelation } from "../lookup";
 import { fail, ok, paging, type MockRoute } from "../router";
 import type { MockDatabase, MockMembership } from "../seed";
@@ -109,6 +109,37 @@ const toApproval = (db: MockDatabase, a: MockApproval): ApprovalInterface => {
   };
 };
 
+const APP_HIDDEN = "Hasil ini memuat isi aplikasi. Hanya penanggung jawab role, pemilik, atau admin yang dapat melihatnya.";
+
+/** Isi akun orang lain hanya untuk yang boleh mengelola role pertama */
+const seesApp = (db: MockDatabase, self: MockMembership, t: MockTask) =>
+  ["owner", "admin"].includes(self.access_role) || (self.access_role !== "viewer" && findAgent(db, t.entry_agent_id)?.owner_member_id === self.id);
+
+const toTaskApp = (db: MockDatabase, self: MockMembership, t: MockTask): DetailInterface["app"] => {
+  if (!t.app) return null;
+  const run = db.browser_runs.filter((r) => r.task_id === t.id && r.mode === "live").at(-1);
+  const sees = seesApp(db, self, t);
+  return {
+    account_id: t.app.account_id,
+    account_name: t.app.account_name,
+    run_id: run?.id ?? null,
+    run_status: run?.status ?? null,
+    run_message: run?.message ?? "",
+    outputs: sees ? (run?.outputs ?? []) : [],
+    screenshot_url: sees ? ([...(run?.events ?? [])].reverse().find((e) => e.screenshot_url)?.screenshot_url ?? null) : null,
+    can_view: sees,
+  };
+};
+
+const hideApp = (db: MockDatabase, self: MockMembership, detail: DetailInterface, t: MockTask): DetailInterface => {
+  if (!t.app || seesApp(db, self, t)) return detail;
+  return {
+    ...detail,
+    steps: detail.steps.map((s) => ({ ...s, output: s.output ? APP_HIDDEN : "" })),
+    approvals: detail.approvals.map((a) => ({ ...a, last_output: a.last_output ? APP_HIDDEN : "" })),
+  };
+};
+
 const toDetail = (db: MockDatabase, t: MockTask): DetailInterface => {
   const entry = findAgent(db, t.entry_agent_id);
   return {
@@ -120,6 +151,7 @@ const toDetail = (db: MockDatabase, t: MockTask): DetailInterface => {
     web_search: t.web_search ?? "role",
     compose_mode: t.compose_mode ?? "role",
     flow: toTaskFlow(db, t),
+    app: null,
     steps: db.task_steps
       .filter((s) => s.task_id === t.id)
       .map((s) => ({
@@ -263,7 +295,8 @@ export const tugasRoutes: MockRoute[] = [
       const self = requireMember(ctx);
       if (isFailure(self)) return self;
       const t = ctx.db.tasks.find((x) => x.id === ctx.params.id && x.organization_id === self.organization_id);
-      return t ? ok(toDetail(ctx.db, t)) : fail(404, "Tugas tidak ditemukan.");
+      if (!t) return fail(404, "Tugas tidak ditemukan.");
+      return ok(hideApp(ctx.db, self, { ...toDetail(ctx.db, t), app: toTaskApp(ctx.db, self, t) }, t));
     },
   },
   {
@@ -283,7 +316,8 @@ export const tugasRoutes: MockRoute[] = [
       const raw = (b.inputs ?? {}) as Record<string, unknown>;
       for (const f of agent.input_spec) inputs[f.key] = text(raw[f.key], 2000);
       const choice = composeChoice(b.compose_mode);
-      const missing = effectiveMode(choice, agent.compose_mode) === "free" ? [] : agent.input_spec.filter((f) => f.required && !inputs[f.key]).map((f) => f.label);
+      // Kerja langsung di aplikasi cukup dari perintahnya
+      const missing = b.app_account_id || effectiveMode(choice, agent.compose_mode) === "free" ? [] : agent.input_spec.filter((f) => f.required && !inputs[f.key]).map((f) => f.label);
       if (missing.length) return fail(422, `Lengkapi isian wajib: ${missing.join(", ")}.`);
       const budget = Math.round(Number(b.budget_limit));
       const { min, max } = LIMITS.task_budget;
@@ -294,6 +328,8 @@ export const tugasRoutes: MockRoute[] = [
       }
       const flow = readTaskFlow(ctx.db, self, agent.id, b.flow_id, b.flow_values);
       if (typeof flow === "string") return fail(422, flow);
+      const app = readTaskApp(ctx.db, self, agent.id, b.app_account_id, b.flow_id);
+      if (typeof app === "string") return fail(422, app);
       const attachments = claimAttachments(ctx.db, self.organization_id, b.attachment_ids);
       if (typeof attachments === "string") return fail(422, attachments);
       const task = createTask(
@@ -313,6 +349,7 @@ export const tugasRoutes: MockRoute[] = [
           web_search: b.web_search === "off" ? "off" : "role",
           compose_mode: choice,
           flow,
+          app,
         },
         Date.now()
       );
@@ -348,7 +385,11 @@ export const tugasRoutes: MockRoute[] = [
       const list = visible
         .filter((a) => (status === "pending" ? a.status === "pending" : a.status !== "pending"))
         .sort((a, b) => (b.decided_at ?? b.created_at).localeCompare(a.decided_at ?? a.created_at))
-        .map((a) => toApproval(ctx.db, a));
+        .map((a) => {
+          const item = toApproval(ctx.db, a);
+          const task = ctx.db.tasks.find((t) => t.id === a.task_id);
+          return task?.app && !seesApp(ctx.db, self, task) && item.last_output ? { ...item, last_output: APP_HIDDEN } : item;
+        });
       return {
         status: 200,
         body: {

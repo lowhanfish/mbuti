@@ -16,6 +16,7 @@ import { AttachmentStrip } from "../../../_components/media/image-findings";
 import ResultDocuments from "./components/ResultDocuments";
 import Timeline from "./components/Timeline";
 import TaskFlowCard from "./components/TaskFlowCard";
+import TaskAppCard from "./components/TaskAppCard";
 
 function TaskDetail() {
   const { id } = useParams<{ id: string }>();
@@ -140,6 +141,7 @@ function TaskDetail() {
             </CardContent>
           </Card>
 
+          {Task.app && <TaskAppCard app={Task.app} status={Task.status} />}
           {Task.flow && <TaskFlowCard flow={Task.flow} status={Task.status} />}
 
           {Task.attachments.length > 0 && (

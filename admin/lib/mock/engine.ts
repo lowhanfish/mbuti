@@ -13,7 +13,7 @@ import { documentsForAgent, searchDocuments } from "./knowledge";
 import { findRelation } from "./lookup";
 import type { MockAgent, MockDatabase, MockRelation } from "./seed";
 import { modelOption, monthUsage, settingsOf } from "./settings";
-import { finishRun, logEvent, startRun } from "./browser";
+import { finishRun, logEvent, startLiveRun, startRun } from "./browser";
 
 export interface MockTask {
   id: string;
@@ -42,6 +42,8 @@ export interface MockTask {
   /** Alur aplikasi yang dijalankan sesudah pekerjaan selesai (E4c) */
   flow?: { flow_id: string; name: string; values: Record<string, string> } | null;
   flow_stage?: "prepare" | "running" | "done" | null;
+  /** Role pertama mengerjakan arahan langsung di aplikasi (E4d) */
+  app?: { account_id: string; account_name: string } | null;
 }
 
 export interface MockStep {
@@ -474,7 +476,12 @@ const finishStep = (db: MockDatabase, task: MockTask, step: MockStep, at: number
       task.cost_used += 40;
       log(db, task, "step_done", `${agent.name} mencari di internet karena dokumen internal kurang (${step.web_sources.length} sumber).`, at, step.id);
     }
-    step.output = [workOutput(agent, task, step, hits, adviceFor(db, step)), ...findingsSummary(step.findings), ...webSummary(step.web_sources)].join("\n");
+    const live = db.browser_runs.find((r) => r.step_id === step.id);
+    if (live) {
+      step.output = [live.answer, "", "Dibaca dari aplikasi:", ...live.outputs.map((o) => `${o.label}:\n${o.value}`)].join("\n");
+    } else {
+      step.output = [workOutput(agent, task, step, hits, adviceFor(db, step)), ...findingsSummary(step.findings), ...webSummary(step.web_sources)].join("\n");
+    }
     step.compose_mode = effectiveMode(task.compose_mode, agent.compose_mode);
     step.composed = composedFor(step.compose_mode);
     log(db, task, "step_done", `${agent.name} menyelesaikan pekerjaan (${modeText(step.compose_mode, step.composed)}).`, at, step.id);
@@ -540,6 +547,36 @@ const finishStep = (db: MockDatabase, task: MockTask, step: MockStep, at: number
   if (step.kind === "work") route(db, task, step, at);
 };
 
+/** Pekerjaan role pertama pada tugas yang bekerja di aplikasi */
+const isAppStep = (task: MockTask, step: MockStep) => Boolean(task.app) && step.kind === "work" && step.agent_id === task.entry_agent_id;
+
+/**
+ * Buka aplikasi untuk langkah ini dan teruskan keadaan putarannya.
+ * true: hasilnya siap dipakai; false: masih menunggu atau tugasnya berhenti.
+ */
+const appReady = (db: MockDatabase, task: MockTask, step: MockStep, now: number) => {
+  const run = db.browser_runs.find((r) => r.step_id === step.id);
+  if (!run) {
+    startLiveRun(
+      db,
+      { organization_id: task.organization_id, agent_id: step.agent_id, account_id: task.app!.account_id, task_id: task.id, step_id: step.id, member_id: task.created_by_member_id },
+      [task.title, task.brief, step.input_notes].filter(Boolean).join(". "),
+      now
+    );
+    log(db, task, "app_started", `${agentOf(db, step.agent_id)?.name} membuka ${task.app!.account_name}.`, now, step.id);
+    return false;
+  }
+  if (run.status === "waiting_otp" && !db.task_events.some((e) => e.step_id === step.id && e.type === "app_waiting")) {
+    log(db, task, "app_waiting", "Aplikasi menunggu kode OTP. Buka putarannya untuk memasukkan kode.", now, step.id);
+  }
+  if (run.status === "failed" || run.status === "stopped") {
+    step.status = "failed";
+    step.finished_at = iso(now);
+    halt(db, task, "failed", `Kerja di aplikasi tidak selesai: ${run.message}`, now, step.id);
+  }
+  return run.status === "succeeded";
+};
+
 /** Majukan semua tugas yang aktif sampai waktu `now`. Mengembalikan true bila ada yang berubah. */
 export const advanceTasks = (db: MockDatabase, now: number) => {
   let changed = false;
@@ -576,6 +613,13 @@ export const advanceTasks = (db: MockDatabase, now: number) => {
       }
       if (step.status === "running") {
         if (now < step.ready_at) break;
+        if (isAppStep(task, step)) {
+          const ready = appReady(db, task, step, now);
+          changed = true;
+          if (!ready) break;
+          step.ready_at = now;
+          log(db, task, "app_done", "Selesai dibaca dari aplikasi. Bukti ada di halaman putaran.", now, step.id);
+        }
         const at = step.ready_at;
         task.queue.shift();
         finishStep(db, task, step, at);
@@ -605,7 +649,7 @@ export const advanceTasks = (db: MockDatabase, now: number) => {
 export const createTask = (
   db: MockDatabase,
   fields: Pick<MockTask, "organization_id" | "title" | "brief" | "inputs" | "entry_agent_id" | "priority" | "due_at" | "budget_limit" | "created_by_member_id"> &
-    Partial<Pick<MockTask, "attachment_ids" | "web_search" | "compose_mode" | "flow">>,
+    Partial<Pick<MockTask, "attachment_ids" | "web_search" | "compose_mode" | "flow" | "app">>,
   at: number
 ) => {
   const task: MockTask = {

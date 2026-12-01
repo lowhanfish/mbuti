@@ -101,7 +101,7 @@ function RunView() {
 
   return (
     <div className="space-y-5">
-      <Link href={`/admin/alur/${Run.flow_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand">
+      <Link href={Run.flow_id ? `/admin/alur/${Run.flow_id}` : `/admin/tugas/${Run.task_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand">
         <Icon name="chevron" size={14} className="rotate-90" />
         {Run.flow_name}
       </Link>
@@ -116,7 +116,7 @@ function RunView() {
               <RunStatusBadge status={Run.status} />
             </div>
             <p className="text-[11px] text-faint">
-              {Run.role_name} · versi {Run.flow_version} · dimulai {Run.created_by_name}
+              {Run.role_name} · {Run.flow_id ? `versi ${Run.flow_version}` : "hanya membaca"} · dimulai {Run.created_by_name}
             </p>
             {Run.message && <p className="text-sm text-muted">{Run.message}</p>}
           </div>

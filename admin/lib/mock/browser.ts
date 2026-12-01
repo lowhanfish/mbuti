@@ -26,7 +26,13 @@ export interface MockFlow {
 export interface MockBrowserRun {
   id: string;
   organization_id: string;
-  flow_id: string;
+  /** null untuk kerja langsung (E4d) */
+  flow_id: string | null;
+  /** Hanya kerja langsung: role, akun, langkah tugas, dan jawaban akhirnya */
+  agent_id?: string;
+  account_id?: string;
+  step_id?: string;
+  answer?: string;
   mode: RunMode;
   status: RunStatus;
   message: string;
@@ -193,14 +199,92 @@ const advance = (db: MockDatabase, run: MockBrowserRun, flow: MockFlow, at: numb
   run.ready_at = at + STEP_MS;
 };
 
+/** Kerja langsung (E4d): role membuka aplikasi dari arahan tugas, hanya membaca. */
+export const startLiveRun = (
+  db: MockDatabase,
+  fields: { organization_id: string; agent_id: string; account_id: string; task_id: string; step_id: string; member_id: string },
+  command: string,
+  at: number
+): MockBrowserRun => {
+  const account = db.vault_accounts.find((a) => a.id === fields.account_id);
+  const name = account?.name ?? "Aplikasi";
+  const writes = /\b(kirim|simpan|hapus|ubah|setujui|tolak|unggah)/i.test(command);
+  const raw: Array<[FlowStep["action"], string]> = [
+    ["open", `Buka ${account?.url ?? name}`],
+    ["login", "Isi kolom Username"],
+    ["login", "Isi kolom Password"],
+    ["click", "Tekan tombol Masuk"],
+    ["click", "Buka menu yang sesuai arahan"],
+    ["fill", "Isi kolom Pencarian"],
+    ["click", "Tekan tombol Cari"],
+    ["read", "Baca hasil pencarian"],
+  ];
+  const run: MockBrowserRun = {
+    id: newId("jalan"),
+    organization_id: fields.organization_id,
+    flow_id: null,
+    agent_id: fields.agent_id,
+    account_id: fields.account_id,
+    step_id: fields.step_id,
+    task_id: fields.task_id,
+    mode: "live",
+    status: "queued",
+    message: "",
+    flow_version: 0,
+    created_by_member_id: fields.member_id,
+    created_at: iso(at),
+    finished_at: null,
+    inputs: [{ label: "Perintah", value: command }],
+    events: [],
+    outputs: [],
+    pending: null,
+    plan: raw.map(([action, description], i) => ({ no: i + 1, action, description, value_label: "", risk: "none", screenshot_url: mockShot(name, `${i + 1}. ${description}`) })),
+    cursor: 0,
+    ready_at: at + STEP_MS,
+    cleared: false,
+    needs_otp: /otp/i.test(command),
+    answer: writes
+      ? "Saya sudah membuka halaman yang dimaksud dan membaca datanya. Bagian yang mengubah data tidak saya kerjakan, karena tahap ini hanya membaca."
+      : "Data yang diminta sudah ditemukan. Rinciannya ada pada bagian yang dibaca dari aplikasi.",
+  };
+  db.browser_runs.push(run);
+  return run;
+};
+
+const advanceLive = (run: MockBrowserRun, at: number) => {
+  run.status = "running";
+  const step = run.plan[run.cursor];
+  if (!step) {
+    run.outputs = [{ label: "Hasil pencarian", value: "Contoh data (fiktif)\nNama: Pegawai Contoh\nUnit: Bagian Umum\nStatus: Aktif" }];
+    finishRun(run, "succeeded", "Selesai dibaca dari aplikasi.", at);
+    return;
+  }
+  if (run.needs_otp && step.no === 5) {
+    run.status = "waiting_otp";
+    run.pending = {
+      kind: "otp",
+      question: "Aplikasi meminta kode OTP yang dikirim ke ponsel atau email Anda.",
+      values: [],
+      screenshot_url: mockShot("Verifikasi OTP", "Masukkan kode yang Anda terima"),
+      expires_at: iso(at + 5 * 60_000),
+    };
+    logEvent(run, "Menunggu kode OTP dari pemilik.", "waiting", at, step);
+    return;
+  }
+  logEvent(run, step.description, "done", at, step);
+  run.cursor += 1;
+  run.ready_at = at + STEP_MS;
+};
+
 /** Majukan semua putaran aktif sampai waktu `now`. Mengembalikan true bila ada yang berubah. */
 export const advanceRuns = (db: MockDatabase, now: number) => {
   let changed = false;
   for (const run of db.browser_runs) {
     const flow = db.browser_flows.find((f) => f.id === run.flow_id);
-    if (!flow) continue;
+    if (!flow && run.mode !== "live") continue;
     for (let guard = 0; guard < 40 && (run.status === "queued" || run.status === "running") && now >= run.ready_at; guard++) {
-      advance(db, run, flow, run.ready_at);
+      if (flow) advance(db, run, flow, run.ready_at);
+      else advanceLive(run, run.ready_at);
       changed = true;
     }
   }

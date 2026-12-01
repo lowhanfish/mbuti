@@ -23,6 +23,9 @@ export type EventType =
   | "flow_started"
   | "flow_waiting"
   | "flow_done"
+  | "app_started"
+  | "app_waiting"
+  | "app_done"
   | "completed"
   | "failed"
   | "cancelled"
@@ -47,6 +50,24 @@ export interface CreateInterface {
   flow_id?: string | null;
   /** Isian alur yang ditentukan sekarang; yang kosong diisi role dari bahan tugas */
   flow_values?: Record<string, string>;
+  /** Akun brankas role pertama: role mengerjakan arahan langsung di aplikasi itu, hanya membaca (E4d) */
+  app_account_id?: string | null;
+}
+
+/** Kerja langsung di aplikasi pada satu tugas (E4d) */
+export interface TaskApp {
+  account_id: string;
+  account_name: string;
+  /** Putaran terakhir; null sebelum aplikasinya dibuka */
+  run_id: string | null;
+  run_status: RunStatus | null;
+  run_message: string;
+  /** Tulisan yang dibaca program dari halaman, apa adanya */
+  outputs: NamedValue[];
+  /** Tangkapan layar terakhir */
+  screenshot_url: string | null;
+  /** Penanggung jawab role, pemilik, atau admin. Selain itu isi aplikasi disembunyikan */
+  can_view: boolean;
 }
 
 /** `waiting`: pekerjaan belum selesai; `prepare`: isian sedang disusun; `running`: aplikasi dibuka */
@@ -214,6 +235,7 @@ export interface DetailInterface extends ResponseInterface {
   web_search: WebSearchMode;
   compose_mode: ComposeChoice;
   flow: TaskFlow | null;
+  app: TaskApp | null;
   steps: StepInterface[];
   approvals: ApprovalInterface[];
   events: EventInterface[];

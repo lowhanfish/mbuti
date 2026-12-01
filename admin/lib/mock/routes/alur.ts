@@ -87,13 +87,14 @@ const toDetail = (ctx: MockContext, self: MockMembership, flow: MockFlow): FlowD
 };
 
 const toRun = (ctx: MockContext, self: MockMembership, run: MockBrowserRun): RunDetail => {
-  const flow = ctx.db.browser_flows.find((f) => f.id === run.flow_id)!;
-  const agent = ctx.db.agents.find((a) => a.id === flow.agent_id)!;
+  const flow = ctx.db.browser_flows.find((f) => f.id === run.flow_id);
+  const agent = ctx.db.agents.find((a) => a.id === (flow?.agent_id ?? run.agent_id))!;
   const sees = canManage(self, agent.owner_member_id);
   return {
     ...toSummary(ctx, run),
-    flow_id: flow.id,
-    flow_name: flow.name,
+    flow_id: flow?.id ?? null,
+    task_id: run.task_id ?? null,
+    flow_name: flow?.name ?? `Aplikasi ${accountOf(ctx, run.account_id ?? "")?.name ?? ""}`,
     role_id: agent.id,
     role_name: agent.name,
     inputs: sees ? run.inputs : [],
@@ -119,15 +120,16 @@ const flowScope = (ctx: MockContext, manage: boolean): FlowScope | MockResponse 
   return { self, flow, ownerId: agent.owner_member_id };
 };
 
-type RunScope = { self: MockMembership; run: MockBrowserRun; flow: MockFlow };
+/** `flow` kosong untuk kerja langsung (E4d) */
+type RunScope = { self: MockMembership; run: MockBrowserRun; flow?: MockFlow };
 
 const runScope = (ctx: MockContext, manage: boolean): RunScope | MockResponse => {
   const self = requireMember(ctx);
   if (isFailure(self)) return self;
   const run = ctx.db.browser_runs.find((r) => r.id === ctx.params.run_id && r.organization_id === self.organization_id);
   const flow = run && ctx.db.browser_flows.find((f) => f.id === run.flow_id);
-  const agent = flow && agentOf(ctx, self, flow.agent_id);
-  if (!run || !flow || !agent) return fail(404, "Putaran tidak ditemukan.");
+  const agent = run && agentOf(ctx, self, flow?.agent_id ?? run.agent_id ?? "");
+  if (!run || !agent) return fail(404, "Putaran tidak ditemukan.");
   if (manage && !canManage(self, agent.owner_member_id)) return fail(403, NO_ACCESS);
   return { self, run, flow };
 };
@@ -378,7 +380,7 @@ export const alurRoutes: MockRoute[] = [
       if (!isActiveRun(run.status)) return fail(409, "Putaran sudah selesai.");
       logEvent(run, "Dihentikan pengguna.", "blocked", Date.now());
       finishRun(run, "stopped", "Dihentikan pengguna.", Date.now());
-      if (flow.status === "learning") Object.assign(flow, { status: "failed", note: "Belajar dihentikan." });
+      if (flow?.status === "learning") Object.assign(flow, { status: "failed", note: "Belajar dihentikan." });
       return ok(toRun(ctx, scope.self, run), "Putaran dihentikan.");
     },
   },
