@@ -5,7 +5,14 @@ import React from "react";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
 import { RunStatusBadge, Screenshot } from "../../../alur/components/FlowParts";
+import type { RunStatus } from "../../../alur/types";
 import type { TaskApp, TaskStatus } from "../../types";
+
+const WAITING_LINK: Partial<Record<RunStatus, string>> = {
+  waiting_otp: "Masukkan kode OTP",
+  waiting_answer: "Jawab pertanyaan",
+  waiting_approval: "Periksa yang akan dikirim",
+};
 
 export default function TaskAppCard({ app, status }: { app: TaskApp; status: TaskStatus }) {
   const stopped = !["queued", "running", "waiting_approval", "completed"].includes(status);
@@ -18,7 +25,6 @@ export default function TaskAppCard({ app, status }: { app: TaskApp; status: Tas
       <CardContent className="space-y-3">
         <div>
           <p className="text-sm font-semibold text-ink break-words">{app.account_name}</p>
-          <p className="text-[11px] text-faint">Hanya membaca</p>
         </div>
         {app.run_message && <p className="text-xs text-muted">{app.run_message}</p>}
         {!app.can_view && <p className="text-xs text-muted">Isi aplikasi hanya terlihat oleh penanggung jawab role, pemilik, atau admin.</p>}
@@ -36,7 +42,7 @@ export default function TaskAppCard({ app, status }: { app: TaskApp; status: Tas
         <Screenshot url={app.screenshot_url} alt={`Layar terakhir ${app.account_name}`} large />
         {app.run_id && (
           <Link href={`/admin/alur/jalan/${app.run_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline">
-            {app.run_status === "waiting_otp" ? "Masukkan kode OTP" : "Lihat langkah dan tangkapan layar"}
+            {(app.run_status && WAITING_LINK[app.run_status]) || "Lihat langkah dan tangkapan layar"}
             <Icon name="arrow" size={13} />
           </Link>
         )}

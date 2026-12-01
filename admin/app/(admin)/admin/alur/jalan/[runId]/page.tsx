@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import React, { Suspense, useState } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Skeleton } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
+import AnswerForm from "../../components/AnswerForm";
 import { RunStatusBadge, Screenshot, formatDateTime } from "../../components/FlowParts";
 import { useDecideRun, useResponseDetailRun, useStopRun, useSubmitOtp } from "../../hooks/crud";
 import { RUN_MODE_LABEL, isActiveRun, type NamedValue, type RunDetail, type RunEvent } from "../../types";
@@ -33,6 +34,13 @@ function Values({ title, values }: { title: string; values: NamedValue[] }) {
   );
 }
 
+const PENDING_TITLE = {
+  approval: "Menunggu persetujuan",
+  otp: "Menunggu kode OTP",
+  question: "Role bertanya",
+  button: "Fungsi tombol",
+} as const;
+
 function Pending({ run }: { run: RunDetail }) {
   const decide = useDecideRun(run.id);
   const otp = useSubmitOtp(run.id);
@@ -44,13 +52,13 @@ function Pending({ run }: { run: RunDetail }) {
   return (
     <Card className="ring-2 ring-amber-400/60">
       <CardHeader>
-        <CardTitle>{pending.kind === "approval" ? "Menunggu persetujuan" : "Menunggu kode OTP"}</CardTitle>
+        <CardTitle>{PENDING_TITLE[pending.kind]}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-ink">{pending.question}</p>
         <Values title="Yang akan dikirim" values={pending.values} />
         {/* Persetujuan diputuskan sesudah halamannya dilihat; kode OTP dibatasi waktu, jadi isiannya di atas */}
-        {pending.kind === "approval" && screenshot}
+        {pending.kind !== "otp" && screenshot}
         {!run.can_decide ? (
           <p className="text-sm text-muted">Keputusan ada pada penanggung jawab role, pemilik, atau admin.</p>
         ) : pending.kind === "approval" ? (
@@ -62,6 +70,8 @@ function Pending({ run }: { run: RunDetail }) {
               Tolak
             </Button>
           </div>
+        ) : pending.kind !== "otp" ? (
+          <AnswerForm runId={run.id} kind={pending.kind} choices={pending.choices} />
         ) : (
           <form
             className="flex flex-wrap items-end gap-2"
@@ -79,7 +89,7 @@ function Pending({ run }: { run: RunDetail }) {
             {pending.expires_at && <p className="basis-full text-[11px] text-faint">Ditunggu sampai {formatDateTime(pending.expires_at)}.</p>}
           </form>
         )}
-        {pending.kind !== "approval" && screenshot}
+        {pending.kind === "otp" && screenshot}
       </CardContent>
     </Card>
   );
@@ -116,7 +126,7 @@ function RunView() {
               <RunStatusBadge status={Run.status} />
             </div>
             <p className="text-[11px] text-faint">
-              {Run.role_name} · {Run.flow_id ? `versi ${Run.flow_version}` : "hanya membaca"} · dimulai {Run.created_by_name}
+              {Run.role_name} · {Run.flow_id ? `versi ${Run.flow_version}` : "kerja langsung"} · dimulai {Run.created_by_name}
             </p>
             {Run.message && <p className="text-sm text-muted">{Run.message}</p>}
           </div>

@@ -8,6 +8,7 @@ import { Icon } from "../../../_components/admin-icons";
 import { Avatar2D } from "../../../_components/agent/avatar-2d";
 import { useDecideApproval } from "../hooks/crud";
 import { APPROVAL_REASON_LABEL, type ApprovalInterface } from "../types";
+import AnswerForm from "../../alur/components/AnswerForm";
 import { Screenshot } from "../../alur/components/FlowParts";
 
 /** Kartu keputusan manusia: setujui, minta revisi, atau tolak. */
@@ -17,6 +18,7 @@ export default function ApprovalCard({ approval, showTask = false }: { approval:
   const decide = useDecideApproval();
   const pending = approval.status === "pending";
   const needComment = comment.trim().length < 5;
+  const question = approval.reason === "app_question";
 
   const send = (decision: "approved" | "rejected" | "revise") => decide.mutate({ id: approval.id, body: { decision, comment: comment.trim() } });
 
@@ -28,7 +30,7 @@ export default function ApprovalCard({ approval, showTask = false }: { approval:
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={pending ? "accent" : approval.status === "approved" ? "success" : approval.status === "revise" ? "warning" : "danger"} dot>
-                {pending ? "Menunggu keputusan" : approval.status === "approved" ? "Disetujui" : approval.status === "revise" ? "Diminta revisi" : "Ditolak"}
+                {pending ? (question ? "Menunggu jawaban" : "Menunggu keputusan") : approval.status === "approved" ? (question ? "Dijawab" : "Disetujui") : approval.status === "revise" ? "Diminta revisi" : "Ditolak"}
               </Badge>
               <Badge size="sm">{APPROVAL_REASON_LABEL[approval.reason]}</Badge>
             </div>
@@ -66,7 +68,7 @@ export default function ApprovalCard({ approval, showTask = false }: { approval:
               </dl>
             )}
             <div className="max-w-md">
-              <Screenshot url={approval.flow.screenshot_url} alt="Keadaan halaman sebelum dikirim" large />
+              <Screenshot url={approval.flow.screenshot_url} alt="Keadaan halaman saat menunggu" large />
             </div>
             <Link href={`/admin/alur/jalan/${approval.flow.run_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline">
               Lihat putaran dan bukti
@@ -88,7 +90,9 @@ export default function ApprovalCard({ approval, showTask = false }: { approval:
           </div>
         )}
 
-        {pending ? (
+        {pending && question ? (
+          approval.flow?.question_kind && <AnswerForm runId={approval.flow.run_id} kind={approval.flow.question_kind} choices={approval.flow.choices} />
+        ) : pending ? (
           <div className="space-y-3">
             <Textarea
               aria-label="Catatan keputusan"

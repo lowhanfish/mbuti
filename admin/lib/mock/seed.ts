@@ -29,7 +29,7 @@ export type MemberStatus = "active" | "invited" | "disabled";
 export type OrganizationStatus = "pending" | "active" | "suspended";
 import type { MockTwoFactor } from "./two-factor";
 import type { MockVaultAccount } from "./vault";
-import type { MockBrowserRun, MockFlow } from "./browser";
+import type { MockAppNote, MockBrowserRun, MockFlow } from "./browser";
 
 export interface MockOrganization {
   id: string;
@@ -170,10 +170,12 @@ export interface MockDatabase {
   /** Alur aplikasi luar dan putarannya (E4b) */
   browser_flows: MockFlow[];
   browser_runs: MockBrowserRun[];
+  /** Catatan aplikasi (E4e) */
+  app_notes: MockAppNote[];
 }
 
 /** Naikkan bila bentuk data contoh berubah, agar data lama di peramban diganti. */
-export const MOCK_DB_VERSION = 17;
+export const MOCK_DB_VERSION = 18;
 
 /** Akun demo; tombol "Masuk dengan akun demo" di halaman login memakai nilai ini. */
 export const DEMO_ACCOUNT = {
@@ -300,6 +302,7 @@ const createBase = (): MockDatabase => ({
   vault_accounts: [],
   browser_flows: [],
   browser_runs: [],
+  app_notes: [],
 });
 
 /** Data contoh lengkap, termasuk tugas yang riwayatnya dijalankan mesin simulasi. */

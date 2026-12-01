@@ -23,6 +23,22 @@ export interface MockFlow {
   updated_at: string;
 }
 
+export interface MockGate {
+  at: number;
+  kind: "question" | "button" | "approval";
+}
+
+export interface MockAppNote {
+  id: string;
+  organization_id: string;
+  agent_id: string;
+  account_id: string;
+  kind: "how" | "button";
+  text: string;
+  member_id: string;
+  updated_at: string;
+}
+
 export interface MockBrowserRun {
   id: string;
   organization_id: string;
@@ -33,6 +49,8 @@ export interface MockBrowserRun {
   account_id?: string;
   step_id?: string;
   answer?: string;
+  /** Titik berhenti kerja langsung, urut menurut langkah (E4e) */
+  gates?: MockGate[];
   mode: RunMode;
   status: RunStatus;
   message: string;
@@ -167,6 +185,7 @@ const advance = (db: MockDatabase, run: MockBrowserRun, flow: MockFlow, at: numb
       kind: "otp",
       question: "Aplikasi meminta kode OTP yang dikirim ke ponsel atau email Anda.",
       values: [],
+      choices: [],
       screenshot_url: mockShot("Verifikasi OTP", "Masukkan kode yang Anda terima"),
       expires_at: iso(at + 5 * 60_000),
     };
@@ -186,6 +205,7 @@ const advance = (db: MockDatabase, run: MockBrowserRun, flow: MockFlow, at: numb
         kind: "approval",
         question: step.risk === "delete" ? `Program akan menekan "${step.description}". Data yang dihapus mungkin tidak bisa dikembalikan.` : "Isian sudah lengkap. Kirim ke aplikasi?",
         values: run.inputs,
+        choices: [],
         screenshot_url: step.screenshot_url,
         expires_at: null,
       };
@@ -209,6 +229,11 @@ export const startLiveRun = (
   const account = db.vault_accounts.find((a) => a.id === fields.account_id);
   const name = account?.name ?? "Aplikasi";
   const writes = /\b(kirim|simpan|hapus|ubah|setujui|tolak|unggah)/i.test(command);
+  // Contoh keadaan yang membuat role berhenti: data mirip, tombol belum dikenal, dan perubahan data
+  const knowsButton = db.app_notes.some((n) => n.account_id === fields.account_id && n.kind === "button");
+  const gates: MockGate[] = [];
+  if (/\barsip\b/i.test(command) && !knowsButton) gates.push({ at: 7, kind: "button" });
+  if (/\b(ragu|andi)\b/i.test(command)) gates.push({ at: 8, kind: "question" });
   const raw: Array<[FlowStep["action"], string]> = [
     ["open", `Buka ${account?.url ?? name}`],
     ["login", "Isi kolom Username"],
@@ -219,6 +244,10 @@ export const startLiveRun = (
     ["click", "Tekan tombol Cari"],
     ["read", "Baca hasil pencarian"],
   ];
+  if (writes) {
+    raw.push(["click", "Tekan tombol Simpan"]);
+    gates.push({ at: raw.length, kind: "approval" });
+  }
   const run: MockBrowserRun = {
     id: newId("jalan"),
     organization_id: fields.organization_id,
@@ -243,8 +272,9 @@ export const startLiveRun = (
     ready_at: at + STEP_MS,
     cleared: false,
     needs_otp: /otp/i.test(command),
+    gates,
     answer: writes
-      ? "Saya sudah membuka halaman yang dimaksud dan membaca datanya. Bagian yang mengubah data tidak saya kerjakan, karena tahap ini hanya membaca."
+      ? "Data sudah ditemukan dan perubahan yang Anda setujui sudah dikirim. Rinciannya ada pada bagian yang dibaca dari aplikasi."
       : "Data yang diminta sudah ditemukan. Rinciannya ada pada bagian yang dibaca dari aplikasi.",
   };
   db.browser_runs.push(run);
@@ -265,15 +295,67 @@ const advanceLive = (run: MockBrowserRun, at: number) => {
       kind: "otp",
       question: "Aplikasi meminta kode OTP yang dikirim ke ponsel atau email Anda.",
       values: [],
+      choices: [],
       screenshot_url: mockShot("Verifikasi OTP", "Masukkan kode yang Anda terima"),
       expires_at: iso(at + 5 * 60_000),
     };
     logEvent(run, "Menunggu kode OTP dari pemilik.", "waiting", at, step);
     return;
   }
+  const gate = run.gates?.[0];
+  if (gate && gate.at === step.no) {
+    pauseLive(run, gate.kind, step, at);
+    return;
+  }
   logEvent(run, step.description, "done", at, step);
   run.cursor += 1;
   run.ready_at = at + STEP_MS;
+};
+
+const pauseLive = (run: MockBrowserRun, kind: MockGate["kind"], step: FlowStep, at: number) => {
+  const shot = mockShot("Menunggu pemilik", step.description);
+  const base = { values: [], choices: [], screenshot_url: shot, expires_at: null };
+  if (kind === "approval") {
+    run.status = "waiting_approval";
+    run.pending = {
+      ...base,
+      kind,
+      question: 'Role akan menekan "Simpan" untuk mengubah data di aplikasi. Setujui?',
+      values: [{ label: "Pencarian", value: "Pegawai Contoh" }],
+    };
+  } else if (kind === "button") {
+    run.status = "waiting_answer";
+    run.pending = {
+      ...base,
+      kind,
+      question: 'Tombol "Cari" mengirim data ke aplikasi. Apa fungsinya?',
+      choices: [
+        { no: 1, label: "Hanya pencarian atau cetak (tidak mengubah data)" },
+        { no: 2, label: "Mengubah data: minta persetujuan" },
+        { no: 3, label: "Jangan ditekan" },
+      ],
+    };
+  } else {
+    run.status = "waiting_answer";
+    run.pending = {
+      ...base,
+      kind,
+      question: "Ada dua pegawai yang cocok. Yang mana yang dimaksud?",
+      choices: [
+        { no: 1, label: "Andi Contoh · 10001 · Bagian Umum" },
+        { no: 2, label: "Andi Contohan · 10002 · Bagian Keuangan" },
+      ],
+    };
+  }
+  logEvent(run, kind === "approval" ? "Menunggu persetujuan sebelum menekan tombol." : "Menunggu jawaban pemilik.", "waiting", at, step);
+};
+
+/** Lanjutkan kerja langsung sesudah dijawab atau disetujui */
+export const resumeLive = (run: MockBrowserRun, message: string, at: number) => {
+  logEvent(run, message, "done", at);
+  const gate = run.gates?.shift();
+  // Tombol yang sudah diputuskan ditekan pada langkah itu
+  Object.assign(run, { status: "queued", pending: null, cleared: Boolean(gate), ready_at: at + 800 });
 };
 
 /** Majukan semua putaran aktif sampai waktu `now`. Mengembalikan true bila ada yang berubah. */

@@ -2,6 +2,7 @@ import {
   MAX_FLOW_INPUTS,
   TRUST_AFTER_RUNS,
   isActiveRun,
+  type AppNote,
   type FlowDetail,
   type FlowInput,
   type FlowListResponse,
@@ -9,8 +10,8 @@ import {
   type RunDetail,
   type RunSummary,
 } from "@/app/(admin)/admin/alur/types";
-import { finishRun, logEvent, planSteps, startRun, type MockBrowserRun, type MockFlow } from "../browser";
-import { decideApproval } from "../engine";
+import { finishRun, logEvent, planSteps, startRun, type MockAppNote, type MockBrowserRun, type MockFlow } from "../browser";
+import { answerLive, decideApproval } from "../engine";
 import { isFailure, newId, nowIso, requireMember, text } from "../context";
 import { fail, ok, type MockContext, type MockResponse, type MockRoute } from "../router";
 import type { MockMembership } from "../seed";
@@ -103,6 +104,26 @@ const toRun = (ctx: MockContext, self: MockMembership, run: MockBrowserRun): Run
     pending: sees ? run.pending : null,
     can_decide: sees,
   };
+};
+
+const toNote = (ctx: MockContext, note: MockAppNote): AppNote => ({
+  id: note.id,
+  account_id: note.account_id,
+  account_name: accountOf(ctx, note.account_id)?.name ?? "",
+  kind: note.kind,
+  text: note.text,
+  answered_by_name: nameOf(ctx, note.member_id) ?? "",
+  updated_at: note.updated_at,
+});
+
+const noteScope = (ctx: MockContext): { self: MockMembership; note: MockAppNote } | MockResponse => {
+  const self = requireMember(ctx);
+  if (isFailure(self)) return self;
+  const note = ctx.db.app_notes.find((n) => n.id === ctx.params.id && n.organization_id === self.organization_id);
+  const agent = note && agentOf(ctx, self, note.agent_id);
+  if (!note || !agent) return fail(404, "Catatan tidak ditemukan.");
+  if (!canManage(self, agent.owner_member_id)) return fail(403, NO_ACCESS);
+  return { self, note };
 };
 
 type FlowScope = { self: MockMembership; flow: MockFlow; ownerId: string | null };
@@ -353,6 +374,61 @@ export const alurRoutes: MockRoute[] = [
         Object.assign(run, { status: "queued", pending: null, cleared: true, ready_at: Date.now() + 800 });
       }
       return ok(toRun(ctx, scope.self, run), decision === "approved" ? "Disetujui." : "Ditolak.");
+    },
+  },
+  {
+    method: "POST",
+    path: `${ADMIN}/alur-jalan/:run_id/jawab`,
+    handler: (ctx) => {
+      const scope = runScope(ctx, true);
+      if ("body" in scope) return scope;
+      const { run } = scope;
+      const pending = run.pending;
+      if (run.status !== "waiting_answer" || !pending) return fail(409, "Putaran ini tidak sedang menunggu jawaban.");
+      const b = (ctx.body ?? {}) as { choice?: number | null; text?: string };
+      const picked = pending.choices.find((c) => c.no === b.choice);
+      const words = text(b.text, 500);
+      if (b.choice != null && !picked) return fail(422, "Pilihan itu tidak ada.");
+      if (pending.kind === "button" && !picked) return fail(422, "Pilih salah satu fungsi tombol.");
+      if (!picked && !words && !pending.choices.length) return fail(422, "Tulis arahan Anda.");
+      answerLive(ctx.db, run.id, picked?.label ?? (words || "Bukan semuanya"), scope.self.id, Date.now());
+      return ok(toRun(ctx, scope.self, run), "Jawaban dikirim.");
+    },
+  },
+  {
+    method: "GET",
+    path: `${ADMIN}/role/:role_id/catatan-aplikasi`,
+    handler: (ctx) => {
+      const self = requireMember(ctx);
+      if (isFailure(self)) return self;
+      const agent = agentOf(ctx, self, ctx.params.role_id);
+      if (!agent) return fail(404, "Role tidak ditemukan.");
+      if (!canManage(self, agent.owner_member_id)) return fail(403, NO_ACCESS);
+      const notes = ctx.db.app_notes.filter((n) => n.agent_id === agent.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      return ok(notes.map((n) => toNote(ctx, n)));
+    },
+  },
+  {
+    method: "PUT",
+    path: `${ADMIN}/catatan-aplikasi/:id`,
+    handler: (ctx) => {
+      const found = noteScope(ctx);
+      if ("body" in found) return found;
+      if (found.note.kind !== "how") return fail(409, "Fungsi tombol tidak bisa diubah; hapus agar ditanyakan lagi.");
+      const words = text((ctx.body as { text?: string } | null)?.text, 1000);
+      if (words.length < 5) return fail(422, "Isi catatan minimal 5 karakter.");
+      Object.assign(found.note, { text: words, member_id: found.self.id, updated_at: nowIso() });
+      return ok(toNote(ctx, found.note), "Catatan disimpan.");
+    },
+  },
+  {
+    method: "POST",
+    path: `${ADMIN}/catatan-aplikasi/:id/hapus`,
+    handler: (ctx) => {
+      const found = noteScope(ctx);
+      if ("body" in found) return found;
+      ctx.db.app_notes = ctx.db.app_notes.filter((n) => n.id !== found.note.id);
+      return ok(null, "Catatan dihapus.");
     },
   },
   {

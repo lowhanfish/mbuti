@@ -13,7 +13,7 @@ import { documentsForAgent, searchDocuments } from "./knowledge";
 import { findRelation } from "./lookup";
 import type { MockAgent, MockDatabase, MockRelation } from "./seed";
 import { modelOption, monthUsage, settingsOf } from "./settings";
-import { finishRun, logEvent, startLiveRun, startRun } from "./browser";
+import { finishRun, logEvent, resumeLive, startLiveRun, startRun } from "./browser";
 
 export interface MockTask {
   id: string;
@@ -569,6 +569,22 @@ const appReady = (db: MockDatabase, task: MockTask, step: MockStep, now: number)
   if (run.status === "waiting_otp" && !db.task_events.some((e) => e.step_id === step.id && e.type === "app_waiting")) {
     log(db, task, "app_waiting", "Aplikasi menunggu kode OTP. Buka putarannya untuk memasukkan kode.", now, step.id);
   }
+  if ((run.status === "waiting_approval" || run.status === "waiting_answer") && !pendingApprovals(db, task).length) {
+    const owner = agentOf(db, step.agent_id)?.owner_member_id ?? task.created_by_member_id;
+    requestApproval(
+      db,
+      task,
+      {
+        step_id: step.id,
+        reason: run.status === "waiting_approval" ? "app" : "app_question",
+        question: run.pending?.question ?? "",
+        requested_from_member_id: owner,
+        follow_up: { type: "browser_run", run_id: run.id },
+      },
+      now
+    );
+    task.status = "waiting_approval";
+  }
   if (run.status === "failed" || run.status === "stopped") {
     step.status = "failed";
     step.finished_at = iso(now);
@@ -694,7 +710,10 @@ export const decideApproval = (
   const follow = approval.follow_up;
   if (follow.type === "browser_run") {
     const run = db.browser_runs.find((r) => r.id === follow.run_id);
-    if (decision === "approved" && run) {
+    if (decision === "approved" && run?.mode === "live") {
+      resumeLive(run, `Disetujui ${who}.`, at);
+      task.status = "running";
+    } else if (decision === "approved" && run) {
       logEvent(run, `Disetujui ${who}.`, "done", at);
       Object.assign(run, { status: "queued", pending: null, cleared: true, ready_at: at + 800 });
       task.status = "running";
@@ -765,4 +784,32 @@ export const cancelTask = (db: MockDatabase, task: MockTask, memberId: string, a
   }
   task.status = "cancelled";
   log(db, task, "cancelled", `Tugas dihentikan oleh ${memberName(db, memberId)}.`, at);
+};
+
+/** Jawaban pemilik atas pertanyaan kerja langsung (E4e) */
+export const answerLive = (db: MockDatabase, runId: string, answer: string, memberId: string, at: number) => {
+  const run = db.browser_runs.find((r) => r.id === runId);
+  const task = db.tasks.find((t) => t.id === run?.task_id);
+  if (!run?.pending || !task) return;
+  const who = memberName(db, memberId);
+  // Hanya cara memakai aplikasi yang diingat, bukan data yang dipilih
+  if (run.pending.kind === "button") {
+    db.app_notes.push({
+      id: id("catatan"),
+      organization_id: task.organization_id,
+      agent_id: run.agent_id!,
+      account_id: run.account_id!,
+      kind: "button",
+      text: `Tombol "Cari" di halaman pencarian: ${answer}.`,
+      member_id: memberId,
+      updated_at: iso(at),
+    });
+  }
+  for (const a of pendingApprovals(db, task)) {
+    if (a.follow_up.type !== "browser_run" || a.follow_up.run_id !== run.id) continue;
+    Object.assign(a, { status: "approved", comment: answer, decided_by_member_id: memberId, decided_at: iso(at) });
+  }
+  log(db, task, "approval_decided", `${who} menjawab pertanyaan.`, at);
+  resumeLive(run, `Dijawab ${who}.`, at);
+  task.status = "running";
 };

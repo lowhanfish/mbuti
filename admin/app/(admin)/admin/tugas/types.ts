@@ -1,4 +1,4 @@
-import type { NamedValue, RunStatus } from "../alur/types";
+import type { NamedValue, RunChoice, RunStatus } from "../alur/types";
 import type { LetterSource } from "../pengaturan/persuratan/types";
 import type { AvatarConfig } from "../../_components/agent/avatar-config";
 import type { SearchHit, WebSource } from "../pengetahuan/types";
@@ -10,7 +10,7 @@ export type TaskPriority = "low" | "normal" | "high";
 export type StepKind = "work" | "review" | "consult";
 export type StepStatus = "queued" | "running" | "done" | "revise_requested" | "failed" | "skipped";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "revise";
-export type ApprovalReason = "escalate" | "requires_approval" | "max_revisions" | "composed" | "flow";
+export type ApprovalReason = "escalate" | "requires_approval" | "max_revisions" | "composed" | "flow" | "app" | "app_question";
 export type EventType =
   | "created"
   | "step_started"
@@ -90,6 +90,9 @@ export interface ApprovalFlow {
   /** Yang akan dikirim ke aplikasi */
   values: NamedValue[];
   screenshot_url: string | null;
+  /** `question` atau `button` untuk pertanyaan kerja langsung (E4e); selain itu null */
+  question_kind: "question" | "button" | null;
+  choices: RunChoice[];
 }
 
 export type ComposeChoice = "role" | ComposeMode;
@@ -378,6 +381,8 @@ export const APPROVAL_REASON_LABEL: Record<ApprovalReason, string> = {
   max_revisions: "Batas revisi habis",
   composed: "Ada isi buatan role",
   flow: "Kirim ke aplikasi",
+  app: "Kirim ke aplikasi",
+  app_question: "Pertanyaan dari role",
 };
 
 export const isActiveTask = (status: TaskStatus) => status === "queued" || status === "running";

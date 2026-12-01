@@ -2,7 +2,7 @@
 export type FlowStatus = "learning" | "review" | "approved" | "needs_repair" | "failed";
 /** `live`: kerja langsung dari arahan tugas, tanpa alur (E4d) */
 export type RunMode = "learn" | "replay" | "repair" | "live";
-export type RunStatus = "queued" | "running" | "waiting_approval" | "waiting_otp" | "succeeded" | "failed" | "stopped" | "needs_repair";
+export type RunStatus = "queued" | "running" | "waiting_approval" | "waiting_otp" | "waiting_answer" | "succeeded" | "failed" | "stopped" | "needs_repair";
 export type StepAction = "open" | "login" | "fill" | "select" | "check" | "click" | "read";
 export type StepRisk = "none" | "submit" | "delete";
 
@@ -100,10 +100,22 @@ export interface RunEvent {
   created_at: string;
 }
 
+/** Pilihan jawaban; nomornya sama dengan penanda pada tangkapan layar */
+export interface RunChoice {
+  no: number;
+  label: string;
+}
+
+/**
+ * `question`: role ragu dan bertanya (E4e). `button`: sebuah tombol mengirim data dan pemilik
+ * menentukan fungsinya.
+ */
 export interface RunPending {
-  kind: "approval" | "otp";
+  kind: "approval" | "otp" | "question" | "button";
   question: string;
   values: NamedValue[];
+  /** Kosong selain untuk `question` dan `button` */
+  choices: RunChoice[];
   screenshot_url: string | null;
   /** Batas waktu memasukkan kode OTP */
   expires_at: string | null;
@@ -132,6 +144,24 @@ export interface LearnRequest {
   inputs: FlowInput[];
 }
 
+/** `choice` null dengan `text` kosong berarti "bukan semuanya" */
+export interface AnswerRequest {
+  choice: number | null;
+  text: string;
+}
+
+/** Cara memakai aplikasi yang diingat role (E4e); tidak memuat data dari aplikasi */
+export interface AppNote {
+  id: string;
+  account_id: string;
+  account_name: string;
+  /** `how`: jawaban tentang cara pakai, bisa diubah. `button`: fungsi sebuah tombol, hanya bisa dihapus */
+  kind: "how" | "button";
+  text: string;
+  answered_by_name: string;
+  updated_at: string;
+}
+
 export const MAX_FLOW_INPUTS = 10;
 /** Putaran berhasil sebelum kirim boleh dibebaskan dari persetujuan */
 export const TRUST_AFTER_RUNS = 3;
@@ -149,6 +179,7 @@ export const RUN_STATUS: Record<RunStatus, { label: string; variant: "success" |
   running: { label: "Berjalan", variant: "info" },
   waiting_approval: { label: "Menunggu persetujuan", variant: "warning" },
   waiting_otp: { label: "Menunggu kode OTP", variant: "warning" },
+  waiting_answer: { label: "Menunggu jawaban", variant: "warning" },
   succeeded: { label: "Berhasil", variant: "success" },
   failed: { label: "Gagal", variant: "danger" },
   stopped: { label: "Dihentikan", variant: "neutral" },
@@ -158,4 +189,4 @@ export const RUN_STATUS: Record<RunStatus, { label: string; variant: "success" |
 export const RUN_MODE_LABEL: Record<RunMode, string> = { learn: "Belajar", replay: "Putaran", repair: "Perbaikan", live: "Kerja langsung" };
 export const RISK_LABEL: Record<Exclude<StepRisk, "none">, string> = { submit: "Mengirim atau menyimpan", delete: "Menghapus" };
 
-export const isActiveRun = (status: RunStatus) => ["queued", "running", "waiting_approval", "waiting_otp"].includes(status);
+export const isActiveRun = (status: RunStatus) => ["queued", "running", "waiting_approval", "waiting_otp", "waiting_answer"].includes(status);

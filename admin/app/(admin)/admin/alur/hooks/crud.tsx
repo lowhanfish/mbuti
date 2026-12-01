@@ -5,7 +5,7 @@ import { fetchData } from "@/lib/api_secure";
 import { swallAlert } from "@/lib/show_swall";
 import { useUrlStore } from "@/store/useUrlStore";
 import type { ApiResponse } from "@/types/global";
-import { isActiveRun, type FlowDetail, type FlowListResponse, type LearnRequest, type RunDetail } from "../types";
+import { isActiveRun, type AnswerRequest, type AppNote, type FlowDetail, type FlowListResponse, type LearnRequest, type RunDetail } from "../types";
 
 const QUERY_KEY = "alur";
 const LIVE_MS = 2000;
@@ -89,3 +89,31 @@ export const useSubmitOtp = (id: string) =>
   useAction<string, RunDetail>((api, code) => [`${api}/alur-jalan/${id}/otp`, { code }], "");
 
 export const useStopRun = (id: string) => useAction<void, RunDetail>((api) => [`${api}/alur-jalan/${id}/hentikan`], "putaran dihentikan");
+
+/** Jawaban bisa dikirim dari halaman putaran, detail tugas, atau Persetujuan (E4e) */
+export const useAnswerRun = (id: string) => {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AnswerRequest) => fetchData<ApiResponse<RunDetail>>(`${api}/alur-jalan/${id}/jawab`, { method: "POST", body: { ...body } }),
+    onSuccess: () => {
+      for (const queryKey of [[QUERY_KEY], ["tugas"], ["persetujuan"], ["dashboard"]]) queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (err: Error) => swallAlert(`gagal: ${err.message}`, "error"),
+  });
+};
+
+export const useResponseNotes = (roleId: string, enabled: boolean) => {
+  const api = useApi();
+  const { data, isLoading } = useQuery({
+    queryFn: () => fetchData<ApiResponse<AppNote[]>>(`${api}/role/${roleId}/catatan-aplikasi`),
+    queryKey: [QUERY_KEY, "notes", roleId],
+    enabled: enabled && Boolean(roleId),
+  });
+  return { Notes: data?.data, isLoading };
+};
+
+export const useUpdateNote = () =>
+  useAction<{ id: string; text: string }, AppNote>((api, body) => [`${api}/catatan-aplikasi/${body.id}`, { text: body.text }, "PUT"], "catatan disimpan");
+
+export const useDeleteNote = () => useAction<string>((api, id) => [`${api}/catatan-aplikasi/${id}/hapus`], "catatan dihapus");

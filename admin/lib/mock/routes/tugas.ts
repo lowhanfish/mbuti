@@ -68,7 +68,15 @@ const toApprovalFlow = (db: MockDatabase, a: MockApproval): ApprovalInterface["f
   const run = db.browser_runs.find((r) => r.id === runId);
   if (!run) return null;
   const asked = [...run.events].reverse().find((e) => e.status === "waiting");
-  return { run_id: run.id, values: run.inputs, screenshot_url: asked?.screenshot_url ?? null };
+  const waiting = a.status === "pending" ? run.pending : null;
+  const kind = waiting?.kind === "question" || waiting?.kind === "button" ? waiting.kind : null;
+  return {
+    run_id: run.id,
+    values: run.mode === "live" ? (waiting?.values ?? []) : run.inputs,
+    screenshot_url: waiting?.screenshot_url ?? asked?.screenshot_url ?? null,
+    question_kind: kind,
+    choices: kind ? waiting!.choices : [],
+  };
 };
 
 const toTaskFlow = (db: MockDatabase, t: MockTask): DetailInterface["flow"] => {
@@ -115,6 +123,15 @@ const APP_HIDDEN = "Hasil ini memuat isi aplikasi. Hanya penanggung jawab role, 
 const seesApp = (db: MockDatabase, self: MockMembership, t: MockTask) =>
   ["owner", "admin"].includes(self.access_role) || (self.access_role !== "viewer" && findAgent(db, t.entry_agent_id)?.owner_member_id === self.id);
 
+/** Pertanyaan dan jawabannya pun bisa memuat isi aplikasi */
+const hideApproval = (a: ApprovalInterface): ApprovalInterface => ({
+  ...a,
+  question: a.reason === "app" || a.reason === "app_question" ? APP_HIDDEN : a.question,
+  comment: a.reason === "app_question" ? "" : a.comment,
+  last_output: a.last_output ? APP_HIDDEN : "",
+  flow: a.flow && { ...a.flow, values: [], screenshot_url: null, choices: [] },
+});
+
 const toTaskApp = (db: MockDatabase, self: MockMembership, t: MockTask): DetailInterface["app"] => {
   if (!t.app) return null;
   const run = db.browser_runs.filter((r) => r.task_id === t.id && r.mode === "live").at(-1);
@@ -136,7 +153,7 @@ const hideApp = (db: MockDatabase, self: MockMembership, detail: DetailInterface
   return {
     ...detail,
     steps: detail.steps.map((s) => ({ ...s, output: s.output ? APP_HIDDEN : "" })),
-    approvals: detail.approvals.map((a) => ({ ...a, last_output: a.last_output ? APP_HIDDEN : "" })),
+    approvals: detail.approvals.map(hideApproval),
   };
 };
 
@@ -388,7 +405,7 @@ export const tugasRoutes: MockRoute[] = [
         .map((a) => {
           const item = toApproval(ctx.db, a);
           const task = ctx.db.tasks.find((t) => t.id === a.task_id);
-          return task?.app && !seesApp(ctx.db, self, task) && item.last_output ? { ...item, last_output: APP_HIDDEN } : item;
+          return task?.app && !seesApp(ctx.db, self, task) ? hideApproval(item) : item;
         });
       return {
         status: 200,
@@ -419,7 +436,8 @@ export const tugasRoutes: MockRoute[] = [
       if (!["approved", "rejected", "revise"].includes(b.decision ?? "")) return fail(422, "Keputusan tidak valid.");
       const comment = text(b.comment, 1000);
       if (b.decision !== "approved" && comment.length < 5) return fail(422, "Tuliskan alasan atau catatan perbaikan (minimal 5 karakter).");
-      if (b.decision === "revise" && a.reason === "flow") return fail(422, "Persetujuan alur hanya bisa disetujui atau ditolak.");
+      if (b.decision === "revise" && (a.reason === "flow" || a.reason === "app" || a.reason === "app_question")) return fail(422, "Persetujuan ini hanya bisa disetujui atau ditolak.");
+      if (b.decision === "approved" && a.reason === "app_question") return fail(422, "Jawab pertanyaannya.");
       decideApproval(ctx.db, a, b.decision as "approved" | "rejected" | "revise", comment, self.id, Date.now());
       return ok(toApproval(ctx.db, a), "Keputusan tersimpan.");
     },
