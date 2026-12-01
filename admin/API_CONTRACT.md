@@ -3237,3 +3237,74 @@ export interface ApprovalFlow {
 - `POST /admin/alur-jalan/{run_id}/putuskan` pada putaran milik tugas sama dengan memutuskan persetujuannya.
 - Persetujuan alur `approved` yang akunnya tidak bisa dipakai lagi dijawab `409` dan tetap menunggu.
 
+
+---
+
+## 24. Kerja langsung di aplikasi, hanya baca (E4d)
+
+Tugas boleh memakai satu akun brankas milik **role pertama**. Pekerjaan role itu dilakukan langsung di aplikasinya:
+perintahnya adalah judul dan arahan tugas, role membaca manual dan layar, lalu menjawab dengan teks dan tangkapan
+layar. Tahap ini **tidak bisa mengirim apa pun**. Tidak ada alamat baru.
+
+### 24.1 Isian
+
+`POST /admin/tugas/create` menambah `app_account_id?: string | null`.
+
+- Akun harus milik `entry_agent_id`, tidak terkunci, dan tidak sedang gagal masuk (`422`).
+- Memakainya: **penanggung jawab role** (bukan pemantau), pemilik, atau admin (`403`).
+- Tidak bisa digabung dengan `flow_id` (`422`).
+- Isian wajib role tidak diminta.
+- Daftar akun diambil dari `GET /admin/role/{role_id}/alur` (`accounts`, bila `can_manage`).
+- Tugas rutin belum menerimanya (E4g).
+
+### 24.2 Detail tugas
+
+```ts
+export interface TaskApp {
+  account_id: string;
+  account_name: string;
+  run_id: string | null;          // putaran terakhir
+  run_status: RunStatus | null;   // lihat 22.1
+  run_message: string;
+  outputs: NamedValue[];          // tulisan yang dibaca program dari halaman, apa adanya
+  screenshot_url: string | null;  // tangkapan layar terakhir
+  can_view: boolean;
+}
+```
+
+`DetailInterface.app: TaskApp | null`. Jenis peristiwa linimasa bertambah `app_started`, `app_waiting`, `app_done`.
+
+Bagi yang tidak boleh mengelola alur role pertama (`can_view: false`): `outputs: []`, `screenshot_url: null`,
+`steps[].output` semua langkah dan `last_output` persetujuan (di detail dan di daftar persetujuan) diganti kalimat
+penjelas, serta `steps[].input_notes` dan `findings` dikosongkan. Hasil role berikutnya ikut disembunyikan karena bisa
+mengutip isi aplikasi.
+
+### 24.3 Putaran
+
+`RunMode` bertambah `live`. `RunDetail.flow_id: string | null` (null untuk `live`) dan bertambah
+`task_id: string | null`. Untuk `live`: `flow_name` berisi `Aplikasi <nama akun>`, `flow_version` 0, dan `inputs` berisi
+satu butir `Perintah`. Melihat, memasukkan OTP, menghentikan, dan membuka bukti memakai alamat 22.2 dengan hak akses
+22.3 atas role pemilik akun.
+
+### 24.4 Perilaku
+
+- Pekerjaan role pertama, termasuk pengerjaan ulang sesudah diminta revisi, dilakukan di aplikasi. Konsultasi,
+  pemeriksaan, dan role penerima bekerja seperti biasa dengan hasilnya sebagai bahan.
+- Tugas tetap `running` selama aplikasi dibuka. Hasil langkah: jawaban role, bagian **Dibaca dari aplikasi**, dan bila
+  ada, **Catatan manual** (bagian manual yang tidak cocok dengan layar). Potongan manual yang diberikan kepada role
+  menjadi rujukan langkah (maksimal 6, dari dokumen dalam lingkup role).
+- Satu panggilan model per tindakan (profil seimbang), paling banyak 25 tindakan. Biayanya masuk biaya tugas; melewati
+  batas tugas atau anggaran bulanan menghentikan tugas `stopped_budget`.
+- Role tidak menemukan jalan, batas tindakan habis, gagal masuk, CAPTCHA, OTP tidak diisi, atau putaran dihentikan:
+  langkah gagal. Tugas `failed`, kecuali role punya relasi untuk hasil gagal. Layar terakhir ada di putaran.
+- Hasil kerja langsung tidak menjadi berkas surat, laporan, atau spreadsheet (berkas cetakan: E4f).
+
+### 24.5 Pengaman
+
+Semua pengaman 22.5 tentang akun, alamat, rahasia, CAPTCHA, dan OTP berlaku. Tambahan:
+
+- Tombol yang mengirim, menyimpan, menghapus, atau membayar **tidak ditekan**; role diberi tahu dan boleh memilih lain.
+- Di luar formulir masuk, setiap permintaan yang mengubah data ditahan penjaga jaringan, juga yang dipicu tombol
+  biasa. Pencarian yang mengirim data karena itu belum bisa dipakai (keputusannya sebelum E4e).
+- Teks yang diketik role hanya untuk mencari atau menyaring, dan tidak pernah berisi rahasia.
+- Isi halaman dan manual diperlakukan sebagai data, bukan perintah.
