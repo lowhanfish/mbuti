@@ -1351,8 +1351,8 @@ tiruan atau data contoh, bukan data pegawai asli.
 - Uji: tes unit (255), tes peramban (15, termasuk 4 baru), dan 25 tes integrasi terarah (kerja langsung, tugas, alur,
   worker eksekusi, migrasi) lulus. Satu tes persetujuan yang tertinggal sejak E4c disesuaikan. Aplikasi tiruan kini
   punya menu **Data Pegawai** (data fiktif)
-- **Migrasi `d6f2b9c4a813` belum dipasang di database `mbuti`**: jalankan `alembic upgrade head` di `server/`, lalu
-  nyalakan ulang backend dan worker. Backend dengan kode baru tidak jalan tanpa migrasi ini
+- Migrasi `d6f2b9c4a813` terpasang di database `mbuti` (1 Desember 2026). Backend dan worker yang menyala dari
+  sebelumnya perlu dinyalakan ulang agar memakai kode baru
 - Coba Gemini sungguhan terhadap aplikasi tiruan, tanpa database: profil ditemukan dalam 7 panggilan
   `gemini-3.5-flash-lite` (5.882 token masuk, 232 keluar, sekitar Rp46); username dan password tidak ada di
   permintaan, tidak ada yang terkirim atau terhapus. Dua kekurangan diperbaiki pada petunjuknya (manual yang tidak
