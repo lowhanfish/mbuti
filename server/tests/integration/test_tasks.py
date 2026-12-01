@@ -65,6 +65,7 @@ APPROVAL_KEYS = {
     "created_at",
     "last_output",
     "last_agent",
+    "flow",
 }
 
 

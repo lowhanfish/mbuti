@@ -27,6 +27,14 @@ TOTP_SECRET = "JBSWY3DPEHPK3PXP"
 SMS_CODE = "246810"
 
 
+# Seluruhnya fiktif; dua nama sengaja mirip
+EMPLOYEES = (
+    ("1", "Andi Contoh", "10001", "Bagian Umum"),
+    ("2", "Andi Contohan", "10002", "Bagian Keuangan"),
+    ("3", "Budi Teladan", "10003", "Bagian Perencanaan"),
+)
+
+
 class MockApp:
     """Perilakunya bisa diubah lewat atribut selagi berjalan."""
 
@@ -166,8 +174,18 @@ class _Handler(BaseHTTPRequestHandler):
             return self._go("/masuk")
         if path == "/beranda":
             return self._send(
-                _page("Beranda", '<p>Selamat datang.</p><a href="/laporan">Laporan Harian</a>')
+                _page(
+                    "Beranda",
+                    '<p>Selamat datang.</p><a href="/laporan">Laporan Harian</a> '
+                    '<a href="/pegawai">Data Pegawai</a>',
+                )
             )
+        if path == "/pegawai":
+            query = parse_qs(urlsplit(self.path).query).get("cari", [""])[0]
+            return self._send(self._employee_list(query))
+        found = next((e for e in EMPLOYEES if path == f"/pegawai/{e[0]}"), None)
+        if found:
+            return self._send(self._employee_page(*found))
         if path == "/laporan":
             return self._send(self._list_page())
         if path == "/laporan/baru":
@@ -182,6 +200,36 @@ class _Handler(BaseHTTPRequestHandler):
                 )
             )
         self._send(_page("Tidak ada", ""), 404)
+
+    def _employee_list(self, query: str) -> str:
+        rows = "".join(
+            f'<tr><td><a href="/pegawai/{key}">Lihat profil {name}</a></td><td>{number}</td></tr>'
+            for key, name, number, _ in EMPLOYEES
+            if query.lower() in name.lower()
+        )
+        empty = "<tr><td colspan=2>Pegawai tidak ditemukan.</td></tr>"
+        return _page(
+            "Data Pegawai",
+            '<form method="get" action="/pegawai"><label for="cari">Cari nama pegawai</label>'
+            f'<input id="cari" name="cari" value="{html.escape(query)}">'
+            '<button type="submit">Cari</button></form>'
+            f"<table><tr><th>Nama</th><th>Nomor</th></tr>{rows or empty}</table>",
+        )
+
+    def _employee_page(self, key: str, name: str, number: str, unit: str) -> str:
+        draft = (
+            "<button type=\"button\" onclick=\"fetch('/laporan/draf',{method:'POST'})\">"
+            "Perbarui</button>"
+            if self.app.hidden_write
+            else ""
+        )
+        return _page(
+            "Profil Pegawai",
+            f"<dl><dt>Nama</dt><dd>{name}</dd><dt>Nomor pegawai</dt><dd>{number}</dd>"
+            f"<dt>Unit</dt><dd>{unit}</dd><dt>Status</dt><dd>Aktif</dd></dl>"
+            f'<form method="post" action="/laporan/{key}/hapus"><button>Hapus pegawai</button>'
+            f'</form>{draft}<a href="/pegawai">Kembali ke daftar</a>',
+        )
 
     def _list_page(self) -> str:
         rows = "".join(

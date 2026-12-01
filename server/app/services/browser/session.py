@@ -90,6 +90,8 @@ class Outcome:
     pending: dict | None = None
     # Sesi tersimpan tidak cocok; ulangi dari awal tanpa sesi itu
     retry_fresh: bool = False
+    # Kerja langsung: bagian manual yang tidak cocok dengan layar
+    note: str = ""
 
 
 class Session:

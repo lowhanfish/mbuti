@@ -12,7 +12,7 @@ from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 
 from fastapi import Depends, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentMember, get_current_member, get_db
@@ -255,10 +255,13 @@ async def _name_of(
             .where(Membership.id == wanted, Membership.organization_id == organization_id)
         )
     elif key == "browser_run_id":
+        # Kerja langsung tidak punya alur; namanya diambil dari tugasnya
         query = (
-            select(BrowserFlow.name)
-            .join(BrowserRun, BrowserRun.flow_id == BrowserFlow.id)
-            .where(BrowserRun.id == wanted, BrowserFlow.organization_id == organization_id)
+            select(func.coalesce(BrowserFlow.name, Task.title))
+            .select_from(BrowserRun)
+            .outerjoin(BrowserFlow, BrowserFlow.id == BrowserRun.flow_id)
+            .outerjoin(Task, Task.id == BrowserRun.task_id)
+            .where(BrowserRun.id == wanted, BrowserRun.organization_id == organization_id)
         )
     elif key == "approval_id":
         query = (

@@ -30,6 +30,8 @@ class TaskCreate(RequestModel):
     flow_values: dict[str, Annotated[str, Field(max_length=2000)]] = Field(
         default_factory=dict, max_length=10
     )
+    # Akun brankas role pertama untuk kerja langsung di aplikasi (E4d)
+    app_account_id: str | None = None
 
     @field_validator("title")
     @classmethod
@@ -130,6 +132,17 @@ class TaskFlow(BaseModel):
     outputs: list[InputValue] = []
 
 
+class TaskApp(BaseModel):
+    account_id: str
+    account_name: str
+    run_id: str | None = None
+    run_status: str | None = None
+    run_message: str = ""
+    outputs: list[InputValue] = []
+    screenshot_url: str | None = None
+    can_view: bool
+
+
 class TaskDetail(TaskItem):
     inputs: list[InputValue]
     # Lampiran (E1c) dan pilihan internet (E1d)
@@ -137,6 +150,7 @@ class TaskDetail(TaskItem):
     web_search: str = "role"
     compose_mode: str = "role"
     flow: TaskFlow | None = None
+    app: TaskApp | None = None
     steps: list[Step]
     approvals: list[ApprovalItem]
     events: list[Event]

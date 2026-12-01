@@ -25,7 +25,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget
-from app.services.engine import app_flow, compose, flow, routing
+from app.services.engine import app_flow, app_work, compose, flow, routing
 from app.services.engine.images import attachment_images
 from app.services.engine.runner import Caller, RunResult, evaluate_condition, run_agent
 from app.services.letters import documents as letters
@@ -156,6 +156,9 @@ async def _claim(sessions: Sessions, task_id: uuid.UUID) -> tuple[Task, TaskStep
         )
         running = next((s for s in steps if s.status == "running"), None)
         if running is not None:
+            # Menunggu aplikasi; hasilnya diteruskan worker peramban
+            if await app_work.active_run(session, running.id):
+                return None
             if running.claimed_at and utcnow() - running.claimed_at < STALE_AFTER:
                 return None
             running.status = "queued"
@@ -433,22 +436,29 @@ async def _fail_step(sessions: Sessions, task_id, step_id, reason: str, code: st
         if task.status not in OPEN_STATUSES or step.status != "running":
             await session.commit()
             return
-        step.status = "failed"
-        step.error_code = code
-        step.finished_at = utcnow()
-        step.queue_no = None
-        name = await flow.agent_name(session, step.agent_id)
-        message = f"{name} gagal menyelesaikan langkah: {reason}"
-        if await routing.outgoing(session, step.agent_id, "rejected"):
-            flow.log(session, task, "failed", message, step.id)
-            task.pending_routes = [
-                *task.pending_routes,
-                {"step_id": str(step.id), "trigger": "rejected"},
-            ]
-            await flow.settle(session, task)
-        else:
-            await flow.halt(session, task, "failed", message, step.id)
+        await fail_step_in(session, task, step, reason, code)
         await session.commit()
+
+
+async def fail_step_in(
+    session: AsyncSession, task: Task, step: TaskStep, reason: str, code: str
+) -> None:
+    """Tugas harus sudah dikunci dan langkahnya masih berjalan."""
+    step.status = "failed"
+    step.error_code = code
+    step.finished_at = utcnow()
+    step.queue_no = None
+    name = await flow.agent_name(session, step.agent_id)
+    message = f"{name} gagal menyelesaikan langkah: {reason}"[:1000]
+    if await routing.outgoing(session, step.agent_id, "rejected"):
+        flow.log(session, task, "failed", message, step.id)
+        task.pending_routes = [
+            *task.pending_routes,
+            {"step_id": str(step.id), "trigger": "rejected"},
+        ]
+        await flow.settle(session, task)
+    else:
+        await flow.halt(session, task, "failed", message, step.id)
 
 
 async def _store_result(sessions: Sessions, task_id, step_id, result: RunResult) -> None:
@@ -461,93 +471,100 @@ async def _store_result(sessions: Sessions, task_id, step_id, result: RunResult)
         if task.status not in OPEN_STATUSES or step.status != "running":
             await session.commit()
             return
-        step.output = result.output
-        if step.kind == "work":
-            step.compose_mode, step.composed = result.compose_mode, result.composed
-        step.findings = result.findings
-        step.web_sources = result.web_sources
-        step.model = result.model
-        step.tokens = result.tokens
-        step.status = "done"
-        step.queue_no = None
-        step.finished_at = utcnow()
-        for number, hit in enumerate(result.citations, start=1):
-            session.add(
-                Citation(
-                    step_id=step.id,
-                    document_id=hit.document_id,
-                    version_id=hit.version_id,
-                    order_no=number,
-                    document_title=hit.document_title,
-                    version_no=hit.version_no,
-                    page_no=hit.page_no,
-                    heading=hit.heading,
-                    snippet=hit.snippet[:400],
-                    score=hit.score,
-                    source_kind=hit.source_kind,
-                )
-            )
-        if result.letter and step.kind == "work":
-            await letters.record(session, task, step, result.letter)
-        if result.sheet and step.kind == "work":
-            await sheets.record(session, task, step, result.sheet)
-        if result.report and step.kind == "work":
-            await reports.record(session, task, step, result.report)
-        agent = await session.get(Agent, step.agent_id)
-        blocked = {
-            "need_info": "butuh data tambahan",
-            "not_in_documents": "tidak menemukan aturannya di dokumen",
-        }.get(result.status)
-        reviewing = step.kind == "review"
-        if result.web_sources:
-            flow.log(
-                session,
-                task,
-                "step_done",
-                f"{agent.name} mencari di internet karena dokumen internal kurang "
-                f"({len(result.web_sources)} sumber).",
-                step.id,
-            )
-        if step.kind == "work":
-            used = compose.summary(result.compose_mode, result.composed)
-            flow.log(
-                session,
-                task,
-                "step_done",
-                f"{agent.name} menyelesaikan pekerjaan ({used}).",
-                step.id,
-            )
-        elif step.kind == "consult":
-            flow.log(session, task, "step_done", f"{agent.name} memberi masukan.", step.id)
-
-        if task.cost_used > task.budget_limit:
-            await flow.halt(
-                session,
-                task,
-                "stopped_budget",
-                "Biaya mencapai batas tugas. Tugas dihentikan otomatis.",
-                step.id,
-            )
-        elif blocked and step.kind != "consult":
-            await flow.request_approval(
-                session,
-                task,
-                step_id=step.id,
-                reason="escalate",
-                question=f"{agent.name} {blocked}. Lanjutkan dengan hasil ini? Pilih minta revisi "
-                "untuk memberi data atau arahan tambahan.",
-                requested_from=await flow.owner_of(session, agent.id, task),
-                follow_up={"type": "route_after", "step_id": str(step.id)},
-            )
-        elif reviewing:
-            await _apply_review(session, task, step, agent, result.verdict or "revise")
-        elif step.kind == "work":
-            task.pending_routes = [
-                *task.pending_routes,
-                {"step_id": str(step.id), "trigger": "complete"},
-            ]
-        await flow.settle(session, task)
+        await store_result_in(session, task, step, result)
         await session.commit()
+
+
+async def store_result_in(
+    session: AsyncSession, task: Task, step: TaskStep, result: RunResult
+) -> None:
+    """Tugas harus sudah dikunci; biayanya sudah dicatat pemanggil."""
+    step.output = result.output
+    if step.kind == "work":
+        step.compose_mode, step.composed = result.compose_mode, result.composed
+    step.findings = result.findings
+    step.web_sources = result.web_sources
+    step.model = result.model
+    step.tokens = result.tokens
+    step.status = "done"
+    step.queue_no = None
+    step.finished_at = utcnow()
+    for number, hit in enumerate(result.citations, start=1):
+        session.add(
+            Citation(
+                step_id=step.id,
+                document_id=hit.document_id,
+                version_id=hit.version_id,
+                order_no=number,
+                document_title=hit.document_title,
+                version_no=hit.version_no,
+                page_no=hit.page_no,
+                heading=hit.heading,
+                snippet=hit.snippet[:400],
+                score=hit.score,
+                source_kind=hit.source_kind,
+            )
+        )
+    if result.letter and step.kind == "work":
+        await letters.record(session, task, step, result.letter)
+    if result.sheet and step.kind == "work":
+        await sheets.record(session, task, step, result.sheet)
+    if result.report and step.kind == "work":
+        await reports.record(session, task, step, result.report)
+    agent = await session.get(Agent, step.agent_id)
+    blocked = {
+        "need_info": "butuh data tambahan",
+        "not_in_documents": "tidak menemukan aturannya di dokumen",
+    }.get(result.status)
+    reviewing = step.kind == "review"
+    if result.web_sources:
+        flow.log(
+            session,
+            task,
+            "step_done",
+            f"{agent.name} mencari di internet karena dokumen internal kurang "
+            f"({len(result.web_sources)} sumber).",
+            step.id,
+        )
+    if step.kind == "work":
+        used = compose.summary(result.compose_mode, result.composed)
+        flow.log(
+            session,
+            task,
+            "step_done",
+            f"{agent.name} menyelesaikan pekerjaan ({used}).",
+            step.id,
+        )
+    elif step.kind == "consult":
+        flow.log(session, task, "step_done", f"{agent.name} memberi masukan.", step.id)
+
+    if task.cost_used > task.budget_limit:
+        await flow.halt(
+            session,
+            task,
+            "stopped_budget",
+            "Biaya mencapai batas tugas. Tugas dihentikan otomatis.",
+            step.id,
+        )
+    elif blocked and step.kind != "consult":
+        await flow.request_approval(
+            session,
+            task,
+            step_id=step.id,
+            reason="escalate",
+            question=f"{agent.name} {blocked}. Lanjutkan dengan hasil ini? Pilih minta revisi "
+            "untuk memberi data atau arahan tambahan.",
+            requested_from=await flow.owner_of(session, agent.id, task),
+            follow_up={"type": "route_after", "step_id": str(step.id)},
+        )
+    elif reviewing:
+        await _apply_review(session, task, step, agent, result.verdict or "revise")
+    elif step.kind == "work":
+        task.pending_routes = [
+            *task.pending_routes,
+            {"step_id": str(step.id), "trigger": "complete"},
+        ]
+    await flow.settle(session, task)
 
 
 async def _apply_review(
@@ -644,6 +661,10 @@ async def _work(sessions: Sessions, task: Task, step: TaskStep, providers: Provi
         await session.commit()
         tries = current.tries
 
+    if app_work.applies(task, step):
+        await _open_app(sessions, task.id, step.id)
+        return
+
     try:
         async with sessions() as session:
             current = await session.get(TaskStep, step.id)
@@ -705,6 +726,35 @@ async def _work(sessions: Sessions, task: Task, step: TaskStep, providers: Provi
         )
         return
     await _store_result(sessions, task.id, step.id, result)
+
+
+async def _open_app(sessions: Sessions, task_id, step_id) -> None:
+    """Buat putaran peramban untuk langkah ini; hasilnya datang dari worker peramban."""
+    async with sessions() as session:
+        task = await flow.lock_task(session, task_id)
+        step = await session.get(TaskStep, step_id)
+        if task.status not in OPEN_STATUSES or step.status != "running":
+            await session.commit()
+            return
+        if await app_work.active_run(session, step.id):
+            await session.commit()
+            return
+        agent = await session.get(Agent, step.agent_id)
+        account = await app_work.availability(
+            session, task.organization_id, agent, task.app["account_id"]
+        )
+        if isinstance(account, str):
+            await fail_step_in(session, task, step, account, "app_error")
+            await session.commit()
+            return
+        # Judul dan arahan menjadi perintah; masukan konsultasi dan catatan revisi menyertai
+        parts = [f"{label}:\n{text}" for label, text in await _materials(session, step)]
+        run = app_work.new_run(task, step, account, "\n\n".join(parts))
+        session.add(run)
+        flow.log(session, task, "app_started", f"{agent.name} membuka {account.name}.", step.id)
+        await session.commit()
+        run_id = run.id
+    await app_flow.enqueue_run(run_id)
 
 
 async def _requeue(sessions: Sessions, task_id, step_id) -> None:

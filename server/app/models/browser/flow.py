@@ -17,7 +17,8 @@ from app.db.base import Base
 from app.models.base import created_at, updated_at, uuid_pk
 
 FLOW_STATUSES = ("learning", "review", "approved", "needs_repair", "failed")
-RUN_MODES = ("learn", "replay", "repair")
+# live: kerja langsung dari arahan tugas, tanpa alur (E4d)
+RUN_MODES = ("learn", "replay", "repair", "live")
 RUN_STATUSES = (
     "queued",
     "running",
@@ -84,7 +85,7 @@ class BrowserFlow(Base):
 
 
 class BrowserRun(Base):
-    """Satu kali belajar atau memutar ulang alur."""
+    """Satu kali belajar, memutar ulang alur, atau kerja langsung."""
 
     __tablename__ = "browser_runs"
     __table_args__ = (
@@ -99,13 +100,30 @@ class BrowserRun(Base):
         nullable=False,
         index=True,
     )
+    # Kosong untuk kerja langsung
     flow_id = Column(
         UUID(as_uuid=True),
         ForeignKey("browser_flows.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
-    # Terisi untuk putaran milik tugas (E4c)
+    # Hanya kerja langsung: role, akun brankas, dan langkah tugasnya (E4d)
+    agent_id = Column(
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    account_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("vault_accounts.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    step_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("task_steps.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    # Terisi untuk putaran milik tugas (E4c, E4d)
     task_id = Column(
         UUID(as_uuid=True), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=True, index=True
     )

@@ -49,7 +49,12 @@ class ScriptedModel:
             return {"action": "done"}
         action, name, source, value = (*self.script.pop(0), "", "", "")[:4]
         if action in ("done", "fail"):
-            return {"action": action, "reason": name}
+            return {"action": action, "reason": name, "answer": name}
+        if action == "read-first":
+            # Bagian yang namanya berubah menurut isi dicari lewat jenisnya
+            found = re.search(rf"^\[(\d+)\] {name} ", user, re.MULTILINE)
+            assert found, f"Bagian {name!r} tidak ada di halaman:\n{user}"
+            return {"action": "read", "element": int(found.group(1)), "text": value}
         found = re.search(rf'^\[(\d+)\] \S+ "{re.escape(name)}"', user, re.MULTILINE)
         assert found, f"Elemen {name!r} tidak ada di halaman:\n{user}"
         answer = {"action": action, "element": int(found.group(1)), "source": source}

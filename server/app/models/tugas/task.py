@@ -44,6 +44,8 @@ class Task(Base):
     flow = Column(JSONB(none_as_null=True), nullable=True)
     # None (belum), prepare, running, done
     flow_stage = Column(String(8), nullable=True)
+    # Kerja langsung di aplikasi oleh role pertama (E4d): {account_id, name}
+    app = Column(JSONB(none_as_null=True), nullable=True)
     cost_used = Column(Integer, nullable=False, default=0)
     # Jumlah putaran revisi per relasi Periksa
     review_rounds = Column(JSONB, nullable=False, default=dict)

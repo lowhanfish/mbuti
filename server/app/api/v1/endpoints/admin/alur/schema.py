@@ -16,7 +16,7 @@ KEY = re.compile(r"^[a-z0-9_]{1,30}$")
 OTP = re.compile(r"^[A-Za-z0-9]{4,12}$")
 
 FlowStatus = Literal["learning", "review", "approved", "needs_repair", "failed"]
-RunMode = Literal["learn", "replay", "repair"]
+RunMode = Literal["learn", "replay", "repair", "live"]
 RunStatus = Literal[
     "queued",
     "running",
@@ -195,7 +195,9 @@ class RunPending(BaseModel):
 
 
 class RunDetail(RunSummary):
-    flow_id: str
+    # Kosong untuk kerja langsung (E4d)
+    flow_id: str | None
+    task_id: str | None
     flow_name: str
     role_id: str
     role_name: str

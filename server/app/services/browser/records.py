@@ -36,7 +36,7 @@ async def add_event(
     """Baris `run` harus sudah dikunci agar nomor catatan tidak bertabrakan."""
     number = await next_event_no(session, run.id)
     if shot:
-        evidence.save(run.organization_id, run.flow_id, run.id, number, shot)
+        evidence.save(run.organization_id, evidence_owner(run), run.id, number, shot)
     session.add(
         BrowserRunEvent(
             run_id=run.id,
@@ -48,6 +48,11 @@ async def add_event(
         )
     )
     return number
+
+
+def evidence_owner(run: BrowserRun) -> uuid.UUID:
+    """Folder bukti: per alur, atau per role untuk kerja langsung."""
+    return run.flow_id or run.agent_id
 
 
 async def lock_run(session: AsyncSession, run_id: uuid.UUID) -> BrowserRun | None:

@@ -30,6 +30,7 @@ from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget
 from app.services.browser import accounts, records
+from app.services.engine import app_work
 from app.services.engine import flow as engine
 from app.services.engine.runner import Caller, generate_with_fallback
 
@@ -275,6 +276,9 @@ async def enqueue_run(run_id: object) -> None:
 
 async def sync(session: AsyncSession, task: Task | None, run: BrowserRun) -> None:
     """Teruskan keadaan putaran ke tugasnya. Tugas harus sudah dikunci."""
+    if run.mode == "live":
+        await app_work.sync(session, task, run)
+        return
     if task is None or task.status not in OPEN_STATUSES or task.flow_stage != "running":
         return
     name = task.flow["name"]

@@ -11,7 +11,7 @@ from app.core.exceptions import (
     UnprocessableEntityException,
 )
 from app.models import Approval, ResultDocument, Task
-from app.services.engine import app_flow, decisions, flow
+from app.services.engine import app_flow, app_work, decisions, flow
 from app.services.engine.dispatch import enqueue_task
 from app.services.engine.views import MANAGERS, ApprovalItem, approval_items, can_decide
 
@@ -57,7 +57,9 @@ async def read_approvals(
     )
     if not ids:
         return total, []
-    found = {a.id: item for a, item in await approval_items(session, Approval.id.in_(ids))}
+    pairs = await approval_items(session, Approval.id.in_(ids))
+    await app_work.hide_approvals(session, pairs, member.access_role, member.membership.id)
+    found = {a.id: item for a, item in pairs}
     return total, [found[i] for i in ids]
 
 
@@ -100,4 +102,6 @@ async def decide(
     )
     if task.status in ("queued", "running") or has_letter:
         await enqueue_task(task.id)
-    return (await approval_items(session, Approval.id == wanted))[0][1]
+    pairs = await approval_items(session, Approval.id == wanted)
+    await app_work.hide_approvals(session, pairs, member.access_role, member.membership.id)
+    return pairs[0][1]

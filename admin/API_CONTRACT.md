@@ -3277,7 +3277,7 @@ export interface TaskApp {
 Bagi yang tidak boleh mengelola alur role pertama (`can_view: false`): `outputs: []`, `screenshot_url: null`,
 `steps[].output` semua langkah dan `last_output` persetujuan (di detail dan di daftar persetujuan) diganti kalimat
 penjelas, serta `steps[].input_notes` dan `findings` dikosongkan. Hasil role berikutnya ikut disembunyikan karena bisa
-mengutip isi aplikasi.
+mengutip isi aplikasi, dan alamat berkas hasil tugasnya (`/admin/tugas/{id}/berkas…`) menjawab `403`.
 
 ### 24.3 Putaran
 

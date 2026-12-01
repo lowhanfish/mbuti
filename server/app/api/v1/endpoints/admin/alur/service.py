@@ -33,6 +33,7 @@ from app.services import two_factor
 from app.services.browser import accounts, evidence, records
 from app.services.browser.steps import describe, value_label, view_action
 from app.services.engine import app_flow, decisions
+from app.services.engine.dispatch import enqueue_task
 from app.services.knowledge import storage
 
 ROLE_NOT_FOUND = "Role tidak ditemukan."
@@ -399,7 +400,7 @@ async def delete_flow(session: AsyncSession, member: CurrentMember, flow_id: str
 
 async def _run(
     session: AsyncSession, member: CurrentMember, run_id: str, *, lock: bool = False
-) -> tuple[Scope, BrowserFlow, BrowserRun]:
+) -> tuple[Scope, BrowserFlow | None, BrowserRun]:
     wanted = parse_id(run_id, RUN_NOT_FOUND)
     mine = select(BrowserRun).where(
         BrowserRun.id == wanted, BrowserRun.organization_id == member.organization_id
@@ -410,12 +411,13 @@ async def _run(
     if lock:
         # Tugas pemiliknya ikut terkunci, lebih dulu daripada putarannya
         _, run = await records.lock_run_and_task(session, wanted)
-    flow = await session.get(BrowserFlow, run.flow_id)
-    return await _scope(session, member, flow.agent_id), flow, run
+    # Kerja langsung tidak punya alur; hak aksesnya mengikuti role pemilik akun
+    flow = await session.get(BrowserFlow, run.flow_id) if run.flow_id else None
+    return await _scope(session, member, flow.agent_id if flow else run.agent_id), flow, run
 
 
 async def _run_detail(
-    session: AsyncSession, scope: Scope, flow: BrowserFlow, run: BrowserRun
+    session: AsyncSession, scope: Scope, flow: BrowserFlow | None, run: BrowserRun
 ) -> schema.RunDetail:
     events = list(
         await session.scalars(
@@ -436,16 +438,24 @@ async def _run_detail(
             screenshot_url=_shot_url(run.id, shot) if shot else None,
             expires_at=run.pending.get("expires_at"),
         )
-    labels = {item["key"]: item["label"] for item in flow.inputs}
+    if flow:
+        labels = {item["key"]: item["label"] for item in flow.inputs}
+        name, given = flow.name, run.inputs
+    else:
+        account = await session.get(VaultAccount, run.account_id) if run.account_id else None
+        labels, name = {"perintah": "Perintah"}, f"Aplikasi {account.name if account else ''}"
+        # Bahan dari langkah lain hanya untuk model, tidak ditampilkan
+        given = {"perintah": run.inputs.get("perintah", "")}
     return schema.RunDetail(
         **_summary(run, people).model_dump(),
-        flow_id=str(flow.id),
-        flow_name=flow.name,
+        flow_id=str(flow.id) if flow else None,
+        task_id=str(run.task_id) if run.task_id else None,
+        flow_name=name.strip(),
         role_id=str(scope.agent.id),
         role_name=scope.agent.name,
         inputs=[
             schema.NamedValue(label=labels.get(key, key), value=value)
-            for key, value in run.inputs.items()
+            for key, value in given.items()
         ]
         if sees
         else [],
@@ -540,13 +550,17 @@ async def stop(session: AsyncSession, member: CurrentMember, run_id: str) -> sch
     await records.add_event(session, run, message, "blocked")
     run.status, run.message, run.pending, run.otp_encrypted = "stopped", message, None, None
     run.finished_at = utcnow()
-    if flow.status == "learning":
+    if flow and flow.status == "learning":
         flow.status = "needs_repair" if run.mode == "repair" else "failed"
         flow.note = "Belajar dihentikan."
         flow.updated_at = utcnow()
-    if run.task_id:
-        await app_flow.sync(session, await session.get(Task, run.task_id), run)
+    task = await session.get(Task, run.task_id) if run.task_id else None
+    if task:
+        await app_flow.sync(session, task, run)
     await session.commit()
+    # Role dengan relasi untuk hasil gagal masih dikerjakan sesudah kerja langsung dihentikan
+    if task and run.mode == "live" and task.status in ("queued", "running"):
+        await enqueue_task(task.id)
     return await _run_detail(session, scope, flow, run)
 
 
@@ -562,7 +576,8 @@ async def evidence_file(
             BrowserRunEvent.has_screenshot.is_(True),
         )
     )
-    path = storage.path_of(evidence.relative(run.organization_id, flow.id, run.id, number))
+    owner = records.evidence_owner(run)
+    path = storage.path_of(evidence.relative(run.organization_id, owner, run.id, number))
     if found is None or not path.is_file():
         raise NotFoundException("Tangkapan layar tidak ditemukan.")
     return path

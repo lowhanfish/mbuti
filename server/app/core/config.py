@@ -220,6 +220,8 @@ class Settings(BaseSettings):
     BROWSER_TIMEOUT_MS: int = 15_000
     # Panggilan model paling banyak saat mempelajari satu alur
     BROWSER_LEARN_MAX_STEPS: int = 20
+    # Batas tindakan kerja langsung di aplikasi (E4d), satu panggilan model per tindakan
+    BROWSER_LIVE_MAX_STEPS: int = 25
     # Lama menunggu kode OTP dari pemilik, dengan browser tetap terbuka
     BROWSER_OTP_WAIT_SECONDS: int = 300
 

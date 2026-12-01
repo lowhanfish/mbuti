@@ -15,6 +15,7 @@ from app.api.v1.endpoints.admin.tugas.schema import (
     Event,
     InputValue,
     Step,
+    TaskApp,
     TaskCreate,
     TaskDetail,
     TaskFlow,
@@ -33,6 +34,7 @@ from app.models import (
     Approval,
     BrowserFlow,
     BrowserRun,
+    BrowserRunEvent,
     Citation,
     Membership,
     Organization,
@@ -43,7 +45,7 @@ from app.models import (
 )
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget
-from app.services.engine import app_flow, compose, flow, intake
+from app.services.engine import app_flow, app_work, compose, flow, intake
 from app.services.engine.dispatch import enqueue_task
 from app.services.engine.views import MANAGERS, agent_refs, approval_items
 from app.services.organisation import lock_organization
@@ -205,6 +207,55 @@ async def _task_flow(
     )
 
 
+async def _task_app(session: AsyncSession, task: Task, sees: bool) -> TaskApp | None:
+    """Isi aplikasi hanya untuk yang boleh mengelola role pertama (kontrak 24.2)."""
+    if not task.app:
+        return None
+    run = await session.scalar(
+        select(BrowserRun)
+        .where(BrowserRun.task_id == task.id, BrowserRun.mode == "live")
+        .order_by(BrowserRun.created_at.desc())
+        .limit(1)
+    )
+    shot = None
+    if run is not None and sees:
+        shot = await session.scalar(
+            select(BrowserRunEvent.no)
+            .where(BrowserRunEvent.run_id == run.id, BrowserRunEvent.has_screenshot.is_(True))
+            .order_by(BrowserRunEvent.no.desc())
+            .limit(1)
+        )
+    return TaskApp(
+        account_id=task.app["account_id"],
+        account_name=task.app["name"],
+        run_id=str(run.id) if run else None,
+        run_status=run.status if run else None,
+        run_message=run.message if run else "",
+        outputs=[InputValue(**item) for item in run.outputs] if run and sees else [],
+        screenshot_url=f"/api/v1/admin/alur-jalan/{run.id}/bukti/{shot}" if shot else None,
+        can_view=sees,
+    )
+
+
+async def _app_choice(
+    session: AsyncSession, actor: CurrentMember, agent: Agent, body: TaskCreate
+) -> dict | None:
+    if not body.app_account_id:
+        return None
+    if body.flow_id:
+        raise UnprocessableEntityException(
+            "Pilih salah satu: kerja langsung di aplikasi atau alur tersimpan."
+        )
+    if not _manages_flow(actor, agent):
+        raise ForbiddenException(
+            "Hanya penanggung jawab role, pemilik, atau admin yang dapat memakai akun aplikasi."
+        )
+    found = await app_work.availability(session, actor.organization_id, agent, body.app_account_id)
+    if isinstance(found, str):
+        raise UnprocessableEntityException(found)
+    return {"account_id": str(found.id), "name": found.name}
+
+
 def _manages_flow(actor: CurrentMember, agent: Agent) -> bool:
     """Penanggung jawab role (bukan pemantau), pemilik, atau admin."""
     return actor.access_role in MANAGERS or (
@@ -260,7 +311,11 @@ async def read_task(session: AsyncSession, actor: CurrentMember, task_id: str) -
         for _, shown in approvals:
             if shown.flow:
                 shown.flow.values, shown.flow.screenshot_url = [], None
+    # Hasil semua langkah bisa mengutip isi aplikasi
+    hidden = await app_work.hidden_from(session, task, actor.access_role, actor.membership.id)
+    await app_work.hide_approvals(session, approvals, actor.access_role, actor.membership.id)
     return TaskDetail(
+        app=await _task_app(session, task, not hidden),
         flow=await _task_flow(session, actor, task, entry),
         attachments=await attachments.task_attachments(session, task.id),
         web_search=task.web_search,
@@ -279,9 +334,9 @@ async def read_task(session: AsyncSession, actor: CurrentMember, task_id: str) -
                 via_relation_type=relation_type,
                 attempt_no=step.attempt_no,
                 status=step.status,
-                input_notes=step.input_notes,
-                output=step.output,
-                findings=step.findings,
+                input_notes="" if hidden else step.input_notes,
+                output=app_work.HIDDEN if hidden and step.output else step.output,
+                findings=[] if hidden else step.findings,
                 web_sources=step.web_sources,
                 citations=[
                     SearchHit(
@@ -343,8 +398,11 @@ async def create_task(session: AsyncSession, actor: CurrentMember, body: TaskCre
         )
     # Hanya isian yang diminta role yang disimpan
     inputs = {spec["key"]: body.inputs.get(spec["key"], "").strip() for spec in agent.input_spec}
-    # Susun bebas tidak meminta isian wajib (kontrak 20.2)
-    required = compose.effective(body.compose_mode, agent.compose_mode) != compose.FREE
+    # Susun bebas (kontrak 20.2) dan kerja langsung (24.1) tidak meminta isian wajib
+    required = (
+        not body.app_account_id
+        and compose.effective(body.compose_mode, agent.compose_mode) != compose.FREE
+    )
     missing = [s["label"] for s in agent.input_spec if s.get("required") and not inputs[s["key"]]]
     if required and missing:
         raise UnprocessableEntityException(f"Lengkapi isian wajib: {', '.join(missing)}.")
@@ -357,6 +415,7 @@ async def create_task(session: AsyncSession, actor: CurrentMember, body: TaskCre
         raise UnprocessableEntityException("Batas biaya tugas melebihi batas bulanan organisasi.")
     await budget.require_budget(session, organization_id)
     chosen = await _flow_choice(session, actor, agent, body)
+    chosen_app = await _app_choice(session, actor, agent, body)
 
     due_at = None
     if body.due_at:
@@ -379,6 +438,7 @@ async def create_task(session: AsyncSession, actor: CurrentMember, body: TaskCre
         web_search=body.web_search,
         compose_mode=body.compose_mode,
         flow=chosen,
+        app=chosen_app,
         created_by_member_id=actor.membership.id,
         created_by=actor.user.id,
     )
