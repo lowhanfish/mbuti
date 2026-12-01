@@ -252,3 +252,13 @@ class NoteItem(BaseModel):
     text: str
     answered_by_name: str
     updated_at: datetime.datetime
+
+
+class PathItem(BaseModel):
+    id: str
+    account_id: str
+    account_name: str
+    command: str
+    steps: list[str]
+    successful_runs: int
+    updated_at: datetime.datetime

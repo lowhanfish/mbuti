@@ -36,10 +36,11 @@ from app.models import (
     Task,
     TaskAttachment,
     User,
+    VaultAccount,
 )
 from app.models.base import utcnow
 from app.services import budget
-from app.services.engine import app_flow, compose
+from app.services.engine import app_flow, app_work, compose
 from app.services.engine.views import agent_refs
 from app.services.organisation import lock_organization
 from app.services.schedule import parsing, runner
@@ -157,6 +158,13 @@ async def _items(
         str(found.id): found.name
         for found in await session.scalars(select(BrowserFlow).where(BrowserFlow.id.in_(flow_ids)))
     }
+    account_ids = [uuid.UUID(s.app["account_id"]) for s in schedules if s.app]
+    account_names = {
+        str(found.id): found.name
+        for found in await session.scalars(
+            select(VaultAccount).where(VaultAccount.id.in_(account_ids))
+        )
+    }
     items = []
     for s in schedules:
         rule = ScheduleRule.model_validate(s.rule)
@@ -174,6 +182,8 @@ async def _items(
                 flow_id=s.flow["flow_id"] if s.flow else None,
                 flow_name=flow_names.get(s.flow["flow_id"], "") if s.flow else "",
                 flow_values=s.flow.get("values", {}) if s.flow else {},
+                app_account_id=s.app["account_id"] if s.app else None,
+                app_account_name=account_names.get(s.app["account_id"], "") if s.app else "",
                 rule=rule,
                 rule_text=_text(calendar, rule),
                 source_text=s.source_text,
@@ -268,7 +278,11 @@ async def _apply(
     if agent.status != "active":
         raise UnprocessableEntityException(f"{agent.name} belum aktif.")
     inputs = {spec["key"]: body.inputs.get(spec["key"], "").strip() for spec in agent.input_spec}
-    required = compose.effective(body.compose_mode, agent.compose_mode) != compose.FREE
+    # Kerja langsung cukup dari judul dan arahannya
+    required = (
+        not body.app_account_id
+        and compose.effective(body.compose_mode, agent.compose_mode) != compose.FREE
+    )
     missing = [s["label"] for s in agent.input_spec if s.get("required") and not inputs[s["key"]]]
     if required and missing:
         raise UnprocessableEntityException(f"Lengkapi isian wajib: {', '.join(missing)}.")
@@ -281,7 +295,16 @@ async def _apply(
     calendar = await organization_calendar(session, organization_id)
     shift_id = _require_shift(calendar, body.rule)
     # Hak mengelola jadwal sama dengan hak memakai alur role itu
-    chosen = None
+    chosen, chosen_app = None, None
+    if body.app_account_id:
+        if body.flow_id:
+            raise UnprocessableEntityException(
+                "Pilih salah satu: kerja langsung di aplikasi atau alur tersimpan."
+            )
+        account = await app_work.availability(session, organization_id, agent, body.app_account_id)
+        if isinstance(account, str):
+            raise UnprocessableEntityException(account)
+        chosen_app = {"account_id": str(account.id), "name": account.name}
     if body.flow_id:
         found = await app_flow.availability(session, organization_id, agent, body.flow_id)
         if isinstance(found, str):
@@ -300,6 +323,7 @@ async def _apply(
     schedule.web_search = body.web_search
     schedule.compose_mode = body.compose_mode
     schedule.flow = chosen
+    schedule.app = chosen_app
     schedule.rule = body.rule.model_dump()
     schedule.shift_id = shift_id
     schedule.source_text = body.source_text

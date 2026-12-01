@@ -270,3 +270,71 @@ async def test_printed_file_is_attached_and_a_wrong_one_waits_for_a_human(
     assert (await decide(owner, approval["id"], "approved")).status_code == 200
     await run(database, task_id, ScriptedLlm())
     assert (await detail(owner, task_id))["status"] == "completed"
+
+
+async def test_the_same_command_follows_the_saved_path_and_routines_can_use_apps(
+    world, sign_in, database, app, queued_runs, queued_tasks
+):
+    owner, agent, account, task_id = await start(world, sign_in, database, app, queued_runs)
+    read = ("read-first", "dl", "", "Profil")
+    script = (*LOGIN, *SEARCH, read, ("done", "Ditemukan."))
+    await browse(world, queued_runs, BrowserLlm(*script))
+    task = await detail(owner, task_id)
+    assert any("Jalan pintas disimpan" in e["message"] for e in task["events"]), task["events"]
+    paths = (await owner.get(f"{ADMIN}/role/{agent}/jalan-pintas")).json()["data"]
+    [path] = paths
+    assert path["successful_runs"] == 1 and "Buka tautan Data Pegawai" in path["steps"]
+    viewer = await sign_in("a_viewer")
+    assert (await viewer.get(f"{ADMIN}/role/{agent}/jalan-pintas")).status_code == 403
+
+    # Tugas rutin dengan perintah yang sama: satu panggilan model saja
+    created = await owner.post(
+        f"{ADMIN}/tugas-rutin",
+        json={
+            "title": "Profil Budi Teladan",
+            "brief": "Carikan profil pegawai Budi Teladan.",
+            "entry_agent_id": agent,
+            "budget_limit": 5000,
+            "app_account_id": account,
+            "rule": {
+                "frequency": "dates",
+                "dates": ["2099-03-02"],
+                "time": "08:00",
+                "start_date": "2099-01-01",
+            },
+        },
+    )
+    assert created.status_code == 201, created.text
+    schedule = created.json()["data"]
+    assert schedule["app_account_name"] == "Aplikasi Tiruan"
+    queued_tasks.clear()
+    started = await owner.post(f"{ADMIN}/tugas-rutin/{schedule['id']}/jalankan")
+    assert started.status_code in (200, 201), started.text
+    second = queued_tasks[-1]
+    await run(database, second, ScriptedLlm())
+    llm = BrowserLlm(("done", "Ditemukan lagi."))
+    await browse(world, queued_runs, llm)
+    task = await detail(owner, second)
+    assert len(llm.model.prompts) == 1 and "10003" in task["app"]["outputs"][0]["value"]
+    paths = (await owner.get(f"{ADMIN}/role/{agent}/jalan-pintas")).json()["data"]
+    assert paths[0]["successful_runs"] == 2
+
+    removed = await owner.post(f"{ADMIN}/jalan-pintas/{path['id']}/hapus")
+    assert removed.status_code == 200, removed.text
+    both = await owner.post(
+        f"{ADMIN}/tugas-rutin",
+        json={
+            "title": "Profil pegawai",
+            "entry_agent_id": agent,
+            "budget_limit": 5000,
+            "app_account_id": account,
+            "flow_id": account,
+            "rule": {
+                "frequency": "dates",
+                "dates": ["2099-03-02"],
+                "time": "08:00",
+                "start_date": "2099-01-01",
+            },
+        },
+    )
+    assert both.status_code == 422, both.text

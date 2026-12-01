@@ -28,7 +28,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget, mailer
-from app.services.engine import app_flow, compose, intake
+from app.services.engine import app_flow, app_work, compose, intake
 from app.services.engine.dispatch import enqueue_task
 from app.services.organisation import lock_organization
 from app.services.schedule.planning import OrganizationCalendar, organization_calendar, plan_next
@@ -125,7 +125,10 @@ async def _create_task(
     if agent.deleted_at is not None or agent.status != "active":
         raise _Blocked(INACTIVE_ROLE)
     inputs = {s["key"]: schedule.inputs.get(s["key"], "") for s in agent.input_spec}
-    required = compose.effective(schedule.compose_mode, agent.compose_mode) != compose.FREE
+    required = (
+        not schedule.app
+        and compose.effective(schedule.compose_mode, agent.compose_mode) != compose.FREE
+    )
     missing = [s["label"] for s in agent.input_spec if s.get("required") and not inputs[s["key"]]]
     if required and missing:
         raise _Blocked(f"Isian wajib role belum lengkap: {', '.join(missing)}.")
@@ -135,6 +138,12 @@ async def _create_task(
         )
         if isinstance(found, str):
             raise _Blocked(found)
+    if schedule.app:
+        account = await app_work.availability(
+            session, schedule.organization_id, agent, schedule.app["account_id"]
+        )
+        if isinstance(account, str):
+            raise _Blocked(account)
     usage = await budget.month_usage(session, schedule.organization_id)
     if usage.remaining <= 0:
         return None
@@ -162,6 +171,7 @@ async def _create_task(
         web_search=schedule.web_search,
         compose_mode=schedule.compose_mode,
         flow=schedule.flow,
+        app=schedule.app,
         created_by_member_id=member_id,
         created_by=user_id,
     )

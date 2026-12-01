@@ -23,7 +23,7 @@ CHANGED = "Tampilan aplikasi kemungkinan berubah."
 EXPIRED = "Sesi masuk tersimpan tidak berlaku lagi."
 
 
-async def _find(session: Session, step: dict) -> tuple[dict | None, dict]:
+async def find_target(session: Session, step: dict) -> tuple[dict | None, dict]:
     """Tunggu sasaran langkah muncul. Mengembalikan (elemen, pengamatan terakhir)."""
     deadline = time.monotonic() + settings.BROWSER_TIMEOUT_MS / 1000
     while True:
@@ -94,7 +94,7 @@ async def replay(
         await hooks.checkpoint()
         if step["login"] and skip_login:
             continue
-        element, observation = await _find(session, step)
+        element, observation = await find_target(session, step)
         if element is None:
             if step["login"] and not observation["password_visible"]:
                 skip_login = True

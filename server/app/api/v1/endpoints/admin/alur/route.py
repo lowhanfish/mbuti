@@ -193,6 +193,25 @@ async def delete_note(
     return ApiResponse(message="Catatan dihapus.", data=None)
 
 
+@router.get("/role/{role_id}/jalan-pintas", response_model=ApiResponse[list[schema.PathItem]])
+async def read_paths(
+    role_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[list[schema.PathItem]]:
+    return ApiResponse(data=await service.read_paths(session, member, role_id))
+
+
+@router.post("/jalan-pintas/{path_id}/hapus", response_model=ApiResponse[None])
+async def delete_path(
+    path_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[None]:
+    await service.delete_path(session, member, path_id)
+    return ApiResponse(message="Jalan pintas dihapus.", data=None)
+
+
 @router.post("/alur-jalan/{browser_run_id}/otp", response_model=ApiResponse[schema.RunDetail])
 async def send_otp(
     browser_run_id: str,

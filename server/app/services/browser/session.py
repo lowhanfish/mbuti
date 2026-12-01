@@ -108,6 +108,8 @@ class Outcome:
     memory: dict | None = None
     # Kerja langsung: ada berkas hasil yang tidak cocok dengan permintaan
     mismatch: bool = False
+    # Kerja langsung yang berhasil: langkah untuk jalan pintas berikutnya (E4g)
+    path: list[dict] | None = None
 
 
 class Session:

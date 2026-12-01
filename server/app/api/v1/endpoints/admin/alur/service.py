@@ -22,6 +22,7 @@ from app.models import (
     Agent,
     AppFile,
     AppNote,
+    AppPath,
     BrowserFlow,
     BrowserRun,
     BrowserRunEvent,
@@ -604,6 +605,46 @@ async def update_note(
 
 async def delete_note(session: AsyncSession, member: CurrentMember, note_id: str) -> None:
     await session.delete(await _note(session, member, note_id))
+    await session.commit()
+
+
+async def read_paths(
+    session: AsyncSession, member: CurrentMember, role_id: str
+) -> list[schema.PathItem]:
+    scope = await _scope(session, member, parse_id(role_id, "Role tidak ditemukan."))
+    scope.require_manage()
+    rows = await session.execute(
+        select(AppPath, VaultAccount.name)
+        .join(VaultAccount, VaultAccount.id == AppPath.account_id)
+        .where(AppPath.agent_id == scope.agent.id)
+        .order_by(AppPath.updated_at.desc(), AppPath.id)
+    )
+    return [
+        schema.PathItem(
+            id=str(path.id),
+            account_id=str(path.account_id),
+            account_name=account,
+            command=path.command,
+            steps=[describe(step) for step in path.steps],
+            successful_runs=path.successful_runs,
+            updated_at=path.updated_at,
+        )
+        for path, account in rows
+    ]
+
+
+async def delete_path(session: AsyncSession, member: CurrentMember, path_id: str) -> None:
+    missing = "Jalan pintas tidak ditemukan."
+    path = await session.scalar(
+        select(AppPath).where(
+            AppPath.id == parse_id(path_id, missing),
+            AppPath.organization_id == member.organization_id,
+        )
+    )
+    if path is None:
+        raise NotFoundException(missing)
+    (await _scope(session, member, path.agent_id)).require_manage()
+    await session.delete(path)
     await session.commit()
 
 

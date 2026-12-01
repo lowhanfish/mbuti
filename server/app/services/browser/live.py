@@ -15,7 +15,7 @@ from playwright.async_api import Error as PlaywrightError
 from app.core.config import settings
 from app.services.browser import files
 from app.services.browser.learn import Ask, element_line
-from app.services.browser.replay import perform_risk
+from app.services.browser.replay import find_target, perform_risk
 from app.services.browser.risk import DELETE, PAYMENT, SEND, click_risk
 from app.services.browser.session import (
     CAPTCHA,
@@ -66,6 +66,13 @@ TOO_MANY_FILES = f"Berkas melebihi batas {files.MAX_FILES} per putaran, jadi tid
 REPEATING = "Role mengulang tindakan yang sama dan tidak maju."
 REPLAYED = "Tindakan sebelumnya diulang program."
 RESUMED = "- (Aplikasi dibuka lagi. Program sudah mengulang sebagian tindakan di atas.)"
+FOLLOWING = "Mengikuti jalan pintas tersimpan."
+PATH_DONE = (
+    "- (Program sudah menjalankan jalan pintas tersimpan sampai selesai. Periksa hasilnya di "
+    "layar, lalu done.)"
+)
+# Bagian langkah yang disimpan, untuk diulang atau dijadikan jalan pintas
+KEPT = ("action", "target", "source", "key", "text", "login", "label")
 
 SCHEMA = {
     "type": "OBJECT",
@@ -182,6 +189,12 @@ def new_memory() -> dict:
         # [{id, name, text, mark}] berkas yang sudah diterima
         "files": [],
         "file_warned": False,
+        # Jalan pintas yang sedang diikuti dan posisinya (E4g)
+        "path": None,
+        "path_pos": 0,
+        # Semua tindakan yang berhasil, bahan jalan pintas; tidak disimpan bila `savable` salah
+        "actions": [],
+        "savable": True,
     }
 
 
@@ -207,6 +220,25 @@ def button_key(url: str, element: dict) -> str:
         ",".join(form.get("fields", [])),
     ]
     return hashlib.sha256("|".join(parts).encode()).hexdigest()
+
+
+def _words(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def shortcut(actions: list[dict], command: str) -> list[dict]:
+    """
+    Tindakan yang aman diulang untuk perintah yang sama: berhenti sebelum isian yang tidak
+    tertulis di perintah (disusun role atau berasal dari jawaban).
+    """
+    known = _words(command)
+    kept = []
+    for step in actions:
+        typed = step["action"] in ("fill", "select") and step["source"] == "text"
+        if typed and _words(step["text"]) not in known:
+            break
+        kept.append(step)
+    return kept
 
 
 def user_prompt(
@@ -312,9 +344,30 @@ class Work:
 
     def record(self, step: dict, *, permit: bool = False) -> None:
         self.remember_input(step)
+        entry = {**{k: step[k] for k in KEPT}, "permit": permit}
+        self.memory["actions"].append(entry)
         if self.memory["replayable"] and step["action"] != "read":
-            kept = ("action", "target", "source", "key", "text", "login")
-            self.memory["trail"].append({**{k: step[k] for k in kept}, "permit": permit})
+            self.memory["trail"].append(entry)
+
+    async def finish_step(self, step: dict, found: str = "") -> None:
+        """Catat satu tindakan yang berhasil, dari model maupun dari jalan pintas."""
+        memory = self.memory
+        self.record(step, permit=step.get("permit", False))
+        line = self.session.redact(describe(step))
+        if step["action"] == "read":
+            entry = {"label": step["label"] or "Bagian halaman", "value": found}
+            if entry not in memory["outputs"]:
+                memory["outputs"].append(entry)
+                del memory["outputs"][:-MAX_OUTPUTS]
+            recall = _clean(found[:RECALL_LIMIT])
+            memory["history"].append(f'- {line} (sudah terbaca: "{recall}")')
+        elif step["source"] == "text":
+            memory["history"].append(f'- {line} dengan "{_clean(step["text"])}"')
+        else:
+            memory["history"].append(f"- {line}")
+        await self.event(line)
+        if step["action"] == "click":
+            await self.take_files()
 
     async def event(self, message: str, status: str = "done") -> int:
         self.memory["number"] += 1
@@ -342,6 +395,9 @@ class Work:
         if self.memory["questions"] >= MAX_QUESTIONS:
             raise Stop(TOO_MANY_QUESTIONS)
         self.memory["questions"] += 1
+        # Pilihan data atau jalan buntu tidak boleh diulang tanpa ditanyakan lagi
+        if kind == "question" and topic != "how":
+            self.memory["savable"] = False
         question = self.session.redact(question).strip()[:900]
         choices, marks = [], []
         if kind == "button":
@@ -415,7 +471,11 @@ class Work:
         self.memory.update(pressing=True, approved=None)
         await hooks.remember(self.memory)
         values = self.values()
+        target = {k: element.get(k, "") for k in ("role", "name", "selector", "tag")}
         message = await perform_risk(self.session, element)
+        self.memory["actions"].append(
+            {**new_step("click", element), "target": target, "permit": False}
+        )
         self.memory["sent"].append({"key": key, "values": values})
         # Tindakan sesudah kiriman tidak bisa diulang tanpa mengirim lagi
         self.memory.update(pressing=False, trail=[], replayable=False)
@@ -663,20 +723,94 @@ class Work:
         if button_key(observation["url"], element) != approved["key"]:
             return
         if self._approved_for(approved["key"]):
+            # Tombol yang disetujui bisa jadi langkah jalan pintas yang sedang menunggu
+            path, position = self.memory["path"], self.memory["path_pos"]
+            waiting = path and position < len(path) and path[position]["target"]
+            if waiting and waiting["selector"] == approved["target"]["selector"]:
+                self.memory["path_pos"] += 1
             await self.send(element, approved["key"])
+
+    # ---------- jalan pintas ----------
+
+    async def leave_path(self, step: dict) -> None:
+        number = self.memory["path_pos"] + 1
+        line = self.session.redact(describe(step))
+        self.memory["path"] = None
+        self.memory["history"].append(
+            f"- Jalan pintas tersimpan tidak cocok pada langkah {number} ({_clean(line)}). "
+            "Teruskan dari layar sekarang."
+        )
+        await self.event(
+            f"Jalan pintas tidak cocok pada langkah {number}: {line}. Role membaca layar.",
+            "blocked",
+        )
+
+    async def follow(self) -> Outcome | None:
+        """
+        Jalankan jalan pintas tanpa model. `Outcome` bila harus menunggu manusia; None bila
+        selesai atau tidak lagi cocok (model meneruskan).
+        """
+        session, memory = self.session, self.memory
+        path = memory["path"]
+        if not path:
+            return None
+        if memory["path_pos"] == 0:
+            memory["history"].append(f"- ({FOLLOWING})")
+            await self.event(FOLLOWING)
+        while memory["path_pos"] < len(path):
+            await session.hooks.checkpoint()
+            step = path[memory["path_pos"]]
+            element, observation = await find_target(session, step)
+            if element is None:
+                # Sesi tersimpan masih berlaku: langkah masuk tidak diperlukan
+                if step["login"] and not observation["password_visible"]:
+                    memory["path_pos"] += 1
+                    continue
+                await self.leave_path(step)
+                return None
+            found = ""
+            try:
+                if step["action"] == "click":
+                    done = await self.click(element, observation)
+                    if isinstance(done, Outcome):
+                        return done
+                    if done is None:
+                        memory["path_pos"] += 1
+                        continue
+                else:
+                    answer = {**step, "text": step["label"] or step["text"]}
+                    if step["action"] != "read":
+                        answer["text"] = step["text"]
+                    done, found = await self.execute(answer, element, observation)
+            except Refused:
+                await self.leave_path(step)
+                return None
+            memory["path_pos"] += 1
+            await self.finish_step(done, found)
+        memory["path"] = None
+        memory["history"].append(PATH_DONE)
+        return None
 
     # ---------- putaran ----------
 
     async def run(self) -> Outcome:
         session, hooks, memory = self.session, self.session.hooks, self.memory
-        resumed = memory["calls"] > 0
+        resumed = memory["calls"] > 0 or bool(memory["history"])
         await session.goto()
         opened = new_step("open", text=session.creds.url)
         await hooks.event(describe(opened), "done", memory["number"], await session.screenshot())
         if resumed:
+            # Ditelusuri ulang oleh model: urutan tindakannya tidak lagi layak dijadikan jalan
+            kept = len(memory["trail"])
+            complete = memory["replayable"]
             await self.replay()
+            if not complete or len(memory["trail"]) < kept:
+                memory["savable"] = False
             memory["history"].append(RESUMED)
             await self.press_approved()
+        waiting = await self.follow()
+        if waiting is not None:
+            return waiting
         seen: dict[tuple, int] = {}
         errors = 0
 
@@ -733,8 +867,15 @@ class Work:
                         None,
                         await session.screenshot(),
                     )
+                    path = None
+                    if memory["savable"] and not wrong:
+                        path = shortcut(memory["actions"], self.command)
                     return self.outcome(
-                        "succeeded", reply[:6000], note=note[:1000], mismatch=bool(wrong)
+                        "succeeded",
+                        reply[:6000],
+                        note=note[:1000],
+                        mismatch=bool(wrong),
+                        path=path or None,
                     )
                 known = {
                     item["ref"]: item
@@ -789,22 +930,7 @@ class Work:
             seen[mark] = seen.get(mark, 0) + 1
             if seen[mark] >= MAX_REPEATS:
                 return await self.stuck(REPEATING)
-            self.record(step, permit=step.get("permit", False))
-            line = session.redact(describe(step))
-            if step["action"] == "read":
-                entry = {"label": step["label"] or "Bagian halaman", "value": found}
-                if entry not in memory["outputs"]:
-                    memory["outputs"].append(entry)
-                    del memory["outputs"][:-MAX_OUTPUTS]
-                recall = _clean(found[:RECALL_LIMIT])
-                memory["history"].append(f'- {line} (sudah terbaca: "{recall}")')
-            elif step["source"] == "text":
-                memory["history"].append(f'- {line} dengan "{_clean(step["text"])}"')
-            else:
-                memory["history"].append(f"- {line}")
-            await self.event(line)
-            if step["action"] == "click":
-                await self.take_files()
+            await self.finish_step(step, found)
 
         return await self.stuck(EXHAUSTED)
 

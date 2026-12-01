@@ -125,6 +125,7 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
         "alur.jawab", "Menjawab pertanyaan role"
     ),
     ("PUT", "/catatan-aplikasi/{note_id}"): Action("catatan.ubah", "Mengubah catatan aplikasi"),
+    ("POST", "/jalan-pintas/{path_id}/hapus"): Action("jalan.hapus", "Menghapus jalan pintas"),
     ("POST", "/catatan-aplikasi/{note_id}/hapus"): Action(
         "catatan.hapus", "Menghapus catatan aplikasi"
     ),

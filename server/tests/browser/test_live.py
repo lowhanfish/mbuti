@@ -34,14 +34,14 @@ def app():
         yield server
 
 
-async def command(app, script, hooks=None, *, memory=None, rules=None):
+async def command(app, script, hooks=None, *, memory=None, rules=None, text=COMMAND):
     hooks = hooks or FakeHooks()
     model = ScriptedModel(*script)
     async with open_session(credentials(app), hooks, captures=True) as browser:
         outcome = await live.work(
             browser,
             model,
-            COMMAND,
+            text,
             "",
             ["[1] Manual, halaman 2: buka menu Data Pegawai."],
             ["Pencarian pegawai ada di menu Data Pegawai."],
@@ -187,3 +187,63 @@ async def test_a_file_of_someone_else_is_reported(app):
 
     assert outcome.status == "succeeded" and outcome.mismatch
     assert hooks.checks["1"][0] == "mismatch" and "tidak cocok" in model.prompts[-1]
+
+
+SEARCH_READ = (*LOGIN, *SEARCH, ("read-first", "dl", "", "Profil"), ("done", "Ditemukan."))
+
+
+async def test_a_saved_path_runs_without_the_model(app):
+    first, _, _ = await command(app, SEARCH_READ)
+    assert first.status == "succeeded" and first.path
+
+    outcome, model, hooks = await command(
+        app, (("done", "Ditemukan lagi."),), memory={"path": first.path}
+    )
+    assert outcome.status == "succeeded" and len(model.prompts) == 1, hooks.events
+    assert "10003" in outcome.outputs[0]["value"] and live.PATH_DONE in model.prompts[0]
+    assert outcome.path and [s["action"] for s in outcome.path] == [s["action"] for s in first.path]
+
+
+async def test_a_changed_screen_falls_back_to_the_model(app):
+    first, _, _ = await command(app, SEARCH_READ)
+    broken = [dict(step) for step in first.path]
+    # Tautan menu yang disimpan tidak ada lagi di layar
+    position = next(
+        i for i, s in enumerate(broken) if s["target"] and s["target"]["name"] == "Data Pegawai"
+    )
+    broken[position] = {
+        **broken[position],
+        "target": {**broken[position]["target"], "name": "Kepegawaian", "selector": "#tidak-ada"},
+    }
+    outcome, model, _ = await command(
+        app,
+        (*SEARCH, ("read-first", "dl", "", "Profil"), ("done", "Ditemukan.")),
+        memory={"path": broken},
+    )
+    assert outcome.status == "succeeded" and "tidak cocok" in model.prompts[0]
+    assert any(s["target"]["name"] == "Data Pegawai" for s in outcome.path)
+
+
+async def test_a_path_still_asks_before_changing_data(app):
+    script = (*PROFILE, ("click", "Hapus pegawai"))
+    waiting, _, _ = await command(app, script)
+    memory = waiting.memory
+    memory["approved"] = {k: waiting.pending[k] for k in ("key", "values", "target")}
+    first, _, _ = await command(app, DONE, memory=memory)
+    assert app.deleted == ["3"] and first.path[-1]["target"]["name"] == "Hapus pegawai"
+
+    app.deleted.clear()
+    again, model, _ = await command(app, (), memory={"path": first.path})
+    assert again.status == "waiting_approval" and app.deleted == [] and model.prompts == []
+    memory = again.memory
+    memory["approved"] = {k: again.pending[k] for k in ("key", "values", "target")}
+    done, _, hooks = await command(app, DONE, memory=memory)
+    assert done.status == "succeeded" and app.deleted == ["3"], hooks.events
+
+
+async def test_a_data_question_is_never_turned_into_a_path(app):
+    names = ["Lihat profil Andi Contoh", "Lihat profil Andi Contohan"]
+    script = (*LOGIN, ("click", "Data Pegawai"), ("ask", "Andi yang mana?", names))
+    waiting, _, _ = await command(app, script)
+    outcome, _, _ = await command(app, DONE, memory=waiting.memory)
+    assert outcome.status == "succeeded" and outcome.path is None

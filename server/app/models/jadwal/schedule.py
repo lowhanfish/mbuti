@@ -59,6 +59,8 @@ class Schedule(Base):
     compose_mode = Column(String(8), nullable=False, default="role", server_default="role")
     # Alur aplikasi tiap putaran (E4c): {flow_id, name, values}
     flow = Column(JSONB(none_as_null=True), nullable=True)
+    # Kerja langsung di aplikasi tiap putaran (E4g): {account_id, name}
+    app = Column(JSONB(none_as_null=True), nullable=True)
     rule = Column(JSONB, nullable=False)
     # Salinan rule.shift_id agar shift yang dipakai tidak bisa dihapus
     shift_id = Column(

@@ -29,7 +29,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget, mailer
-from app.services.browser import accounts, evidence, files, live, records
+from app.services.browser import accounts, evidence, files, live, paths, records
 from app.services.browser.learn import learn
 from app.services.browser.records import (
     OUTDATED,
@@ -304,6 +304,10 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
                         .order_by(AppNote.updated_at)
                     )
                 )
+            memory = run.memory
+            if run.mode == "live" and memory is None:
+                path = await paths.find(session, run)
+                memory = {"path": path.steps} if path else None
             job = Job(
                 organization_id=run.organization_id,
                 agent_id=agent.id,
@@ -321,7 +325,7 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
                 state=accounts.stored_session(account) if run.mode in ("replay", "live") else None,
                 task_id=run.task_id,
                 step_id=run.step_id,
-                memory=run.memory,
+                memory=memory,
                 notes=[note.text for note in notes],
                 rules={n.button_key: n.verdict for n in notes if n.button_key},
             )
@@ -627,6 +631,9 @@ async def _finish(
                     f"{WORK_DONE} Bukti ada di halaman putaran.",
                     step.id,
                 )
+                saved = await paths.save(session, run, outcome.path) if outcome.path else None
+                if saved:
+                    engine.log(session, task, "app_done", saved, step.id)
                 await store_result_in(session, task, step, answered)
         elif run.mode == "live" and result.over_budget:
             close(run, "failed", outcome.message)

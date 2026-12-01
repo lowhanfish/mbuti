@@ -25,6 +25,8 @@ class ScheduleRequest(RequestModel):
     flow_values: dict[str, Annotated[str, Field(max_length=2000)]] = Field(
         default_factory=dict, max_length=10
     )
+    # Kerja langsung di aplikasi tiap putaran (E4g)
+    app_account_id: str | None = None
     rule: ScheduleRule
     source_text: str = Field(default="", max_length=500)
     status: Literal["draft", "active"] = "active"
@@ -101,6 +103,8 @@ class ScheduleItem(BaseModel):
     flow_id: str | None
     flow_name: str
     flow_values: dict[str, str]
+    app_account_id: str | None = None
+    app_account_name: str = ""
     rule: ScheduleRule
     rule_text: str
     source_text: str
