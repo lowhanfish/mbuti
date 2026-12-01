@@ -3401,3 +3401,60 @@ export interface AppNote {
 - Pertanyaan, jawaban, pilihan, dan isian bisa memuat isi aplikasi: bagi yang `can_view: false` (24.2) diganti kalimat
   penjelas atau dikosongkan.
 - Jejak audit bertambah `alur.jawab`, `catatan.ubah`, `catatan.hapus`. Isinya tidak dicatat.
+
+---
+
+## 26. Hasil cetak dari aplikasi (E4f)
+
+Memperluas bagian 24 dan 25. Berkas yang keluar dari aplikasi selama kerja langsung diterima program dan dilampirkan ke
+tugas.
+
+### 26.1 Bentuk data
+
+```ts
+export type AppFileSource = "download" | "new_tab" | "print";
+export type AppFileCheck = "matched" | "mismatch" | "unchecked";
+
+export interface AppFile {
+  id: string;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+  source: AppFileSource;
+  check: AppFileCheck;
+  check_detail: string;
+  url: string; // alamat unduh, perlu sesi
+}
+```
+
+`TaskApp.files: AppFile[]` (semua putaran tugas itu) dan `RunDetail.files: AppFile[]` (putaran itu). Keduanya `[]` bagi
+yang tidak boleh mengelola.
+
+### 26.2 Alamat
+
+`GET /admin/alur-jalan/{run_id}/berkas/{file_id}` — berkas sebagai lampiran unduhan. Hanya penanggung jawab role
+(bukan pemantau), pemilik, atau admin (`403`); berkas lain atau organisasi lain `404`.
+
+### 26.3 Berkas yang diterima
+
+| Asal | Cara |
+|---|---|
+| `download` | Unduhan dari aplikasi |
+| `new_tab` | Halaman yang dibuka di tab atau jendela baru, disimpan sebagai PDF |
+| `print` | Halaman yang membuka dialog cetak, disimpan sebagai PDF |
+
+- Hanya dari alamat yang terdaftar di brankas. Jenis yang diterima: PDF, DOCX, XLSX, CSV, TXT, PNG, JPG; dikenali dari
+  isinya. Yang lain ditolak dengan catatan di putaran.
+- Paling banyak 5 berkas per putaran, masing-masing 15 MB.
+- Tombol cetak atau unduh yang mengirim data mengikuti 25.4.
+
+### 26.4 Pencocokan
+
+- Yang dicari: setiap nomor 5 angka atau lebih pada perintah dan jawaban pemilik, serta nama dan nomor identitas data
+  yang diminta menurut role. Istilah dari role hanya dipakai bila memang muncul di perintah, jawaban, atau layar.
+- `matched`: semuanya ada di dalam berkas. `mismatch`: ada yang tidak ditemukan (disebut di `check_detail`).
+  `unchecked`: berkas tanpa tulisan yang bisa dibaca, atau tidak ada yang bisa dicari.
+- Sebelum menerima `mismatch`, role diberi tahu sekali dan boleh mengambil berkas yang benar.
+- Bila hasil akhirnya masih memuat berkas `mismatch`, tugas meminta keputusan (`escalate`): setujui untuk melanjutkan,
+  minta revisi untuk mengulang, atau tolak.
+- `unchecked` tidak menahan tugas; tandanya tetap tampil.
