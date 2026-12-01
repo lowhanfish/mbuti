@@ -3458,3 +3458,53 @@ yang tidak boleh mengelola.
 - Bila hasil akhirnya masih memuat berkas `mismatch`, tugas meminta keputusan (`escalate`): setujui untuk melanjutkan,
   minta revisi untuk mengulang, atau tolak.
 - `unchecked` tidak menahan tugas; tandanya tetap tampil.
+
+---
+
+## 27. Jalan pintas dan kerja langsung pada tugas rutin (E4g)
+
+### 27.1 Tugas rutin
+
+`ScheduleTemplate` menambah `app_account_id: string | null`; `ScheduleItem` menambah `app_account_name: string`
+(kosong bila tanpa akun atau akunnya sudah dihapus). Syaratnya sama dengan 24.1, termasuk tidak bersama `flow_id`
+(`422`) dan isian wajib role tidak diminta. Tiap putaran membuat tugas yang bekerja di aplikasi itu.
+
+- Akun yang tidak bisa dipakai saat putaran jatuh tempo membuat putaran gagal seperti kegagalan lain (coba ulang dan
+  pemberitahuan).
+- Putaran yang gagal sesudah tombol sempat ditekan tidak diulang dan tidak disusulkan (23.3).
+
+### 27.2 Jalan pintas
+
+```ts
+export interface AppPath {
+  id: string;
+  account_id: string;
+  account_name: string;
+  command: string;
+  steps: string[];        // keterangan tiap langkah
+  successful_runs: number;
+  updated_at: string;
+}
+```
+
+| Method dan alamat | `data` |
+|---|---|
+| `GET /admin/role/{role_id}/jalan-pintas` | `AppPath[]` |
+| `POST /admin/jalan-pintas/{id}/hapus` | `null` |
+
+Hanya penanggung jawab role (bukan pemantau), pemilik, atau admin (`403`). Jejak audit: `jalan.hapus`.
+
+### 27.3 Perilaku
+
+- Sesudah kerja langsung berhasil, langkahnya disimpan sebagai jalan pintas untuk **akun dan perintah yang sama
+  persis** (judul dan arahan; huruf besar-kecil dan spasi berlebih diabaikan).
+- Putaran berikutnya dengan perintah yang sama diikuti program tanpa model. Model dipanggil untuk menyusun jawaban, dan
+  mengambil alih bila ada langkah yang tidak cocok dengan layar; jalan pintasnya lalu diperbarui sesudah berhasil, dan
+  linimasa tugas memberi tahu.
+- Mengirim, menyimpan, dan menghapus pada jalan pintas **tetap meminta persetujuan** tiap kali. Pembebasan persetujuan
+  (22.5) tidak berlaku pada kerja langsung.
+- Tidak disimpan: putaran yang bertanya tentang data atau karena buntu, yang berkasnya tidak cocok, yang bahannya dari
+  role lain atau pengerjaan ulang, dan yang ditelusuri ulang sesudah mengirim.
+- Isian yang tidak tertulis persis di perintah (disusun role atau dari jawaban) tidak ikut: jalan pintas berhenti
+  sebelum isian itu dan model meneruskan.
+- Alur tersimpan (bagian 22 dan 23) tetap ada dan tidak berubah.
