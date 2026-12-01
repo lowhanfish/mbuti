@@ -1363,10 +1363,17 @@ tiruan atau data contoh, bukan data pegawai asli.
   dicocokkan dengan permintaan (E4f)
 - Belum diuji: dari halaman aplikasi terhadap backend asli dengan worker, dan aplikasi web sungguhan
 
+**Keputusan E4e** (1 Desember 2026; usul diterima pengguna):
+
+- Pencarian atau cetak yang mengirim data: ditanyakan **sekali**, lalu diingat di catatan aplikasi untuk tombol yang
+  sama; bila layarnya berubah, ditanyakan lagi. Tombol bernama kirim, simpan, atau hapus **selalu** minta persetujuan,
+  apa pun isi catatan.
+- Selagi menunggu jawaban atau persetujuan, peramban ditutup. Saat dilanjutkan, program mengulang tindakan yang tidak
+  mengirim apa pun, lalu role meneruskan. Tombol yang sudah dikirim dengan isian yang sama tidak pernah ditekan lagi.
+- Jawaban tentang data (data mana yang dimaksud) hanya berlaku untuk putaran itu dan tidak masuk catatan.
+
 **Belum diputuskan**
 
-1. Pencarian atau cetak yang mengirim data (sekarang ditahan penjaga jaringan): apakah jawaban pengguna "ini hanya
-   pencarian" boleh berlaku untuk putaran berikutnya, atau ditanyakan setiap kali. Diputuskan sebelum E4e.
 2. Pembebasan persetujuan kirim untuk alur yang terbukti (E4b, E4c): dipertahankan atau dihapus pada kerja langsung.
    Diputuskan sebelum E4g.
 
