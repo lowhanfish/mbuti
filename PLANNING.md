@@ -1,6 +1,6 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 1 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d (kerja langsung, hanya baca) selesai dibangun 1 Desember 2026; E4e–E4g belum dibangun.
+Diperbarui: 1 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d dan E4e (kerja langsung, bertanya, persetujuan, catatan aplikasi) selesai dibangun 1 Desember 2026; E4f–E4g belum dibangun.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
@@ -1328,7 +1328,7 @@ tiruan atau data contoh, bukan data pegawai asli.
 
 - [x] E4d kerja langsung hanya baca (1 Desember 2026): perintah tugas → manual → akun brankas → baca layar langkah demi
       langkah, hasil teks dan tangkapan layar; tidak ada yang bisa dikirim
-- [ ] E4e bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi
+- [x] E4e bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi (1 Desember 2026)
 - [ ] E4f hasil cetak: unduhan, tab baru, dan dialog cetak menjadi berkas terlampir pada tugas, dengan pencocokan nama
       dan nomor identitas
 - [ ] E4g jalur tersimpan sebagai jalan pintas yang diperbarui otomatis; alur E4b dilebur ke dalamnya
@@ -1371,6 +1371,23 @@ tiruan atau data contoh, bukan data pegawai asli.
 - Selagi menunggu jawaban atau persetujuan, peramban ditutup. Saat dilanjutkan, program mengulang tindakan yang tidak
   mengirim apa pun, lalu role meneruskan. Tombol yang sudah dikirim dengan isian yang sama tidak pernah ditekan lagi.
 - Jawaban tentang data (data mana yang dimaksud) hanya berlaku untuk putaran itu dan tidak masuk catatan.
+
+**Catatan E4e** (1 Desember 2026):
+
+- Halaman: jawaban bernomor di halaman putaran, detail tugas, dan Persetujuan; **Catatan aplikasi** di tab Alur
+  aplikasi role. Dicoba di peramban mode data contoh
+- Kontrak: bagian 25. Backend: `services/browser/live.py` (bekal lanjutan di `browser_runs.memory`),
+  `services/engine/app_work.py`, tabel `app_notes`, migrasi `e7a3c1d5b920` (terpasang di database `mbuti`)
+- Keputusan saat membangun:
+  - persetujuan berlaku untuk satu kali menekan tombol itu dengan isian yang sama; isian berbeda diminta lagi
+  - sesudah ada kiriman, program tidak lagi mengulang tindakan lama; role menelusuri ulang sendiri
+  - buntu (tidak ada jalan, tindakan berulang, batas 25 tindakan) ditanyakan sekali; buntu lagi menggagalkan tugas
+  - paling banyak 8 pertanyaan per putaran; menunggu tanpa batas waktu
+- Uji: tes unit (255), 18 tes peramban, dan 13 tes integrasi terarah (kerja langsung, alur, alur tugas, migrasi)
+  lulus. Tes aplikasi satu halaman (E4b) gagal sekali saat mesin sibuk lalu lulus saat diulang
+- Coba Gemini sungguhan terhadap aplikasi tiruan: bertanya saat ada dua "Andi" lalu melanjutkan, dan "hapus data"
+  menunggu persetujuan, terhapus tepat sekali sesudah disetujui; 18 panggilan, sekitar Rp130
+- Belum diuji: dari halaman aplikasi terhadap backend asli dengan worker, dan aplikasi web sungguhan
 
 **Belum diputuskan**
 
