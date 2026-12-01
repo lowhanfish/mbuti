@@ -15,6 +15,7 @@ class FakeHooks:
     shots: list[bytes] = field(default_factory=list)
     submitted: int = 0
     asked_otp: int = 0
+    memory: dict | None = None
 
     async def event(self, message, status="done", step_no=None, shot=None) -> int:
         self.events.append((message, status, step_no))
@@ -27,6 +28,9 @@ class FakeHooks:
 
     async def before_risk(self) -> None:
         self.submitted += 1
+
+    async def remember(self, memory) -> None:
+        self.memory = memory
 
     async def wait_otp(self, question, shot) -> str | None:
         self.asked_otp += 1
@@ -43,6 +47,12 @@ class ScriptedModel:
         self.script = list(script)
         self.prompts: list[str] = []
 
+    @staticmethod
+    def _ref(name: str, user: str) -> int:
+        found = re.search(rf'^\[(\d+)\] \S+ "{re.escape(name)}"', user, re.MULTILINE)
+        assert found, f"Elemen {name!r} tidak ada di halaman:\n{user}"
+        return int(found.group(1))
+
     async def __call__(self, system: str, user: str, schema: dict) -> dict:
         self.prompts.append(user)
         if not self.script:
@@ -50,6 +60,10 @@ class ScriptedModel:
         action, name, source, value = (*self.script.pop(0), "", "", "")[:4]
         if action in ("done", "fail"):
             return {"action": action, "reason": name, "answer": name}
+        if action == "ask":
+            # `name` = pertanyaan, `source` = nama elemen pilihan, `value` = topik
+            picked = [self._ref(item, user) for item in source or []]
+            return {"action": "ask", "text": name, "choices": picked, "topic": value or "data"}
         if action == "read-first":
             # Bagian yang namanya berubah menurut isi dicari lewat jenisnya
             found = re.search(rf"^\[(\d+)\] {name} ", user, re.MULTILINE)

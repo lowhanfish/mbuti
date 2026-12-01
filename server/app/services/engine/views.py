@@ -34,6 +34,9 @@ class ApprovalFlow(BaseModel):
     run_id: str
     values: list[NamedValue]
     screenshot_url: str | None
+    # Pertanyaan kerja langsung (E4e)
+    question_kind: str | None = None
+    choices: list[dict] = []
 
 
 class ApprovalItem(BaseModel):
@@ -89,6 +92,8 @@ def _approval_flow(approval: Approval) -> ApprovalFlow | None:
         return None
     shot = follow.get("shot")
     return ApprovalFlow(
+        question_kind=follow.get("question_kind"),
+        choices=follow.get("choices", []),
         run_id=follow["run_id"],
         values=follow.get("values", []),
         screenshot_url=f"/api/v1/admin/alur-jalan/{follow['run_id']}/bukti/{shot}"

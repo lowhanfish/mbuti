@@ -24,13 +24,21 @@ RUN_STATUSES = (
     "running",
     "waiting_approval",
     "waiting_otp",
+    # Kerja langsung: menunggu jawaban pemilik (E4e)
+    "waiting_answer",
     "succeeded",
     "failed",
     "stopped",
     "needs_repair",
 )
 # Putaran yang belum selesai; satu alur hanya boleh punya satu
-ACTIVE_RUN_STATUSES = ("queued", "running", "waiting_approval", "waiting_otp")
+ACTIVE_RUN_STATUSES = (
+    "queued",
+    "running",
+    "waiting_approval",
+    "waiting_otp",
+    "waiting_answer",
+)
 
 
 def _list() -> Column:
@@ -137,8 +145,10 @@ class BrowserRun(Base):
     inputs = Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     # [{label, value}] yang dibaca dari halaman
     outputs = _list()
-    # Pertanyaan yang sedang menunggu manusia (persetujuan atau OTP)
+    # Pertanyaan yang sedang menunggu manusia (persetujuan, OTP, atau jawaban)
     pending = Column(JSONB, nullable=True)
+    # Kerja langsung: bekal untuk melanjutkan (services/browser/live.py)
+    memory = Column(JSONB(none_as_null=True), nullable=True)
     approved_step = Column(Integer, nullable=True)
     approved_by_member_id = _member()
     # Kode OTP titipan pemilik; terenkripsi dan dihapus begitu dipakai

@@ -11,7 +11,15 @@ from app.services.llm.generation import Generation
 from scripts.aplikasi_tiruan import PASSWORD, MockApp
 from tests.browser.helpers import LOGIN, ScriptedModel
 from tests.browser.test_live import SEARCH
-from tests.integration.tasks import ScriptedLlm, create_task, detail, events, run
+from tests.integration.tasks import (
+    ScriptedLlm,
+    create_task,
+    decide,
+    detail,
+    events,
+    pending,
+    run,
+)
 from tests.integration.test_flows import prepare
 
 ADMIN = "/api/v1/admin"
@@ -109,6 +117,16 @@ async def test_choice_is_checked_and_failures_end_the_task(
     world, sign_in, database, app, queued_runs, queued_tasks
 ):
     owner, agent, account, task_id = await start(world, sign_in, database, app, queued_runs)
+    # Buntu pertama ditanyakan, buntu kedua menggagalkan
+    await browse(world, queued_runs, BrowserLlm(("fail", "Menu cetak tidak ada.")))
+    task = await detail(owner, task_id)
+    [question] = pending(task)
+    assert question["reason"] == "app_question" and task["status"] == "waiting_approval"
+    assert (await decide(owner, question["id"], "approved")).status_code == 422
+    answered = await owner.post(
+        f"{ADMIN}/alur-jalan/{task['app']['run_id']}/jawab", json={"text": "Coba menu lain."}
+    )
+    assert answered.status_code == 200, answered.text
     await browse(world, queued_runs, BrowserLlm(("fail", "Menu cetak tidak ada.")))
     task = await detail(owner, task_id)
     assert task["status"] == "failed" and task["steps"][0]["status"] == "failed", task["events"]
@@ -150,3 +168,74 @@ async def test_budget_and_stop_end_the_run(
     stopped = await owner.post(f"{ADMIN}/alur-jalan/{run_id}/hentikan")
     assert stopped.status_code == 200, stopped.text
     assert (await detail(owner, second))["status"] == "failed"
+
+
+async def test_questions_notes_and_approval_before_a_delete(
+    world, sign_in, database, app, queued_runs, queued_tasks
+):
+    app.hidden_write = True
+    owner, agent, account, task_id = await start(world, sign_in, database, app, queued_runs)
+    viewer = await sign_in("a_viewer")
+    script = (*LOGIN, ("click", "Data Pegawai"), ("click", "Lihat profil Budi Teladan"))
+    await browse(world, queued_runs, BrowserLlm(*script, ("click", "Perbarui")))
+    task = await detail(owner, task_id)
+    [question] = pending(task)
+    assert question["flow"]["question_kind"] == "button" and app.drafts == 0, task["events"]
+    hidden = await detail(viewer, task_id)
+    [shown] = pending(hidden)
+    assert shown["question"] == app_work.HIDDEN and shown["flow"]["choices"] == []
+    assert "Perbarui" not in str(hidden)
+
+    run_url = f"{ADMIN}/alur-jalan/{task['app']['run_id']}"
+    assert (await viewer.post(f"{run_url}/jawab", json={"choice": 1})).status_code == 403
+    assert (await owner.post(f"{run_url}/jawab", json={"text": "cari"})).status_code == 422
+    assert (await owner.post(f"{run_url}/jawab", json={"choice": 1})).status_code == 200
+    assert (await owner.post(f"{run_url}/jawab", json={"choice": 1})).status_code == 409
+
+    # Dilanjutkan: tombol pencarian ditekan, lalu hapus menunggu persetujuan
+    await browse(
+        world,
+        queued_runs,
+        BrowserLlm(("click", "Perbarui"), ("click", "Hapus pegawai")),
+    )
+    task = await detail(owner, task_id)
+    [approval] = pending(task)
+    assert app.drafts == 1 and app.deleted == [] and approval["reason"] == "app", task["events"]
+    assert (await decide(owner, approval["id"], "revise", "perbaiki")).status_code == 422
+
+    notes = (await owner.get(f"{ADMIN}/role/{agent}/catatan-aplikasi")).json()["data"]
+    [note] = notes
+    assert note["kind"] == "button" and "Perbarui" in note["text"]
+    assert (await viewer.get(f"{ADMIN}/role/{agent}/catatan-aplikasi")).status_code == 403
+    changed = await owner.put(f"{ADMIN}/catatan-aplikasi/{note['id']}", json={"text": "ubah ini"})
+    assert changed.status_code == 409
+
+    decided = await decide(owner, approval["id"], "approved")
+    assert decided.status_code == 200, decided.text
+    await browse(world, queued_runs, BrowserLlm(("done", "Sudah dihapus."), ("done", "Ok.")))
+    await run(database, task_id, ScriptedLlm())
+    task = await detail(owner, task_id)
+    assert app.deleted == ["3"] and task["status"] == "completed", task["events"]
+    assert (await owner.post(f"{ADMIN}/catatan-aplikasi/{note['id']}/hapus")).status_code == 200
+
+
+async def test_rejecting_presses_nothing_and_data_answers_are_not_kept(
+    world, sign_in, database, app, queued_runs, queued_tasks
+):
+    owner, agent, account, task_id = await start(world, sign_in, database, app, queued_runs)
+    names = ["Lihat profil Andi Contoh", "Lihat profil Andi Contohan"]
+    script = (*LOGIN, ("click", "Data Pegawai"), ("ask", "Andi yang mana?", names))
+    await browse(world, queued_runs, BrowserLlm(*script))
+    run_id = (await detail(owner, task_id))["app"]["run_id"]
+    answered = await owner.post(f"{ADMIN}/alur-jalan/{run_id}/jawab", json={"choice": 2})
+    assert answered.status_code == 200, answered.text
+    assert (await owner.get(f"{ADMIN}/role/{agent}/catatan-aplikasi")).json()["data"] == []
+
+    llm = BrowserLlm(("click", "Lihat profil Andi Contohan"), ("click", "Hapus pegawai"))
+    await browse(world, queued_runs, llm)
+    assert "10002" in llm.model.prompts[0]
+    [approval] = pending(await detail(owner, task_id))
+    rejected = await decide(owner, approval["id"], "rejected", "Jangan dihapus.")
+    assert rejected.status_code == 200, rejected.text
+    task = await detail(owner, task_id)
+    assert task["status"] == "failed" and app.deleted == [] and queued_runs == []

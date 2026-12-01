@@ -120,7 +120,9 @@ async def request_approval(
     question: str,
     requested_from: uuid.UUID | None,
     follow_up: dict,
+    announce: str | None = None,
 ) -> None:
+    """`announce` menggantikan pertanyaannya di linimasa, bila pertanyaan itu tidak untuk semua."""
     session.add(
         Approval(
             task_id=task.id,
@@ -132,7 +134,8 @@ async def request_approval(
         )
     )
     name = await member_name(session, requested_from)
-    log(session, task, "approval_requested", f"Menunggu keputusan {name}: {question}", step_id)
+    detail = announce or question
+    log(session, task, "approval_requested", f"Menunggu keputusan {name}: {detail}", step_id)
     await session.flush()
 
 

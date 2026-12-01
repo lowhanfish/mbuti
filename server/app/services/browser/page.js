@@ -88,7 +88,12 @@
       actionOrigin = "";
     }
     const method = (el.getAttribute("formmethod") || form.getAttribute("method") || "get").toLowerCase();
-    return { method, action_origin: actionOrigin, action_path: actionPath };
+    // Hanya nama kolom, untuk mengenali formulir yang berubah
+    const fields = [...form.querySelectorAll("input:not([type=hidden]), select, textarea")]
+      .map((field) => field.getAttribute("name") || field.type)
+      .sort()
+      .slice(0, 40);
+    return { method, action_origin: actionOrigin, action_path: actionPath, fields };
   };
 
   document.querySelectorAll("[data-mbuti-ref]").forEach((el) => el.removeAttribute("data-mbuti-ref"));

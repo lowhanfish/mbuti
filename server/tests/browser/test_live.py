@@ -34,14 +34,25 @@ def app():
         yield server
 
 
-async def command(app, script, hooks=None):
+async def command(app, script, hooks=None, *, memory=None, rules=None):
     hooks = hooks or FakeHooks()
     model = ScriptedModel(*script)
     async with open_session(credentials(app), hooks) as browser:
         outcome = await live.work(
-            browser, model, COMMAND, "", ["[1] Manual, halaman 2: buka menu Data Pegawai."]
+            browser,
+            model,
+            COMMAND,
+            "",
+            ["[1] Manual, halaman 2: buka menu Data Pegawai."],
+            ["Pencarian pegawai ada di menu Data Pegawai."],
+            rules,
+            memory,
         )
     return outcome, model, hooks
+
+
+PROFILE = (*LOGIN, ("click", "Data Pegawai"), ("click", "Lihat profil Budi Teladan"))
+DONE = (("done", "Selesai."), ("done", "Selesai."))
 
 
 async def test_reads_the_requested_profile(app):
@@ -51,37 +62,77 @@ async def test_reads_the_requested_profile(app):
     assert outcome.status == "succeeded" and outcome.message == "Profil ditemukan."
     [found] = outcome.outputs
     assert found["label"] == "Profil" and "10003" in found["value"]
-    assert (
-        "Bagian Perencanaan" in model.prompts[-1] and "buka menu Data Pegawai" in model.prompts[0]
-    )
+    assert "Bagian Perencanaan" in model.prompts[-1]
+    assert "buka menu Data Pegawai" in model.prompts[0]
+    assert "Pencarian pegawai ada di menu" in model.prompts[0]
     assert not any(PASSWORD in p or USERNAME in p for p in model.prompts)
     assert hooks.shots and app.reports == [] and app.deleted == []
 
 
-async def test_never_sends_deletes_or_reuses_secrets(app):
+async def test_a_delete_waits_for_approval_and_happens_once(app):
+    outcome, _, hooks = await command(app, (*PROFILE, ("click", "Hapus pegawai")))
+    assert outcome.status == "waiting_approval" and app.deleted == []
+    assert "Hapus pegawai" in outcome.pending["question"] and hooks.submitted == 0
+
+    # Disetujui: program mengulang jalannya lalu menekan tombol itu tanpa bertanya ke model
+    memory = outcome.memory
+    memory["approved"] = {k: outcome.pending[k] for k in ("key", "values", "target")}
+    outcome, model, hooks = await command(app, DONE, memory=memory)
+    assert app.deleted == ["3"] and hooks.submitted == 1, hooks.events
+    assert outcome.status == "succeeded" and "SUDAH DITEKAN" in model.prompts[0]
+    assert outcome.memory["pressing"] is False and outcome.memory["trail"] == []
+
+    # Persetujuan sudah terpakai dan tombol yang sama tidak ditekan lagi
+    memory = {**outcome.memory, "calls": 0}
+    outcome, model, _ = await command(
+        app, (*PROFILE, ("click", "Hapus pegawai"), *DONE), memory=memory
+    )
+    assert app.deleted == ["3"] and live.ALREADY_SENT in model.prompts[-1]
+
+
+async def test_an_unknown_writing_button_is_asked_once(app):
     app.hidden_write = True
+    outcome, _, _ = await command(app, (*PROFILE, ("click", "Perbarui")))
+    assert outcome.status == "waiting_answer" and outcome.pending["kind"] == "button"
+    assert app.drafts == 0 and len(outcome.pending["choices"]) == 3
+    key = outcome.pending["key"]
+
+    memory = {**outcome.memory, "rules": {key: "search"}}
+    outcome, _, hooks = await command(app, (("click", "Perbarui"), *DONE), memory=memory)
+    assert app.drafts == 1 and outcome.status == "succeeded", hooks.events
+
+    # Jawaban "jangan ditekan" dan "mengubah data" dari catatan
+    outcome, model, _ = await command(
+        app, (*PROFILE, ("click", "Perbarui"), *DONE), rules={key: "skip"}
+    )
+    assert app.drafts == 1 and live.SKIPPED in model.prompts[-1]
+    outcome, _, _ = await command(app, (*PROFILE, ("click", "Perbarui")), rules={key: "change"})
+    assert app.drafts == 1 and outcome.status == "waiting_approval"
+
+
+async def test_asks_which_record_with_numbered_choices(app):
+    names = ["Lihat profil Andi Contoh", "Lihat profil Andi Contohan"]
+    script = (*LOGIN, ("click", "Data Pegawai"), ("ask", "Andi yang mana?", names))
+    outcome, _, hooks = await command(app, script)
+    assert outcome.status == "waiting_answer" and outcome.pending["topic"] == "data"
+    first, second = outcome.pending["choices"]
+    assert first["no"] == 1 and "10001" in first["label"] and "10002" in second["label"]
+    assert hooks.shots and outcome.memory["trail"]
+
+
+async def test_secrets_are_only_for_logging_in(app):
     script = (
         *LOGIN,
         ("click", "Data Pegawai"),
         ("fill", "Cari nama pegawai", "secret", "username"),
-        ("click", "Lihat profil Budi Teladan"),
-        ("click", "Hapus pegawai"),
-        ("click", "Perbarui"),
-        # Tanpa membaca apa pun, selesai diingatkan sekali
-        ("done", "Tidak ada yang diubah."),
-        ("done", "Tidak ada yang diubah."),
+        *DONE,
     )
-    outcome, model, hooks = await command(app, script)
-
-    assert outcome.status == "succeeded"
-    assert app.deleted == [] and app.drafts == 0 and app.reports == []
-    assert live.NOT_LOGIN in model.prompts[-1]
-    assert live.READ_ONLY in model.prompts[-1] and live.HELD in model.prompts[-1]
-    assert [status for _, status, _ in hooks.events].count("blocked") == 2
+    outcome, model, _ = await command(app, script)
+    assert outcome.status == "succeeded" and live.NOT_LOGIN in model.prompts[-1]
     assert live.READ_FIRST in model.prompts[-1] and outcome.outputs == []
 
 
-async def test_asks_the_owner_for_otp_and_stops_when_stuck(app):
+async def test_asks_the_owner_for_otp_and_for_directions_when_stuck(app):
     app.second_step = "sms"
     hooks = FakeHooks(otp=SMS_CODE)
     script = (
@@ -90,14 +141,19 @@ async def test_asks_the_owner_for_otp_and_stops_when_stuck(app):
         ("click", "Verifikasi"),
         ("fail", "Menu cetak tidak ada."),
     )
-    with pytest.raises(Stop) as stopped:
-        await command(app, script, hooks)
-    assert "Menu cetak tidak ada." in stopped.value.message
+    outcome, _, _ = await command(app, script, hooks)
+    assert outcome.status == "waiting_answer" and "Menu cetak" in outcome.pending["question"]
     assert hooks.asked_otp == 1 and any(app.sessions.values())
 
-
-async def test_a_repeated_action_stops(app):
-    script = (*LOGIN, *[("click", "Data Pegawai")] * 5)
+    # Buntu lagi sesudah dijawab: berhenti
     with pytest.raises(Stop) as stopped:
-        await command(app, script)
-    assert "mengulang" in stopped.value.message
+        await command(
+            app, (("fail", "Tetap tidak ada."),), FakeHooks(otp=SMS_CODE), memory=outcome.memory
+        )
+    assert "Tetap tidak ada." in stopped.value.message
+
+
+async def test_a_repeated_action_asks_for_directions(app):
+    script = (*LOGIN, *[("click", "Data Pegawai")] * 5)
+    outcome, _, _ = await command(app, script)
+    assert outcome.status == "waiting_answer" and "mengulang" in outcome.pending["question"]

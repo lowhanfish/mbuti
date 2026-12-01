@@ -83,8 +83,10 @@ async def decide(
         raise ForbiddenException("Permintaan ini ditujukan kepada orang lain.")
     if approval.status != "pending":
         raise ConflictException("Permintaan ini sudah diputuskan.")
-    if approval.reason == "flow" and body.decision == "revise":
-        raise UnprocessableEntityException("Persetujuan alur hanya bisa disetujui atau ditolak.")
+    if approval.reason in ("flow", "app", "app_question") and body.decision == "revise":
+        raise UnprocessableEntityException("Persetujuan ini hanya bisa disetujui atau ditolak.")
+    if approval.reason == "app_question" and body.decision == "approved":
+        raise UnprocessableEntityException("Jawab pertanyaannya.")
     if body.decision != "approved" and len(body.comment) < 5:
         raise UnprocessableEntityException(
             "Tuliskan alasan atau catatan perbaikan (minimal 5 karakter)."

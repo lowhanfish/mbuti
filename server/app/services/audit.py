@@ -121,6 +121,13 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
         "alur.putuskan", "Memutuskan putaran alur"
     ),
     ("POST", "/alur-jalan/{browser_run_id}/otp"): Action("alur.otp", "Mengirim kode OTP"),
+    ("POST", "/alur-jalan/{browser_run_id}/jawab"): Action(
+        "alur.jawab", "Menjawab pertanyaan role"
+    ),
+    ("PUT", "/catatan-aplikasi/{note_id}"): Action("catatan.ubah", "Mengubah catatan aplikasi"),
+    ("POST", "/catatan-aplikasi/{note_id}/hapus"): Action(
+        "catatan.hapus", "Menghapus catatan aplikasi"
+    ),
     ("POST", "/alur-jalan/{browser_run_id}/hentikan"): Action(
         "alur.hentikan", "Menghentikan putaran alur"
     ),

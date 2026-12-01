@@ -22,6 +22,7 @@ RunStatus = Literal[
     "running",
     "waiting_approval",
     "waiting_otp",
+    "waiting_answer",
     "succeeded",
     "failed",
     "stopped",
@@ -186,10 +187,16 @@ class RunEvent(BaseModel):
     created_at: datetime.datetime
 
 
+class RunChoice(BaseModel):
+    no: int
+    label: str
+
+
 class RunPending(BaseModel):
-    kind: Literal["approval", "otp"]
+    kind: Literal["approval", "otp", "question", "button"]
     question: str
     values: list[NamedValue]
+    choices: list[RunChoice] = []
     screenshot_url: str | None
     expires_at: datetime.datetime | None = None
 
@@ -206,3 +213,30 @@ class RunDetail(RunSummary):
     outputs: list[NamedValue]
     pending: RunPending | None
     can_decide: bool
+
+
+class AnswerRequest(RequestModel):
+    # Keduanya kosong berarti "bukan semuanya"
+    choice: int | None = None
+    text: str = Field(default="", max_length=500)
+
+
+class NoteUpdate(RequestModel):
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def check_text(cls, value: str) -> str:
+        if not 5 <= len(value) <= 1000:
+            raise ValueError("Isi catatan 5 sampai 1000 karakter.")
+        return value
+
+
+class NoteItem(BaseModel):
+    id: str
+    account_id: str
+    account_name: str
+    kind: Literal["how", "button"]
+    text: str
+    answered_by_name: str
+    updated_at: datetime.datetime

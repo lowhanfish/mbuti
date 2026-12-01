@@ -5,7 +5,7 @@ import datetime
 import logging
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import literal, select
 from sqlalchemy.dialects.postgresql import UUID
@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.models import (
     Agent,
+    AppNote,
     BrowserFlow,
     BrowserRun,
     Membership,
@@ -68,7 +69,7 @@ MAYBE_SENT = (
     "sebelum menjalankan lagi."
 )
 LEARNED = "Alur tersusun. Periksa langkahnya lalu setujui."
-READ_DONE = "Selesai dibaca dari aplikasi."
+WORK_DONE = "Selesai dikerjakan di aplikasi."
 MANUAL_PARTS = 6
 MANUAL_LIMIT = 1200
 OVER_BUDGET = "Biaya mencapai batas tugas. Tugas dihentikan otomatis."
@@ -136,6 +137,12 @@ class DbHooks:
             run.submitted_at = utcnow()
             await session.commit()
 
+    async def remember(self, memory: dict) -> None:
+        async with self.sessions() as session:
+            run = await self._alive(session)
+            run.memory = dict(memory)
+            await session.commit()
+
     async def wait_otp(self, question: str, shot) -> str | None:
         wait = datetime.timedelta(seconds=settings.BROWSER_OTP_WAIT_SECONDS)
         until = utcnow() + wait
@@ -199,6 +206,10 @@ class Job:
     # Hanya kerja langsung
     task_id: uuid.UUID | None = None
     step_id: uuid.UUID | None = None
+    memory: dict | None = None
+    notes: list[str] = field(default_factory=list)
+    # {sidik tombol: fungsi} dari catatan aplikasi
+    rules: dict[str, str] = field(default_factory=dict)
 
 
 async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
@@ -224,7 +235,13 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
             close(run, "stopped", "Tugas sudah berakhir.")
             await session.commit()
             return None
-        if run.submitted_at is not None:
+        # Kerja langsung boleh dilanjutkan sesudah mengirim, kecuali terputus saat menekan
+        interrupted = (
+            (run.memory or {}).get("pressing")
+            if run.mode == "live"
+            else run.submitted_at is not None
+        )
+        if interrupted:
             reason = MAYBE_SENT
         elif agent.deleted_at is not None:
             reason = "Role sudah dihapus."
@@ -246,6 +263,15 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
             if run.created_by_member_id:
                 member = await session.get(Membership, run.created_by_member_id)
                 user_id = member.user_id if member else None
+            notes = []
+            if run.mode == "live":
+                notes = list(
+                    await session.scalars(
+                        select(AppNote)
+                        .where(AppNote.account_id == account.id)
+                        .order_by(AppNote.updated_at)
+                    )
+                )
             job = Job(
                 organization_id=run.organization_id,
                 agent_id=agent.id,
@@ -263,6 +289,9 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
                 state=accounts.stored_session(account) if run.mode in ("replay", "live") else None,
                 task_id=run.task_id,
                 step_id=run.step_id,
+                memory=run.memory,
+                notes=[note.text for note in notes],
+                rules={n.button_key: n.verdict for n in notes if n.button_key},
             )
             await session.commit()
             return job
@@ -416,7 +445,14 @@ async def _drive(
         try:
             if job.mode == "live":
                 outcome = await live.work(
-                    browser, ask, job.goal, job.given.get("bahan", ""), manual or []
+                    browser,
+                    ask,
+                    job.goal,
+                    job.given.get("bahan", ""),
+                    manual or [],
+                    job.notes,
+                    job.rules,
+                    job.memory,
                 )
             elif job.mode == "replay":
                 outcome = await replay(
@@ -456,7 +492,7 @@ async def execute(
     if job is None:
         return None
     hooks = DbHooks(sessions, run_id)
-    usage, citations = Usage(), []
+    usage, citations = Usage(tokens=(job.memory or {}).get("tokens", 0)), []
     try:
         manual = []
         if job.mode == "live":
@@ -475,7 +511,11 @@ async def execute(
         # Pesan dan jejak galat peramban bisa memuat password: hanya jenisnya yang dicatat
         logger.error("Putaran %s gagal: %s", run_id, type(exc).__name__)
         result = Result(Outcome("failed", UNEXPECTED))
-    answered = _answer(result.outcome, usage, citations) if job.mode == "live" else None
+    answered = None
+    if job.mode == "live":
+        answered = _answer(result.outcome, usage, citations)
+        if result.outcome.memory is not None:
+            result.outcome.memory["tokens"] = usage.tokens
     return await _finish(sessions, run_id, job, result, answered)
 
 
@@ -527,15 +567,27 @@ async def _finish(
             await session.commit()
             return None
         run.outputs = outcome.outputs
-        if run.mode == "live" and outcome.status == "succeeded":
-            close(run, "succeeded", READ_DONE)
+        if outcome.memory is not None:
+            run.memory = outcome.memory
+        if run.mode == "live" and outcome.status in ("waiting_approval", "waiting_answer"):
+            run.status = outcome.status
+            run.pending = outcome.pending
+            run.message = (
+                "Menunggu persetujuan."
+                if outcome.status == "waiting_approval"
+                else "Menunggu jawaban."
+            )
+            run.claimed_at = None
+            email = await notice(session, run, outcome.pending["question"])
+        elif run.mode == "live" and outcome.status == "succeeded":
+            close(run, "succeeded", WORK_DONE)
             step = await session.get(TaskStep, run.step_id)
             if task is not None and task.status in OPEN_STATUSES and step.status == "running":
                 engine.log(
                     session,
                     task,
                     "app_done",
-                    f"{READ_DONE} Bukti ada di halaman putaran.",
+                    f"{WORK_DONE} Bukti ada di halaman putaran.",
                     step.id,
                 )
                 await store_result_in(session, task, step, answered)

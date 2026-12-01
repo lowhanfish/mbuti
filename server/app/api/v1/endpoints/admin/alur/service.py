@@ -19,6 +19,7 @@ from app.core.exceptions import (
 )
 from app.models import (
     Agent,
+    AppNote,
     BrowserFlow,
     BrowserRun,
     BrowserRunEvent,
@@ -32,7 +33,7 @@ from app.models.browser.flow import ACTIVE_RUN_STATUSES
 from app.services import two_factor
 from app.services.browser import accounts, evidence, records
 from app.services.browser.steps import describe, value_label, view_action
-from app.services.engine import app_flow, decisions
+from app.services.engine import app_flow, app_work, decisions
 from app.services.engine.dispatch import enqueue_task
 from app.services.knowledge import storage
 
@@ -435,6 +436,7 @@ async def _run_detail(
             kind=run.pending["kind"],
             question=run.pending["question"],
             values=run.pending.get("values", []),
+            choices=run.pending.get("choices", []),
             screenshot_url=_shot_url(run.id, shot) if shot else None,
             expires_at=run.pending.get("expires_at"),
         )
@@ -522,6 +524,84 @@ async def _decide_for_task(
     await session.commit()
     queued = str(run.id) if decision == "approved" else None
     return await _run_detail(session, scope, flow, run), queued
+
+
+async def answer(
+    session: AsyncSession, member: CurrentMember, run_id: str, choice: int | None, text: str
+) -> tuple[schema.RunDetail, str]:
+    scope, flow, run = await _run(session, member, run_id, lock=True)
+    scope.require_manage()
+    if run.status != "waiting_answer" or not run.task_id:
+        raise ConflictException("Putaran ini tidak sedang menunggu jawaban.")
+    task = await session.get(Task, run.task_id)
+    approval = await app_flow.pending_approval(session, task.id, run.id)
+    await app_work.answer(session, task, run, approval, choice, text, member.membership)
+    await session.commit()
+    return await _run_detail(session, scope, flow, run), str(run.id)
+
+
+async def _notes(session: AsyncSession, *filters) -> list[schema.NoteItem]:
+    rows = (
+        await session.execute(
+            select(AppNote, VaultAccount.name)
+            .join(VaultAccount, VaultAccount.id == AppNote.account_id)
+            .where(*filters)
+            .order_by(AppNote.updated_at.desc(), AppNote.id)
+        )
+    ).all()
+    people = await _names(session, {row.AppNote.answered_by_member_id for row in rows})
+    return [
+        schema.NoteItem(
+            id=str(note.id),
+            account_id=str(note.account_id),
+            account_name=account,
+            kind=note.kind,
+            text=note.text,
+            answered_by_name=people.get(note.answered_by_member_id, ""),
+            updated_at=note.updated_at,
+        )
+        for note, account in rows
+    ]
+
+
+async def read_notes(
+    session: AsyncSession, member: CurrentMember, role_id: str
+) -> list[schema.NoteItem]:
+    scope = await _scope(session, member, parse_id(role_id, "Role tidak ditemukan."))
+    scope.require_manage()
+    return await _notes(session, AppNote.agent_id == scope.agent.id)
+
+
+async def _note(session: AsyncSession, member: CurrentMember, note_id: str) -> AppNote:
+    missing = "Catatan tidak ditemukan."
+    note = await session.scalar(
+        select(AppNote).where(
+            AppNote.id == parse_id(note_id, missing),
+            AppNote.organization_id == member.organization_id,
+        )
+    )
+    if note is None:
+        raise NotFoundException(missing)
+    (await _scope(session, member, note.agent_id)).require_manage()
+    return note
+
+
+async def update_note(
+    session: AsyncSession, member: CurrentMember, note_id: str, text: str
+) -> schema.NoteItem:
+    note = await _note(session, member, note_id)
+    if note.kind != "how":
+        raise ConflictException("Fungsi tombol tidak bisa diubah; hapus agar ditanyakan lagi.")
+    note.text = text
+    note.answered_by_member_id = member.membership.id
+    note.updated_at = utcnow()
+    await session.commit()
+    return (await _notes(session, AppNote.id == note.id))[0]
+
+
+async def delete_note(session: AsyncSession, member: CurrentMember, note_id: str) -> None:
+    await session.delete(await _note(session, member, note_id))
+    await session.commit()
 
 
 async def send_otp(

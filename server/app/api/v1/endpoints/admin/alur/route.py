@@ -151,6 +151,48 @@ async def decide(
     return ApiResponse(message=message, data=data)
 
 
+@router.post("/alur-jalan/{browser_run_id}/jawab", response_model=ApiResponse[schema.RunDetail])
+async def answer(
+    browser_run_id: str,
+    body: schema.AnswerRequest,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[schema.RunDetail]:
+    data, run_id = await service.answer(session, member, browser_run_id, body.choice, body.text)
+    enqueue(run_id)
+    return ApiResponse(message="Jawaban dikirim.", data=data)
+
+
+@router.get("/role/{role_id}/catatan-aplikasi", response_model=ApiResponse[list[schema.NoteItem]])
+async def read_notes(
+    role_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[list[schema.NoteItem]]:
+    return ApiResponse(data=await service.read_notes(session, member, role_id))
+
+
+@router.put("/catatan-aplikasi/{note_id}", response_model=ApiResponse[schema.NoteItem])
+async def update_note(
+    note_id: str,
+    body: schema.NoteUpdate,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[schema.NoteItem]:
+    data = await service.update_note(session, member, note_id, body.text)
+    return ApiResponse(message="Catatan disimpan.", data=data)
+
+
+@router.post("/catatan-aplikasi/{note_id}/hapus", response_model=ApiResponse[None])
+async def delete_note(
+    note_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[None]:
+    await service.delete_note(session, member, note_id)
+    return ApiResponse(message="Catatan dihapus.", data=None)
+
+
 @router.post("/alur-jalan/{browser_run_id}/otp", response_model=ApiResponse[schema.RunDetail])
 async def send_otp(
     browser_run_id: str,

@@ -80,6 +80,8 @@ class Hooks(Protocol):
 
     async def before_risk(self) -> None: ...
 
+    async def remember(self, memory: dict) -> None: ...
+
 
 @dataclass
 class Outcome:
@@ -92,6 +94,8 @@ class Outcome:
     retry_fresh: bool = False
     # Kerja langsung: bagian manual yang tidak cocok dengan layar
     note: str = ""
+    # Kerja langsung: bekal untuk melanjutkan sesudah menunggu manusia
+    memory: dict | None = None
 
 
 class Session:

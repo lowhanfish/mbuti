@@ -50,7 +50,7 @@ async def _message(session: Session) -> str:
     return session.redact(" · ".join(by_role or headings[:1]) or observation["title"])[:300]
 
 
-async def _perform_risk(session: Session, element: dict) -> str:
+async def perform_risk(session: Session, element: dict) -> str:
     """Tekan tombol yang disetujui dan pastikan sesuatu benar-benar terkirim."""
     before = session.page.url
     session.gate.reset()
@@ -151,7 +151,7 @@ async def replay(
                                 "shot": shot,
                             },
                         )
-                    message = await _perform_risk(session, element)
+                    message = await perform_risk(session, element)
                     outputs.append({"label": "Pesan aplikasi", "value": message})
                 elif step["login"]:
                     if not await session.is_login_click(element):

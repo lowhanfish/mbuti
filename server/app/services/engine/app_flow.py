@@ -342,6 +342,12 @@ async def decide_run(
 ) -> None:
     """Akibat keputusan manusia atas persetujuan alur. Tugas sudah dikunci."""
     run = await records.lock_run(session, uuid.UUID(run_id))
+    if run is not None and run.mode == "live":
+        # Pertanyaan pun boleh ditolak, yang menghentikan tugas
+        if run.status in ("waiting_approval", "waiting_answer"):
+            await app_work.decide(session, task, run, decision, member)
+            return
+        raise ConflictException(NOT_WAITING)
     if run is None or run.status != "waiting_approval":
         raise ConflictException(NOT_WAITING)
     name = await engine.member_name(session, member.id)

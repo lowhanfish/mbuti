@@ -10,13 +10,27 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Agent, BrowserRun, Membership, Task, TaskStep, VaultAccount
+from app.core.exceptions import ConflictException, UnprocessableEntityException
+from app.models import (
+    Agent,
+    AppNote,
+    Approval,
+    BrowserRun,
+    Membership,
+    Task,
+    TaskStep,
+    VaultAccount,
+)
+from app.models.base import utcnow
 from app.models.browser.flow import ACTIVE_RUN_STATUSES
 from app.models.tugas.task import OPEN_STATUSES
-from app.services.browser import accounts
+from app.services.browser import accounts, live, records
 from app.services.engine import flow as engine
 
 GONE = "Akun brankas yang dipilih sudah dihapus atau bukan milik role ini."
+NOT_WAITING = "Putaran ini sudah tidak menunggu keputusan."
+ANNOUNCE = "buka putarannya untuk melihat dan memutuskan."
+MAX_NOTES = 40
 MAX_COMMAND = 4500
 MAX_MATERIAL = 4000
 HIDDEN = (
@@ -76,6 +90,14 @@ def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) ->
     )
 
 
+async def _close_approvals(session: AsyncSession, task: Task, run_id: uuid.UUID) -> None:
+    for approval in await engine.pending_approvals(session, task):
+        if (approval.follow_up or {}).get("run_id") == str(run_id):
+            approval.status = "rejected"
+            approval.comment = "Putaran dihentikan."
+            approval.decided_at = utcnow()
+
+
 async def sync(session: AsyncSession, task: Task | None, run: BrowserRun) -> None:
     """Keadaan putaran yang belum berhasil diteruskan ke tugasnya. Tugas harus sudah dikunci."""
     # Diimpor di sini: mesin eksekusi mengimpor modul ini
@@ -94,10 +116,164 @@ async def sync(session: AsyncSession, task: Task | None, run: BrowserRun) -> Non
             "Aplikasi menunggu kode OTP. Buka putarannya untuk memasukkan kode.",
             step.id,
         )
+    elif run.status in ("waiting_approval", "waiting_answer"):
+        pending = run.pending
+        question = pending["kind"] in ("question", "button")
+        await engine.request_approval(
+            session,
+            task,
+            step_id=step.id,
+            reason="app_question" if question else "app",
+            question=pending["question"],
+            requested_from=await engine.owner_of(session, step.agent_id, task),
+            follow_up={
+                "type": "browser_run",
+                "run_id": str(run.id),
+                "values": pending.get("values", []),
+                "shot": pending.get("shot"),
+                "question_kind": pending["kind"] if question else None,
+                "choices": pending.get("choices", []),
+            },
+            announce=ANNOUNCE,
+        )
+        task.status = "waiting_approval"
     elif run.status in ("failed", "needs_repair", "stopped"):
+        await _close_approvals(session, task, run.id)
         await fail_step_in(
             session, task, step, f"kerja di aplikasi tidak selesai: {run.message}", "app_error"
         )
+    task.updated_at = utcnow()
+
+
+async def _usable(session: AsyncSession, task: Task, run: BrowserRun) -> None:
+    agent = await session.get(Agent, run.agent_id)
+    found = await availability(session, task.organization_id, agent, str(run.account_id))
+    if isinstance(found, str):
+        raise ConflictException(found)
+
+
+def _resume(task: Task, run: BrowserRun, memory: dict) -> None:
+    run.memory = memory
+    run.status, run.message, run.pending, run.claimed_at = "queued", "", None, None
+    task.status = "running"
+    task.updated_at = utcnow()
+
+
+async def decide(
+    session: AsyncSession, task: Task, run: BrowserRun, decision: str, member: Membership
+) -> None:
+    """Keputusan atas tombol yang akan ditekan. Tugas dan putaran sudah dikunci."""
+    name = await engine.member_name(session, member.id)
+    if decision != "approved":
+        await records.add_event(session, run, f"Ditolak {name}. Tombol tidak ditekan.", "blocked")
+        records.close(run, "stopped", "Ditolak. Tombol tidak ditekan.")
+        await engine.halt(session, task, "failed", "Tugas ditolak dan dihentikan.")
+        return
+    if run.status != "waiting_approval":
+        raise ConflictException(NOT_WAITING)
+    await _usable(session, task, run)
+    pending = run.pending
+    approved = {k: pending[k] for k in ("key", "values", "target")}
+    await records.add_event(session, run, f"Disetujui {name}.", "done")
+    run.approved_by_member_id = member.id
+    _resume(task, run, {**run.memory, "approved": approved})
+
+
+async def _save_note(
+    session: AsyncSession,
+    run: BrowserRun,
+    member: Membership,
+    kind: str,
+    text: str,
+    *,
+    button_key: str | None = None,
+    verdict: str | None = None,
+) -> None:
+    """Catatan tombol yang sama atau pertanyaan yang sama diperbarui, bukan ditambah."""
+    if run.account_id is None:
+        return
+    notes = list(
+        await session.scalars(
+            select(AppNote)
+            .where(AppNote.account_id == run.account_id, AppNote.kind == kind)
+            .order_by(AppNote.updated_at)
+        )
+    )
+    first_line = text.split("\n", 1)[0]
+    found = next(
+        (
+            n
+            for n in notes
+            if (button_key and (n.button_key == button_key or n.text.startswith(first_line)))
+            or (not button_key and n.text.split("\n", 1)[0] == first_line)
+        ),
+        None,
+    )
+    if found is None:
+        if len(notes) >= MAX_NOTES:
+            await session.delete(notes[0])
+        found = AppNote(
+            organization_id=run.organization_id,
+            agent_id=run.agent_id,
+            account_id=run.account_id,
+            kind=kind,
+        )
+        session.add(found)
+    found.text = text[:1000]
+    found.button_key, found.verdict = button_key, verdict
+    found.answered_by_member_id = member.id
+    found.updated_at = utcnow()
+
+
+async def answer(
+    session: AsyncSession,
+    task: Task,
+    run: BrowserRun,
+    approval: Approval | None,
+    choice: int | None,
+    text: str,
+    member: Membership,
+) -> None:
+    """Jawaban pemilik atas pertanyaan role. Tugas dan putaran sudah dikunci."""
+    pending = run.pending
+    labels = {item["no"]: item["label"] for item in pending["choices"]}
+    if choice is not None and choice not in labels:
+        raise UnprocessableEntityException("Pilihan itu tidak ada.")
+    if pending["kind"] == "button" and choice is None:
+        raise UnprocessableEntityException("Pilih salah satu fungsi tombol.")
+    if choice is None and not text and not labels:
+        raise UnprocessableEntityException("Tulis arahan Anda.")
+    await _usable(session, task, run)
+    reply = labels[choice] if choice is not None else (text or "Bukan semuanya.")
+    if choice is not None and text:
+        reply = f"{reply}. {text}"
+    memory = {**run.memory}
+    if pending["kind"] == "button":
+        verdict = next(v for no, _, v in live.BUTTON_CHOICES if no == choice)
+        memory["rules"] = {**memory["rules"], pending["key"]: verdict}
+        await _save_note(
+            session,
+            run,
+            member,
+            "button",
+            f"{pending['button']}:\n{labels[choice]}.",
+            button_key=pending["key"],
+            verdict=verdict,
+        )
+    elif pending["topic"] == "how":
+        # Jawaban tentang data (mis. pegawai yang mana) tidak disimpan
+        await _save_note(session, run, member, "how", f"{pending['question']}\nJawaban: {reply}")
+    memory["history"] = [
+        *memory["history"],
+        f'- Anda bertanya: "{pending["question"]}" Jawaban pemilik: "{reply}"',
+    ]
+    name = await engine.member_name(session, member.id)
+    if approval is not None:
+        approval.status, approval.comment = "approved", reply[:1000]
+        approval.decided_by_member_id, approval.decided_at = member.id, utcnow()
+    engine.log(session, task, "approval_decided", f"{name} menjawab pertanyaan.", run.step_id)
+    await records.add_event(session, run, f"Dijawab {name}.", "done")
+    _resume(task, run, memory)
 
 
 async def hidden_from(
@@ -119,5 +295,12 @@ async def hide_approvals(
     """Hasil yang diminta diputuskan bisa mengutip isi aplikasi."""
     for approval, item in pairs:
         task = await session.get(Task, approval.task_id)
-        if item.last_output and await hidden_from(session, task, access_role, member_id):
-            item.last_output = HIDDEN
+        if not await hidden_from(session, task, access_role, member_id):
+            continue
+        item.last_output = HIDDEN if item.last_output else ""
+        # Pertanyaan, jawaban, dan isian bisa memuat isi aplikasi
+        if approval.reason in ("app", "app_question"):
+            item.question = HIDDEN
+            item.comment = "" if approval.reason == "app_question" else item.comment
+            if item.flow:
+                item.flow.values, item.flow.choices, item.flow.screenshot_url = [], [], None
