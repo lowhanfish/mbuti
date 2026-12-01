@@ -82,6 +82,7 @@ SCHEMA = {
         "source": {"type": "STRING", "enum": ["secret", "text"]},
         "key": {"type": "STRING"},
         "text": {"type": "STRING"},
+        "question": {"type": "STRING"},
         "choices": {"type": "ARRAY", "items": {"type": "INTEGER"}},
         "topic": {"type": "STRING", "enum": ["how", "data"]},
         "reason": {"type": "STRING"},
@@ -100,8 +101,8 @@ Tindakan:
   click: tekan tombol atau tautan.
 - read: baca bagian halaman yang menjawab perintah (text = nama datanya). Daftar yang tidak
   berbentuk tabel dibaca lewat bagian utama halaman (main).
-- ask: bertanya kepada pemilik (text = pertanyaannya). choices = nomor elemen yang menjadi
-  pilihan, bila ada. topic "how" bila tentang cara memakai aplikasi (menu atau tombol mana),
+- ask: bertanya kepada pemilik (question = pertanyaannya, wajib). choices = nomor elemen yang
+  menjadi pilihan, bila ada. topic "how" bila tentang cara memakai aplikasi (menu atau tombol mana),
   "data" bila tentang data mana yang dimaksud. Pertanyaan "how" tidak boleh menyebut nama orang,
   nomor, atau data lain dari aplikasi.
 - done: perintah sudah terpenuhi. Isi answer dengan jawaban untuk pemberi perintah.
@@ -239,6 +240,15 @@ def shortcut(actions: list[dict], command: str) -> list[dict]:
             break
         kept.append(step)
     return kept
+
+
+def _question(answer: dict) -> str:
+    """Model kadang menaruh pertanyaannya di kolom lain."""
+    for field in ("question", "text", "reason", "answer"):
+        found = str(answer.get(field) or "").strip()
+        if found:
+            return found
+    return "Yang mana yang dimaksud?" if answer.get("choices") else ""
 
 
 def user_prompt(
@@ -884,9 +894,9 @@ class Work:
                 # Model memilih dari halaman yang dibaca; halaman bisa berubah selagi berpikir
                 current = await session.observe()
                 if action == "ask":
-                    question = str(answer.get("text") or "").strip()
+                    question = _question(answer)
                     if not question:
-                        raise Refused("Pertanyaan masih kosong; isi text.")
+                        raise Refused("Pertanyaan masih kosong; isi question.")
                     picked = [
                         match_element(current, known[ref])
                         for ref in answer.get("choices") or []
