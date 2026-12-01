@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Skeleton } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
 import AppNotes from "../../../alur/components/AppNotes";
+import AppPaths from "../../../alur/components/AppPaths";
 import FlowFormModal from "../../../alur/components/FlowFormModal";
 import { RunStatusBadge, formatDateTime } from "../../../alur/components/FlowParts";
 import { useLearnFlow, useResponseListFlow } from "../../../alur/hooks/crud";
@@ -93,6 +94,7 @@ export default function TabAlur({ role }: { role: ResponseInterface }) {
       )}
     </Card>
     <AppNotes roleId={role.id} roleName={role.name} enabled={canTeach} />
+    <AppPaths roleId={role.id} roleName={role.name} enabled={canTeach} />
     </div>
   );
 }

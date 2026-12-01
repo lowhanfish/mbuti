@@ -73,6 +73,8 @@ export type ScheduleTemplate = {
   /** Alur aplikasi yang dijalankan tiap putaran (E4c) */
   flow_id: string | null;
   flow_values: Record<string, string>;
+  /** Akun brankas untuk kerja langsung tiap putaran (E4g); tidak bersama `flow_id` */
+  app_account_id: string | null;
 };
 
 export type CreateScheduleRequest = ScheduleTemplate & {
@@ -86,6 +88,8 @@ export type ScheduleItem = Omit<ScheduleTemplate, "entry_agent_id"> & {
   entry_agent: AgentRef;
   /** Kosong bila tanpa alur atau alurnya sudah dihapus */
   flow_name: string;
+  /** Kosong bila tidak bekerja di aplikasi atau akunnya sudah dihapus */
+  app_account_name: string;
   rule: ScheduleRule;
   /** Jadwal dalam satu kalimat, disusun server */
   rule_text: string;

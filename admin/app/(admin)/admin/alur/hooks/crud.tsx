@@ -5,7 +5,7 @@ import { fetchData } from "@/lib/api_secure";
 import { swallAlert } from "@/lib/show_swall";
 import { useUrlStore } from "@/store/useUrlStore";
 import type { ApiResponse } from "@/types/global";
-import { isActiveRun, type AnswerRequest, type AppNote, type FlowDetail, type FlowListResponse, type LearnRequest, type RunDetail } from "../types";
+import { isActiveRun, type AnswerRequest, type AppNote, type AppPath, type FlowDetail, type FlowListResponse, type LearnRequest, type RunDetail } from "../types";
 
 const QUERY_KEY = "alur";
 const LIVE_MS = 2000;
@@ -117,3 +117,15 @@ export const useUpdateNote = () =>
   useAction<{ id: string; text: string }, AppNote>((api, body) => [`${api}/catatan-aplikasi/${body.id}`, { text: body.text }, "PUT"], "catatan disimpan");
 
 export const useDeleteNote = () => useAction<string>((api, id) => [`${api}/catatan-aplikasi/${id}/hapus`], "catatan dihapus");
+
+export const useResponsePaths = (roleId: string, enabled: boolean) => {
+  const api = useApi();
+  const { data } = useQuery({
+    queryFn: () => fetchData<ApiResponse<AppPath[]>>(`${api}/role/${roleId}/jalan-pintas`),
+    queryKey: [QUERY_KEY, "paths", roleId],
+    enabled: enabled && Boolean(roleId),
+  });
+  return { Paths: data?.data };
+};
+
+export const useDeletePath = () => useAction<string>((api, id) => [`${api}/jalan-pintas/${id}/hapus`], "jalan pintas dihapus");

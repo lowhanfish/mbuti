@@ -410,6 +410,33 @@ export const alurRoutes: MockRoute[] = [
     },
   },
   {
+    method: "GET",
+    path: `${ADMIN}/role/:role_id/jalan-pintas`,
+    handler: (ctx) => {
+      const self = requireMember(ctx);
+      if (isFailure(self)) return self;
+      const agent = agentOf(ctx, self, ctx.params.role_id);
+      if (!agent) return fail(404, "Role tidak ditemukan.");
+      if (!canManage(self, agent.owner_member_id)) return fail(403, NO_ACCESS);
+      const paths = ctx.db.app_paths.filter((p) => p.agent_id === agent.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      return ok(paths.map((p) => ({ id: p.id, account_id: p.account_id, account_name: accountOf(ctx, p.account_id)?.name ?? "", command: p.command, steps: p.steps, successful_runs: p.successful_runs, updated_at: p.updated_at })));
+    },
+  },
+  {
+    method: "POST",
+    path: `${ADMIN}/jalan-pintas/:id/hapus`,
+    handler: (ctx) => {
+      const self = requireMember(ctx);
+      if (isFailure(self)) return self;
+      const path = ctx.db.app_paths.find((p) => p.id === ctx.params.id && p.organization_id === self.organization_id);
+      const agent = path && agentOf(ctx, self, path.agent_id);
+      if (!path || !agent) return fail(404, "Jalan pintas tidak ditemukan.");
+      if (!canManage(self, agent.owner_member_id)) return fail(403, NO_ACCESS);
+      ctx.db.app_paths = ctx.db.app_paths.filter((p) => p.id !== path.id);
+      return ok(null, "Jalan pintas dihapus.");
+    },
+  },
+  {
     method: "PUT",
     path: `${ADMIN}/catatan-aplikasi/:id`,
     handler: (ctx) => {

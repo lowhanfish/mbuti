@@ -182,6 +182,18 @@ export interface AppFile {
   url: string;
 }
 
+/** Jalan pintas dari kerja langsung yang berhasil, diikuti lagi untuk perintah yang sama (E4g) */
+export interface AppPath {
+  id: string;
+  account_id: string;
+  account_name: string;
+  command: string;
+  /** Keterangan tiap langkah */
+  steps: string[];
+  successful_runs: number;
+  updated_at: string;
+}
+
 export const MAX_FLOW_INPUTS = 10;
 /** Putaran berhasil sebelum kirim boleh dibebaskan dari persetujuan */
 export const TRUST_AFTER_RUNS = 3;

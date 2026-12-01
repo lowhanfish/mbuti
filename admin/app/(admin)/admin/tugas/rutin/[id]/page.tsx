@@ -60,6 +60,7 @@ function ScheduleDetailView() {
               </Badge>
               <Badge size="sm">{formatRupiah(s.budget_limit)} per putaran</Badge>
               {s.flow_id && <Badge size="sm">Alur aplikasi: {s.flow_name || "sudah dihapus"}</Badge>}
+              {s.app_account_id && <Badge size="sm">Kerja di aplikasi: {s.app_account_name || "akun sudah dihapus"}</Badge>}
             </div>
             <h2 className="text-2xl font-extrabold text-ink tracking-tight">{s.title}</h2>
             <p className="text-sm font-semibold text-ink">{s.rule_text}</p>

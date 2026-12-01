@@ -28,6 +28,17 @@ export interface MockGate {
   kind: "question" | "button" | "approval";
 }
 
+export interface MockAppPath {
+  id: string;
+  organization_id: string;
+  agent_id: string;
+  account_id: string;
+  command: string;
+  steps: string[];
+  successful_runs: number;
+  updated_at: string;
+}
+
 export interface MockAppNote {
   id: string;
   organization_id: string;
@@ -280,6 +291,9 @@ export const startLiveRun = (
       ? "Data sudah ditemukan dan perubahan yang Anda setujui sudah dikirim. Rinciannya ada pada bagian yang dibaca dari aplikasi."
       : "Data yang diminta sudah ditemukan. Rinciannya ada pada bagian yang dibaca dari aplikasi.",
   };
+  if (db.app_paths.some((p) => p.account_id === fields.account_id && p.command === command)) {
+    logEvent(run, "Mengikuti jalan pintas tersimpan.", "done", at);
+  }
   db.browser_runs.push(run);
   return run;
 };
@@ -378,6 +392,27 @@ export const resumeLive = (run: MockBrowserRun, message: string, at: number) => 
   Object.assign(run, { status: "queued", pending: null, cleared: Boolean(gate), ready_at: at + 800 });
 };
 
+/** Simpan atau perbarui jalan pintas sesudah berhasil; jawaban tentang data tidak dijadikan jalan */
+const savePath = (db: MockDatabase, run: MockBrowserRun, at: number) => {
+  const command = run.inputs[0]?.value ?? "";
+  if (/\b(ragu|andi)\b/i.test(command)) return;
+  const found = db.app_paths.find((p) => p.account_id === run.account_id && p.command === command);
+  if (found) {
+    Object.assign(found, { successful_runs: found.successful_runs + 1, updated_at: iso(at) });
+    return;
+  }
+  db.app_paths.push({
+    id: newId("pintas"),
+    organization_id: run.organization_id,
+    agent_id: run.agent_id!,
+    account_id: run.account_id!,
+    command,
+    steps: run.plan.map((s) => s.description),
+    successful_runs: 1,
+    updated_at: iso(at),
+  });
+};
+
 /** Majukan semua putaran aktif sampai waktu `now`. Mengembalikan true bila ada yang berubah. */
 export const advanceRuns = (db: MockDatabase, now: number) => {
   let changed = false;
@@ -386,7 +421,10 @@ export const advanceRuns = (db: MockDatabase, now: number) => {
     if (!flow && run.mode !== "live") continue;
     for (let guard = 0; guard < 40 && (run.status === "queued" || run.status === "running") && now >= run.ready_at; guard++) {
       if (flow) advance(db, run, flow, run.ready_at);
-      else advanceLive(run, run.ready_at);
+      else {
+        advanceLive(run, run.ready_at);
+        if ((run.status as RunStatus) === "succeeded") savePath(db, run, run.ready_at);
+      }
       changed = true;
     }
   }
