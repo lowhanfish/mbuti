@@ -10,6 +10,7 @@ from app.api.v1.endpoints.admin.pengaturan.schema import (
     BudgetSettings,
     BudgetUpdate,
     EmbeddingInfo,
+    LocalInfo,
     ModelOption,
     ModelProfile,
     ModelSettings,
@@ -24,7 +25,7 @@ from app.models import Agent, LlmCall, Organization
 from app.models.base import utcnow
 from app.services import budget
 from app.services.llm import key_status
-from app.services.llm.catalog import CATALOG, estimated_step_cost
+from app.services.llm.catalog import active_catalog, estimated_step_cost
 from app.services.llm.gemini_keys import key_slots
 
 ENV_NAMES = {
@@ -93,7 +94,9 @@ async def read_models(session: AsyncSession, actor: CurrentMember) -> ModelSetti
             )
         ).all()
     )
+    local = settings.LLM_PROVIDER == "local"
     return ModelSettings(
+        provider=settings.LLM_PROVIDER,
         profiles=[
             ModelProfile(
                 slot=slot,
@@ -107,13 +110,24 @@ async def read_models(session: AsyncSession, actor: CurrentMember) -> ModelSetti
             ModelOption(
                 id=m.id, label=m.label, hint=m.hint, estimated_step_cost=estimated_step_cost(m.id)
             )
-            for m in CATALOG.values()
+            for m in active_catalog().values()
         ],
         # Kunci milik server, jadi statusnya hanya untuk pemilik
         api_keys=await _api_keys() if actor.access_role == "owner" else [],
         embedding=EmbeddingInfo(
-            model=settings.EMBEDDING_MODEL, dimension=settings.EMBEDDING_DIMENSION
+            model=settings.LOCAL_EMBEDDING_MODEL
+            if settings.EMBEDDING_PROVIDER == "local"
+            else settings.EMBEDDING_MODEL,
+            dimension=settings.EMBEDDING_DIMENSION,
         ),
+        local=LocalInfo(
+            base_url=settings.LOCAL_LLM_BASE_URL,
+            model=settings.LOCAL_LLM_MODEL,
+            vision=settings.LOCAL_LLM_VISION,
+            web_search=False,
+        )
+        if local
+        else None,
         usage_today=await usage_today(session, actor.organization_id),
         updated_at=current.updated_at,
     )
@@ -123,7 +137,7 @@ async def update_models(
     session: AsyncSession, actor: CurrentMember, body: ModelUpdate
 ) -> ModelSettings:
     models = body.models.model_dump()
-    if any(model not in CATALOG for model in models.values()):
+    if any(model not in active_catalog() for model in models.values()):
         raise UnprocessableEntityException("Pilih model yang tersedia untuk setiap profil.")
     await budget.save_settings(session, actor.organization_id, models=models)
     return await read_models(session, actor)

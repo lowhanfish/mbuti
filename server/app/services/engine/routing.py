@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Agent, AgentRelation, Task, TaskStep
 from app.services.engine import flow
+from app.services.wa import catatan
+from app.services.wa.gerbang import owner_gate
 
 
 async def outgoing(
@@ -95,6 +97,8 @@ async def route(
     """
     # Persetujuan yang lahir dari penolakan tidak memicu rute penolakan lagi bila ditolak
     origin = {"from_rejection": True} if trigger == "rejected" else {}
+    # Role yang hasilnya harus dilaporkan dulu ke pemiliknya (aturan WhatsApp, bagian 0.3 butir 7)
+    gated = trigger == "complete" and await owner_gate(session, source.agent_id)
     for relation in await outgoing(session, source.agent_id, trigger, skip):
         label = relation.label or relation.relation_type
         if relation.trigger == "on_condition":
@@ -120,8 +124,20 @@ async def route(
                 requested_from=relation.target_member_id,
                 follow_up={"type": "none", **origin},
             )
-        elif relation.requires_approval:
+        elif relation.requires_approval or gated:
             target = await flow.agent_name(session, relation.target_agent_id)
+            owner = await flow.owner_of(session, source.agent_id, task)
+            if await catatan.delegated(session, task.id, owner):
+                # Pemilik sudah berpesan "kerjakan semuanya, saya lihat di akhir"
+                flow.log(
+                    session,
+                    task,
+                    "approval_delegated",
+                    f'Dilanjutkan sesuai pesan pemilik (lihat di akhir): "{label}" ke {target}.',
+                    source.id,
+                )
+                await run_relation(session, task, relation, source)
+                continue
             await flow.request_approval(
                 session,
                 task,

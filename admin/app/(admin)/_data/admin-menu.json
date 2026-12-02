@@ -25,6 +25,8 @@
       { "title": "Persuratan", "path": "/admin/pengaturan/persuratan", "icon": "dot", "children": null },
       { "title": "Model AI", "path": "/admin/pengaturan/model-ai", "icon": "dot", "children": null },
       { "title": "Batas Biaya", "path": "/admin/pengaturan/batas-biaya", "icon": "dot", "children": null },
+      { "title": "WhatsApp", "path": "/admin/pengaturan/whatsapp", "icon": "dot", "children": null },
+      { "title": "Catatan Akuntabilitas", "path": "/admin/pengaturan/akuntabilitas", "icon": "dot", "children": null },
       { "title": "Jejak Audit", "path": "/admin/pengaturan/jejak-audit", "icon": "dot", "children": null }
     ]
   }

@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.exceptions import ConflictException
 from app.models import LlmCall, Organization, OrganizationSettings
 from app.models.base import utcnow
-from app.services.llm.catalog import CATALOG
+from app.services.llm.catalog import active_catalog
 
 SLOTS = ("fast", "balanced", "thorough", "fallback")
 DEFAULT_BUDGET = {
@@ -44,6 +44,8 @@ class MonthUsage:
 
 
 def server_models() -> dict[str, str]:
+    if settings.LLM_PROVIDER == "local":
+        return dict.fromkeys(SLOTS, settings.LOCAL_LLM_MODEL)
     return {
         "fast": settings.LLM_MODEL_FAST,
         "balanced": settings.LLM_MODEL_BALANCED,
@@ -60,7 +62,7 @@ async def read_settings(session: AsyncSession, organization_id: uuid.UUID) -> Ef
         return Effective(models=models, updated_at=organization.created_at, **DEFAULT_BUDGET)
     # Model tersimpan yang sudah dikeluarkan dari katalog kembali ke nilai server
     for slot, model in (row.models or {}).items():
-        if model in CATALOG:
+        if model in active_catalog():
             models[slot] = model
     return Effective(
         models=models,

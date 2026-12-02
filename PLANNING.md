@@ -731,7 +731,8 @@ Rincian per SPJ ada di `hasil/gemini.nilai.json`, keluaran mentah di `hasil/gemi
 
 1. Role hampir selalu menulis **satu temuan saja** per SPJ walau kuncinya punya lebih; kesalahan kedua dan seterusnya
    tidak pernah muncul (SPJ 08 punya dua, ditemukan nol).
-2. **Temuan "daftar hadir hanya paraf" palsu** muncul pada 6 SPJ, termasuk dua yang bersih. Penyebab yang paling
+2. **Temuan "daftar hadir hanya paraf" palsu** muncul pada 6 SPJ (01, 02, 04, 05, 08, 09), termasuk SPJ 01 yang bersih; pada SPJ 02, 04, 08, dan 09 itu bahkan satu-satunya
+   temuan yang ditulis. Penyebab yang paling
    mungkin ada pada bahan, bukan hanya model: tanda tangan pada PDF buatan saya digambar sebagai teks bergaris
    (`~Nama~`), sehingga dibaca sebagai paraf. Ini kelemahan SPJ sintetis, dan tidak bisa dipastikan tanpa uji ulang
    dengan tanda tangan berbentuk gambar.
@@ -753,6 +754,82 @@ Rincian per SPJ ada di `hasil/gemini.nilai.json`, keluaran mentah di `hasil/gemi
 (bertentangan dengan aturan eksperimen). Perbaikan yang masuk akal (tanda tangan berbentuk gambar, format temuan yang
 dipaksa lewat skema, pemeriksaan satu pasal per langkah, model lebih besar) adalah eksperimen baru dengan ambang yang
 sama, dan keputusannya milik pengguna.
+
+#### Tahap 2: persetujuan lewat WhatsApp (E6 diperluas)
+
+Dibangun utuh: halaman data contoh, kontrak, backend, uji. Kontrak: `admin/API_CONTRACT.md` bagian 23.
+
+**Yang dibangun**
+
+- **Nomor dan kode.** Nomor milik anggota, diverifikasi dengan kode enam angka yang dikirim ke nomor itu; satu nomor
+  terverifikasi hanya milik satu anggota; satu nomor boleh dipakai beberapa role (pilihan nomor per role, bawaan
+  nomor pertama pemilik). Tiap `Approval` yang ditujukan ke anggota bernomor membuat permintaan berkode `K014` dengan
+  versi hasil yang diperiksa.
+- **Dua cara mengenali pekerjaan**: balasan (reply) pada pesan MBUTI, dan kode atau tagar (`#SETUJU-K014`,
+  `#REVISI-K014 catatan`, `#TOLAK-K014 alasan`, atau kalimat yang memuat kode).
+- **Ambigu tidak pernah setuju.** Tanpa kode atau balasan, beberapa pekerjaan menunggu, kode asing, kalimat bersyarat,
+  pertanyaan, isyarat bertentangan, balasan dan kode yang berbeda, serta revisi atau tolak tanpa catatan: agen bertanya
+  dengan menyebut pilihan dan pekerjaan ditahan.
+- **Versi**: revisi membuat versi dan kode baru; kode lama dijawab dengan penjelasan (diputuskan, diganti, atau
+  dibatalkan karena tugas dihentikan).
+- **Konfirmasi dan catatan sendiri** (`approval_records`): siapa, nomor, keputusan, kode, versi, jalur, isi pesan, apa
+  yang ditampilkan, kapan. Keputusan lewat aplikasi juga dicatat.
+- **Isi dokumen tidak dikirim**: hanya kode, ringkasan pendek (pertanyaan sistem), dan tautan; untuk alasan yang bisa
+  memuat data aplikasi, ringkasannya umum.
+- **Gerbang pemilik** per role dan **delegasi** ("kerjakan semuanya, saya lihat di akhir", `#SERAHKAN-K014`): relasi
+  berikutnya berjalan tanpa bertanya, dan hasil akhir dilaporkan dulu ke pemilik (`final_review`) sebelum tugas selesai.
+- **Pengingat jarang**: sekali setelah 24 jam, tidak diulang.
+- **Peringatan tanggung jawab** (pop-up di halaman role, per penanggung jawab, per versi teks) dan **catatan unduhan**
+  (hasil tugas, berkas pengetahuan, berkas dari aplikasi).
+- **Kanal bisa diganti**: `mock` (wajib untuk uji, bawaan), `unofficial` (layanan `whatsapp-gateway/`, pustaka Baileys
+  berlisensi MIT, layanan Node terpisah), dan `official` (Cloud API Meta: kirim, verifikasi webhook, tanda tangan
+  HMAC; belum tersambung ke akun).
+
+**Keputusan yang saya ambil sendiri, dan alasannya**
+
+1. *Nomor milik anggota, bukan role*; role hanya memilih nomor milik pemiliknya. Alasan: identitas pengirim harus
+   satu orang agar pesan "sah"; "satu nomor beberapa role" terjadi dengan sendirinya.
+2. *Kode per persetujuan (`K` + nomor urut), versi disertakan*, bukan satu kode per tugas. Alasan: satu tugas bisa
+   punya beberapa persetujuan sekaligus; revisi harus membatalkan persetujuan lama tanpa menyentuh yang lain.
+3. *Pesan dari nomor tak terverifikasi tidak dijawab sama sekali.* Alasan: tidak membocorkan keberadaan sistem dan
+   tidak bisa dipakai membanjiri atau menyelidiki.
+4. *Pembaca maksud berbasis aturan kata, bukan model.* Alasan: keputusan yang mengikat tidak boleh bergantung pada
+   tebakan model; yang tidak jelas menjadi pertanyaan, jadi kesalahan paling jauh berupa pertanyaan tambahan.
+5. *Tanpa kode atau balasan selalu ditanya, bahkan bila hanya satu pekerjaan menunggu.* Alasan: sesuai aturan yang
+   disepakati ("tanpa kode atau balasan" dan "beberapa pekerjaan" sama-sama tidak jelas), dan menutup salah sasaran.
+6. *Pesan keluar dicatat di database dulu, dikirim worker* (penyapu 60 detik); kanal tiruan langsung dianggap
+   terkirim. Alasan: transaksi mesin tidak boleh gagal karena Redis atau WhatsApp, dan pesan tidak hilang.
+7. *Delegasi hanya berlaku untuk satu tugas dan hanya untuk persetujuan meneruskan hasil (`requires_approval`).*
+   Alasan: izin "kerjakan semuanya" tidak boleh meluas ke tindakan lain (mengubah data di aplikasi, eskalasi).
+8. *Pengingat sekali.* Alasan: aturan "jarang, tidak berulang-ulang"; angkanya bisa diubah lewat konfigurasi.
+9. *Peringatan tanggung jawab dicatat tetapi tidak memblokir server*; pop-up di frontend. Alasan: memblokir tugas
+   dari sisi server akan mematahkan jalur terjadwal yang tidak punya layar.
+10. *Catatan persetujuan tidak menyimpan isi dokumen*, hanya teks pesan, tautan, dan sidik jari hasil pada jalur
+    aplikasi. Alasan: catatan audit tidak boleh menjadi salinan data sensitif kedua.
+
+**Teruji.** Backend: 16 tes integrasi (`tests/integration/test_whatsapp.py`: verifikasi nomor; persetujuan lewat kode
+dan lewat balasan; pesan ambigu menahan pekerjaan; **dua pekerjaan bersamaan pada satu nomor**; nomor tak
+terverifikasi; **persetujuan untuk versi lama**; delegasi sampai hasil akhir; gerbang pemilik; tugas dihentikan;
+nomor per role dan berbagi; simulator dan hak akses; pengingat; webhook dan antrean kanal tidak resmi; peringatan
+dan catatan unduhan; keputusan aplikasi tercatat), 23 tes pembaca maksud, 7 tes kanal. Frontend: `tsc`, `eslint`, dan
+`next build` lolos; halaman diperiksa di peramban pada mode data contoh (nomor, aturan role, permintaan, simulator:
+pesan tanpa kode ditanya, `#SETUJU-K014` dicatat).
+
+**Tidak bisa dikerjakan di komputer ini, langkah manualnya ada di README bagian WhatsApp:** menautkan nomor WhatsApp
+sungguhan (memindai QR dari ponsel) untuk kanal tidak resmi; mendaftarkan akun, nomor, dan templat pesan di Meta
+untuk kanal resmi. Kode `whatsapp-gateway/` hanya diperiksa sintaksnya (`node --check`); `npm install` dan sambungan
+ke WhatsApp belum dicoba.
+
+**Belum dikerjakan sengaja:** templat pesan resmi untuk di luar jendela 24 jam; tombol balasan (kanal resmi mendukungnya,
+kode kata menjadi cadangan); persetujuan yang butuh jawaban teks (`app_question`) lewat WhatsApp; ketentuan layanan
+dan aturan internal tertulis; kolom kode WhatsApp di halaman Persetujuan.
+
+#### Tahap 4: bahan wawancara dan harga
+
+Satu berkas: `eksperimen/wawancara_dan_harga.md`. Isinya pertanyaan untuk 3 sampai 5 calon pengguna (masalah
+administrasi yang menumpuk, pekerjaan eks non-ASN, kesediaan menanggung hasil, keberatan terhadap data, alur
+antar-role), lembar catatan, format penilaian hasil yang sebanding dengan definisi eksperimen SPJ, dan pertanyaan
+empat harga untuk lima dan sepuluh role beserta cara membacanya. Wawancaranya sendiri belum dilakukan.
 
 ---
 

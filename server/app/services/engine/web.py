@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models import LlmCall, Organization
 from app.models.base import utcnow
 from app.services.knowledge.search import Chunk
@@ -58,7 +59,8 @@ def public_query(topic: str, role_title: str, private_names: Iterable[str]) -> s
 
 def should_search(enabled: bool, mode: str, query: str, excerpts: list[Chunk]) -> bool:
     """Bila role mengizinkan, tugas tidak mematikannya, dan dokumen kurang atau minta terkini."""
-    if not enabled or mode == "off":
+    # Profil lokal: data tidak boleh keluar, jadi pencarian internet dimatikan
+    if not enabled or mode == "off" or settings.LLM_PROVIDER == "local":
         return False
     weak = not excerpts or max(chunk.score for chunk in excerpts) < WEAK_SCORE
     return weak or bool(FRESH.search(query))

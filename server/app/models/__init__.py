@@ -10,6 +10,16 @@ from app.models.agent import (
     FlowPosition,
     ToolRequest,
 )
+from app.models.akuntabilitas import (
+    ApprovalRecord,
+    DownloadLog,
+    ResponsibilityAck,
+    WaDelegation,
+    WaMessage,
+    WaNumber,
+    WaRequest,
+    WaRoleSetting,
+)
 from app.models.audit import AuditLog
 from app.models.auth import AuthToken, RefreshSession, User, UserTwoFactor
 from app.models.biaya import LlmCall, OrganizationSettings
@@ -50,6 +60,14 @@ __all__ = [
     "AgentRevision",
     "AgentSkill",
     "Approval",
+    "ApprovalRecord",
+    "DownloadLog",
+    "ResponsibilityAck",
+    "WaDelegation",
+    "WaMessage",
+    "WaNumber",
+    "WaRequest",
+    "WaRoleSetting",
     "AuditLog",
     "AuthToken",
     "BrowserRun",

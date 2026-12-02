@@ -26,6 +26,7 @@ celery_app = Celery(
         "app.workers.formation",
         "app.workers.schedule",
         "app.workers.browser",
+        "app.workers.wa",
     ],
 )
 
@@ -63,6 +64,15 @@ celery_app.conf.update(
         "recover-browser-runs": {
             "task": "app.workers.browser.recover_browser_runs",
             "schedule": 300.0,
+        },
+        "send-queued-whatsapp": {
+            "task": "app.workers.wa.send_queued",
+            "schedule": 60.0,
+            "options": {"expires": 55},
+        },
+        "remind-whatsapp-owners": {
+            "task": "app.workers.wa.remind",
+            "schedule": 3600.0,
         },
         "purge-unused-attachments": {
             "task": "app.workers.system.purge_attachments",

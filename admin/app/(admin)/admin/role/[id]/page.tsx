@@ -21,6 +21,7 @@ import TabPembentukan from "./components/TabPembentukan";
 import TabVersi from "./components/TabVersi";
 import TabBrankas from "./components/TabBrankas";
 import TabAplikasi from "./components/TabAplikasi";
+import ResponsibilityNotice from "./components/ResponsibilityNotice";
 import { buttonClasses } from "../../../_components/ui/button-classes";
 import { REVISION_STATUS_LABEL } from "../formation-types";
 
@@ -90,6 +91,7 @@ function RoleDetail() {
 
   return (
     <div className="space-y-5">
+      <ResponsibilityNotice roleId={Role.id} />
       <Link href="/admin/role" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-brand">
         <Icon name="chevron" size={14} className="rotate-90" />
         Semua role

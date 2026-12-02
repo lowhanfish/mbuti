@@ -29,6 +29,7 @@ export type MemberStatus = "active" | "invited" | "disabled";
 export type OrganizationStatus = "pending" | "active" | "suspended";
 import type { MockTwoFactor } from "./two-factor";
 import type { MockVaultAccount } from "./vault";
+import type { MockWaState } from "./wa";
 import type { MockAppNote, MockAppPath, MockBrowserRun } from "./browser";
 
 export interface MockOrganization {
@@ -173,10 +174,12 @@ export interface MockDatabase {
   app_notes: MockAppNote[];
   /** Jalan pintas kerja di aplikasi */
   app_paths: MockAppPath[];
+  /** WhatsApp, catatan persetujuan, unduhan, dan peringatan tanggung jawab */
+  wa?: MockWaState;
 }
 
 /** Naikkan bila bentuk data contoh berubah, agar data lama di peramban diganti. */
-export const MOCK_DB_VERSION = 20;
+export const MOCK_DB_VERSION = 21;
 
 /** Akun demo; tombol "Masuk dengan akun demo" di halaman login memakai nilai ini. */
 export const DEMO_ACCOUNT = {

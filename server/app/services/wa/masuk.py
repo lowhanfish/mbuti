@@ -1,0 +1,225 @@
+"""
+Pesan masuk dari pemilik. Aturan yang dipegang di sini:
+
+- Hanya nomor terverifikasi yang sah; pesan dari nomor lain dicatat dan tidak dijawab.
+- Pekerjaan dikenali dari balasan (reply) pada pesan MBUTI atau dari kode (#SETUJU-K014).
+- Tanpa keduanya, atau maksudnya tidak jelas, agen bertanya dengan menyebut pilihan. Ambigu tidak
+pernah
+  dianggap setuju: pekerjaan ditahan.
+- Persetujuan hanya berlaku untuk versi yang disebut oleh kode itu; versi lama dijawab dengan
+penjelasan.
+"""
+
+import logging
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.exceptions import AppException
+from app.models import Approval, Task, WaDelegation, WaMessage, WaRequest
+from app.services.engine import approvals
+from app.services.wa import outbox, parse, permintaan
+from app.services.wa.channel import Inbound
+
+logger = logging.getLogger("mbuti.wa")
+VERB = {"approved": "menyetujui", "rejected": "menolak", "revise": "meminta revisi"}
+CHOICES = "#SETUJU-{c}  |  #REVISI-{c} <catatan>  |  #TOLAK-{c} <alasan>"
+
+
+async def _label(session: AsyncSession, request: WaRequest) -> str:
+    task = await session.get(Task, request.task_id)
+    return f'{request.code}: "{task.title[:60] if task else "?"}" (versi {request.version})'
+
+
+async def _choices(session: AsyncSession, requests: list[WaRequest]) -> str:
+    if not requests:
+        return "Tidak ada pekerjaan yang menunggu persetujuan Anda saat ini."
+    lines = [f"{i}. {await _label(session, r)}" for i, r in enumerate(requests, 1)]
+    return (
+        f"Pekerjaan mana yang Anda maksud? Ada {len(requests)} yang menunggu:\n"
+        + "\n".join(lines)
+        + "\nBalas (reply) pada pesan pekerjaannya, atau tulis dengan kodenya, mis. "
+        + CHOICES.format(c=requests[0].code)
+    )
+
+
+async def _target(
+    session: AsyncSession, member_id, inbound: Inbound, intent: parse.Intent
+) -> tuple[WaRequest | None, str | None]:
+    """Pekerjaan yang dimaksud, atau penjelasan mengapa belum bisa ditentukan."""
+    by_reply = None
+    if inbound.reply_to_ref:
+        by_reply = await session.scalar(
+            select(WaRequest)
+            .join(WaMessage, WaMessage.request_id == WaRequest.id)
+            .where(
+                WaMessage.provider_ref == inbound.reply_to_ref,
+                WaMessage.direction == "out",
+                WaRequest.member_id == member_id,
+            )
+            .order_by(WaMessage.created_at.desc())
+            .limit(1)
+        )
+    by_code = None
+    if intent.code:
+        by_code = await session.scalar(
+            select(WaRequest).where(WaRequest.code == intent.code, WaRequest.member_id == member_id)
+        )
+        if by_code is None:
+            return None, f"Kode {intent.code} tidak dikenal untuk nomor ini."
+    if by_reply and by_code and by_reply.id != by_code.id:
+        return None, (
+            f"Pesan Anda membalas {by_reply.code} tetapi menyebut {by_code.code}. "
+            "Yang mana yang Anda maksud? Tulis ulang dengan satu kode."
+        )
+    return by_code or by_reply, None
+
+
+async def _explain_closed(session: AsyncSession, request: WaRequest) -> str:
+    if request.status == "superseded":
+        newer = await session.scalar(
+            select(WaRequest)
+            .where(
+                WaRequest.task_id == request.task_id,
+                WaRequest.member_id == request.member_id,
+                WaRequest.agent_id == request.agent_id,
+                WaRequest.status == "open",
+            )
+            .order_by(WaRequest.created_at.desc())
+            .limit(1)
+        )
+        tail = (
+            f" Versi terbaru: {await _label(session, newer)}. Periksa lalu putuskan dengan "
+            + CHOICES.format(c=newer.code)
+            if newer
+            else ""
+        )
+        return (
+            f"{request.code} (versi {request.version}) sudah diganti versi baru; persetujuan untuk "
+            f"versi lama tidak berlaku dan tidak dicatat.{tail}"
+        )
+    if request.status == "decided":
+        approval = await session.get(Approval, request.approval_id)
+        verb = VERB.get(approval.status, "memutuskan") if approval else "memutuskan"
+        return f"{request.code} sudah diputuskan sebelumnya ({verb}). Tidak ada yang diubah."
+    return f"{request.code} sudah tidak berlaku karena pekerjaannya dihentikan."
+
+
+async def handle(
+    sessions: async_sessionmaker[AsyncSession], inbound: Inbound, channel: str
+) -> str | None:
+    """Memproses satu pesan masuk. Mengembalikan balasan yang diantrekan (untuk uji), atau None."""
+    async with sessions() as session:
+        if inbound.provider_ref:
+            seen = await session.scalar(
+                select(WaMessage.id).where(
+                    WaMessage.direction == "in",
+                    WaMessage.provider_ref == inbound.provider_ref,
+                    WaMessage.channel == channel,
+                )
+            )
+            if seen:
+                return None
+        found = await permintaan.owner_of_number(session, inbound.phone)
+        message = WaMessage(
+            organization_id=found[1].organization_id if found else None,
+            direction="in",
+            phone=inbound.phone,
+            body=inbound.text[:2000],
+            channel=channel,
+            status="received",
+            provider_ref=inbound.provider_ref or None,
+            reply_to_ref=inbound.reply_to_ref,
+            outcome="unverified" if not found else None,
+        )
+        session.add(message)
+        # Pesan masuk dicatat lebih dulu agar tetap ada walau pemrosesannya dibatalkan
+        await session.commit()
+        if not found:
+            # Nomor asing tidak dijawab: tidak ada yang dibocorkan dan tidak bisa dipakai membanjiri
+            return None
+        number, member = found
+        organization_id, phone = member.organization_id, number.phone
+        reply, outcome = await _process(session, number, member, inbound)
+        message.outcome = outcome
+        outbox.queue(
+            session, organization_id, phone, reply, reply_to_ref=inbound.provider_ref or None
+        )
+        await session.commit()
+    outbox.trigger_delivery()
+    return reply
+
+
+async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:
+    intent = parse.read(inbound.text)
+    member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
+    request, problem = await _target(session, member_id, inbound, intent)
+    if problem:
+        return problem, "clarify"
+    if request is None:
+        return await _choices(
+            session, await permintaan.open_for_member(session, member_id)
+        ), "clarify"
+    if request.status != "open":
+        return await _explain_closed(session, request), "closed"
+    label = await _label(session, request)
+    if intent.kind == "unknown":
+        return (
+            f"Saya belum yakin maksud Anda untuk {label}. Pekerjaan ditahan dan tidak diteruskan. "
+            f"Tulis salah satu:\n{CHOICES.format(c=request.code)}",
+            "clarify",
+        )
+    decision = "approved" if intent.kind == "delegate" else intent.decision
+    if intent.kind == "delegate":
+        approval = await session.get(Approval, request.approval_id)
+        if approval is None or approval.reason != "requires_approval":
+            return (
+                'Pesan "kerjakan semuanya" hanya berlaku untuk persetujuan meneruskan hasil ke '
+                f"role berikutnya. Untuk {label} tulis {CHOICES.format(c=request.code)}",
+                "clarify",
+            )
+    if decision != "approved" and len(intent.note) < 5:
+        return (
+            f"Mohon sertakan catatannya (minimal 5 karakter) untuk {label}, mis. "
+            f"#{'REVISI' if decision == 'revise' else 'TOLAK'}-{request.code} <catatan Anda>",
+            "clarify",
+        )
+    if intent.kind == "delegate":
+        exists = await session.scalar(
+            select(WaDelegation.id).where(
+                WaDelegation.task_id == request.task_id, WaDelegation.member_id == member.id
+            )
+        )
+        if not exists:
+            # Disimpan bersama keputusannya, agar relasi berikutnya sudah melihatnya
+            session.add(WaDelegation(task_id=request.task_id, member_id=member.id))
+    try:
+        await approvals.apply_decision(
+            session,
+            organization_id,
+            member,
+            request.approval_id,
+            decision,
+            intent.note,
+            channel="whatsapp",
+            message=inbound.text,
+            phone=number_phone,
+        )
+    except AppException as exc:
+        await session.rollback()
+        return f"Belum bisa dicatat untuk {label}: {exc.message}", "refused"
+    if intent.kind == "delegate":
+        return (
+            f"Dicatat: Anda menyetujui {label} dan meminta semuanya dikerjakan dulu. "
+            "Hasil akhirnya "
+            "akan dilaporkan untuk Anda periksa sebelum tugas dinyatakan selesai.",
+            "delegate",
+        )
+    tail = {
+        "approved": "Pekerjaan diteruskan.",
+        "revise": (
+            f'Catatan: "{intent.note[:120]}". Role akan memperbaiki, lalu meminta persetujuan lagi.'
+        ),
+        "rejected": f'Alasan: "{intent.note[:120]}".',
+    }[decision]
+    return f"Dicatat: Anda {VERB[decision]} {label}. {tail}", "decision"

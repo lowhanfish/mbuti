@@ -29,6 +29,7 @@ from app.core.exceptions import (
     UnprocessableEntityException,
     validation_message,
 )
+from app.services import akuntabilitas
 
 
 def image_response(data: bytes) -> Response:
@@ -229,6 +230,7 @@ async def download_version(
     path, mime_type, file_name = await service.version_file(
         session, member.organization_id, document_id, version_id
     )
+    await akuntabilitas.log_download(session, member, "pengetahuan", version_id, file_name)
     return FileResponse(
         path,
         media_type=mime_type,

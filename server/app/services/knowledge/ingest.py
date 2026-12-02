@@ -207,7 +207,9 @@ async def _embed_chunks(
                     organization_id=document.organization_id,
                     kind="vision_ingest",
                     provider=settings.EMBEDDING_PROVIDER,
-                    model=settings.EMBEDDING_MODEL,
+                    model=settings.LOCAL_EMBEDDING_MODEL
+                    if settings.EMBEDDING_PROVIDER == "local"
+                    else settings.EMBEDDING_MODEL,
                     status="ok",
                     cost=0,
                 )

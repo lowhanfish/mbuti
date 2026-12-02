@@ -12,6 +12,8 @@ Rencana lengkap: [PLANNING.md](PLANNING.md). Kontrak API (disetujui): [admin/API
 |---|---|---|
 | [`admin/`](admin/) | Frontend Next.js | Tahap A0–A8 selesai: kerangka, login, organisasi, unit, pengguna, role, pengetahuan, peta relasi, tugas, persetujuan, kantor 3D, dashboard, pengaturan model AI dan batas biaya. Tersambung ke backend (B6) |
 | [`deploy/`](deploy/) | Berkas pemasangan di server | `systemd`, Nginx, dan panduan; belum diuji di server |
+| [`whatsapp-gateway/`](whatsapp-gateway/) | Layanan kecil WhatsApp tidak resmi (Baileys) | Kode ada; belum diuji dengan akun WhatsApp sungguhan (butuh pindai QR) |
+| [`eksperimen/`](eksperimen/) | Eksperimen SPJ sintetis (bahan, kunci, penilai, hasil) | Hasil di PLANNING bagian 0.13 |
 | [`server/`](server/) | Backend FastAPI (venv + uvicorn) | Tahap B0–B5 selesai: auth, organisasi, role, peta relasi, pengetahuan, pengaturan model dan biaya, uji coba role, tugas lintas role, persetujuan, kantor, dashboard, jejak audit, batas laju, dan cadangan |
 
 ## Menjalankan frontend
@@ -179,6 +181,66 @@ ruff check .
 Bila `server/.env` memakai server jauh (mis. Neon), aplikasi dan tes integrasi butuh koneksi internet. Tiap query menempuh jarak ke server itu, jadi pilih wilayah database yang dekat; dengan database di benua lain, halaman butuh beberapa detik untuk terisi dan seluruh tes butuh lebih dari setengah jam.
 
 `pytest tests/unit` berjalan tanpa database. Tes di `tests/integration` butuh PostgreSQL dan Redis, memakai database `mbuti_test` pada server yang sama, serta memasang dan membatalkan migrasi di sana. Jangan menyimpan data apa pun di database uji.
+
+## WhatsApp: persetujuan oleh pemilik role
+
+Pemilik role menyetujui hasil lewat WhatsApp (kode per pekerjaan dan versi, balasan atau tagar, catatan persetujuan
+sendiri). Aturan lengkapnya ada di [kontrak API bagian 23](admin/API_CONTRACT.md). Kanal dipilih dengan
+`WA_CHANNEL` di `server/.env` dan bisa diganti tanpa mengubah logika persetujuan.
+
+**1. Kanal tiruan (bawaan, `WA_CHANNEL=mock`)** tidak butuh akun WhatsApp. Pesan keluar hanya tercatat, dan
+pesan masuk disimulasikan dari **Pengaturan > WhatsApp > Kotak pesan tiruan** (khusus pemilik dan admin).
+
+1. Buka **Pengaturan > WhatsApp**, tambahkan nomor, lalu masukkan kode verifikasi yang muncul di kotak pesan tiruan.
+2. Di halaman yang sama, atur nomor dan "Laporkan dulu ke pemilik" untuk role (nomor harus milik penanggung jawab role).
+3. Buat tugas yang hasilnya menunggu persetujuan pemilik; permintaannya (dengan kode `K014`, dst.) muncul di kotak pesan.
+4. Balas dari kotak pesan: `#SETUJU-K014`, `#REVISI-K014 catatan`, `#TOLAK-K014 alasan`, atau kalimat ("oke, saya setuju K014").
+   Pesan tanpa kode, atau yang tidak jelas, dijawab dengan pertanyaan dan tidak diputuskan.
+
+Catatan persetujuan (siapa, apa, versi, kapan, isi pesan, apa yang ditampilkan) dan catatan unduhan ada di
+**Pengaturan > Catatan Akuntabilitas**.
+
+**2. WhatsApp tidak resmi (`WA_CHANNEL=unofficial`)** memakai layanan kecil di [`whatsapp-gateway/`](whatsapp-gateway/)
+(pustaka Baileys, MIT). Langkah yang **harus dilakukan manusia** karena butuh ponsel: memindai QR.
+
+```bash
+cd whatsapp-gateway
+npm install
+WA_GATEWAY_SECRET=rahasia-panjang BACKEND_URL=http://127.0.0.1:8000 npm start
+```
+
+Pindai QR di terminal lewat WhatsApp > Perangkat tertaut (gunakan nomor khusus uji). Lalu di `server/.env`:
+`WA_CHANNEL=unofficial`, `WA_GATEWAY_URL=http://127.0.0.1:8787`, `WA_GATEWAY_SECRET=` (nilai yang sama), dan nyalakan
+worker serta penjadwal (pesan keluar dikirim worker antrean `default`). Akun tidak resmi bisa diblokir WhatsApp;
+pakai data tidak sensitif.
+
+**3. WhatsApp resmi (`WA_CHANNEL=official`)**, WhatsApp Business Platform (Cloud API Meta), disiapkan lewat
+konfigurasi tetapi **belum tersambung ke akun sungguhan**: isi `WA_CLOUD_PHONE_NUMBER_ID`, `WA_CLOUD_TOKEN`,
+`WA_CLOUD_APP_SECRET`, `WA_CLOUD_VERIFY_TOKEN`, lalu daftarkan webhook `https://<alamat>/api/v1/whatsapp/webhook/official`
+di dasbor Meta. Pesan di luar jendela 24 jam butuh templat yang disetujui Meta (belum dibuat).
+
+Isi dokumen tidak pernah dikirim lewat WhatsApp: hanya kode, ringkasan pendek, dan tautan ke aplikasi.
+
+## Model lokal (rencana pengembangan)
+
+Selain Gemini, MBUTI bisa memakai model di komputer atau server sendiri lewat sambungan gaya OpenAI (Ollama,
+llama.cpp, vLLM): `LLM_PROVIDER=local`, `EMBEDDING_PROVIDER=local`. Ini rencana pengembangan, **bukan klaim** ke calon
+pelanggan. Contoh dengan Ollama:
+
+```bash
+ollama pull qwen3.5:4b
+ollama pull qwen3-embedding:0.6b
+```
+
+Lalu di `server/.env`: `LLM_PROVIDER=local`, `EMBEDDING_PROVIDER=local`, `LOCAL_LLM_MODEL=qwen3.5:4b`. Pada GPU besar
+(mis. RTX 5090, 32 GB) cukup ganti `LOCAL_LLM_MODEL=qwen3.5:27b`. Setelah berganti penyedia embedding, hitung ulang
+vektor dokumen (vektor penyedia berbeda tidak sebanding):
+
+```bash
+python -m scripts.embed_ulang
+```
+
+Pencarian internet dimatikan pada profil lokal. Rincian variabel ada di kontrak API bagian 24.
 
 ## Memasang di server
 

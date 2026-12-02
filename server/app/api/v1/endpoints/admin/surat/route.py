@@ -13,7 +13,7 @@ from app.api.deps import (
     require_access,
     require_manager,
 )
-from app.api.v1.common import ApiResponse
+from app.api.v1.common import ApiResponse, parse_id
 from app.api.v1.endpoints.admin.pengetahuan.route import image_response
 from app.api.v1.endpoints.admin.surat import documents, settings
 from app.api.v1.endpoints.admin.surat.schema import (
@@ -26,6 +26,7 @@ from app.api.v1.endpoints.admin.surat.schema import (
     SheetResultItem,
 )
 from app.core.exceptions import UnprocessableEntityException
+from app.services import akuntabilitas
 from app.services.letters.sample import MAX_SAMPLE_BYTES
 
 documents_router = APIRouter(prefix="/tugas/{task_id}/berkas", tags=["Berkas hasil"])
@@ -94,6 +95,9 @@ async def download(
     session: AsyncSession = Depends(get_db),
 ) -> Response:
     data, media, name = await documents.download(session, member, task_id, result_id, kind)
+    await akuntabilitas.log_download(
+        session, member, "hasil", result_id, name, parse_id(task_id, "")
+    )
     disposition = f"attachment; filename*=UTF-8''{quote(name)}"
     return Response(data, media_type=media, headers={**PRIVATE, "Content-Disposition": disposition})
 

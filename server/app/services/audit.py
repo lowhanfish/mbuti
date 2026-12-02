@@ -186,6 +186,19 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
     ("POST", "/persetujuan/{approval_id}/decide"): Action(
         "persetujuan.putuskan", "Memutuskan persetujuan"
     ),
+    ("POST", "/whatsapp/nomor"): Action("whatsapp.nomor", "Menambah nomor WhatsApp"),
+    ("POST", "/whatsapp/nomor/{number_id}/verifikasi"): Action(
+        "whatsapp.verifikasi", "Memverifikasi nomor WhatsApp"
+    ),
+    ("POST", "/whatsapp/nomor/{number_id}/kirim-ulang"): Action(
+        "whatsapp.kode", "Meminta ulang kode verifikasi WhatsApp"
+    ),
+    ("DELETE", "/whatsapp/nomor/{number_id}"): Action("whatsapp.hapus", "Menghapus nomor WhatsApp"),
+    ("PUT", "/whatsapp/role/{role_id}"): Action("whatsapp.role", "Mengatur WhatsApp role"),
+    ("POST", "/whatsapp/tiruan/masuk"): Action("whatsapp.tiruan", "Mensimulasikan pesan WhatsApp"),
+    ("POST", "/akuntabilitas/role/{role_id}/tanggung-jawab"): Action(
+        "role.tanggung_jawab", "Menerima peringatan tanggung jawab role"
+    ),
 }
 AUTH_ACTIONS = {
     "auth.masuk": "Masuk",

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import AgentRelation, Approval, Membership, Task, TaskStep
 from app.models.base import utcnow
 from app.services.engine import app_work, flow, routing
+from app.services.wa import catatan, permintaan
 
 VERB = {"approved": "menyetujui", "rejected": "menolak", "revise": "meminta revisi"}
 
@@ -42,6 +43,10 @@ async def decide(
     decision: str,
     comment: str,
     member: Membership,
+    *,
+    channel: str = "web",
+    message: str = "",
+    phone: str | None = None,
 ) -> None:
     approval.status = decision
     approval.comment = comment
@@ -49,7 +54,15 @@ async def decide(
     approval.decided_at = utcnow()
     who = await flow.member_name(session, member.id)
     quoted = f': "{comment}"' if comment else "."
-    flow.log(session, task, "approval_decided", f"{who} {VERB[decision]}{quoted}", approval.step_id)
+    via = " lewat WhatsApp" if channel == "whatsapp" else ""
+    flow.log(
+        session, task, "approval_decided", f"{who} {VERB[decision]}{via}{quoted}", approval.step_id
+    )
+    # Catatan audit sendiri: siapa, apa, versi, kapan, isi pesan, dan yang ditampilkan kepadanya
+    await catatan.record_decision(
+        session, task, approval, member, channel=channel, message=message or comment, phone=phone
+    )
+    await permintaan.mark_decided(session, approval.id)
     await session.flush()
 
     follow = approval.follow_up or {}

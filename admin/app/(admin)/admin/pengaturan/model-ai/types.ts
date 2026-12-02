@@ -32,7 +32,9 @@ export interface ApiKeyInfo {
 }
 
 export interface ResponseInterface {
-  provider: "gemini";
+  provider: "gemini" | "local" | "mock";
+  /** Hanya pada penyedia lokal: tidak ada data keluar dan pencarian internet dimatikan */
+  local?: { base_url: string; model: string; vision: boolean; web_search: boolean } | null;
   profiles: ModelProfileSetting[];
   available_models: ModelOption[];
   /** Hanya terisi untuk pemilik */

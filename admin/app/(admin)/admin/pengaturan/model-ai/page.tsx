@@ -18,7 +18,7 @@ export default function PengaturanModelAiPage() {
     <div className="space-y-6">
       <PageHeader
         title="Model AI"
-        description="Pilih model Gemini untuk tiap profil kerja role."
+        description={Settings?.provider === "local" ? "Model lokal di komputer atau server sendiri." : "Pilih model Gemini untuk tiap profil kerja role."}
         badge={!canEdit ? <Badge>Hanya baca</Badge> : undefined}
       />
 
@@ -39,6 +39,21 @@ export default function PengaturanModelAiPage() {
         </div>
       ) : (
         <>
+          {Settings.provider === "local" && Settings.local && (
+            <Card>
+              <div className="p-5 space-y-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <Badge variant="info">Model lokal</Badge>
+                  <span className="font-semibold text-ink">{Settings.local.model}</span>
+                </div>
+                <p className="text-muted">
+                  Dijalankan di {Settings.local.base_url}. Tidak ada data yang dikirim ke layanan luar, dan tidak ada biaya per token. Embedding memakai {Settings.embedding.model} ({Settings.embedding.dimension} dimensi).
+                  Gambar halaman {Settings.local.vision ? "dibaca langsung oleh model" : "tidak dibaca (model hanya teks)"}. Pencarian internet dimatikan pada profil ini.
+                </p>
+                <p className="text-xs text-muted">Rencana pengembangan; bukan layanan yang ditawarkan kepada pelanggan.</p>
+              </div>
+            </Card>
+          )}
           <ModelProfileForm
             key={Settings.updated_at}
             settings={Settings}

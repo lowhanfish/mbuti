@@ -104,6 +104,9 @@ def cost_in_rupiah(
     model_id: str, input_tokens: int, output_tokens: int, day: datetime.date | None = None
 ) -> int:
     """Dibulatkan ke atas. Model di luar katalog dihitung dengan harga tertinggi."""
+    if settings.LLM_PROVIDER == "local":
+        # Berjalan di komputer sendiri: tidak ada tagihan per token
+        return 0
     day = day or datetime.date.today()
     info = CATALOG.get(model_id)
     if info:
@@ -116,3 +119,16 @@ def cost_in_rupiah(
 
 def estimated_step_cost(model_id: str) -> int:
     return cost_in_rupiah(model_id, TYPICAL_INPUT_TOKENS, TYPICAL_OUTPUT_TOKENS)
+
+
+def active_catalog() -> dict[str, ModelInfo]:
+    """Model yang bisa dipilih pada penyedia yang dipakai: katalog Gemini, atau satu model lokal."""
+    if settings.LLM_PROVIDER != "local":
+        return CATALOG
+    local = ModelInfo(
+        settings.LOCAL_LLM_MODEL,
+        f"{settings.LOCAL_LLM_MODEL} (lokal)",
+        "Berjalan di komputer atau server sendiri; tanpa biaya per token.",
+        ((_ALWAYS, 0.0, 0.0),),
+    )
+    return {local.id: local}

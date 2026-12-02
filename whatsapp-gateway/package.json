@@ -1,0 +1,19 @@
+{
+  "name": "mbuti-whatsapp-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Layanan kecil WhatsApp tidak resmi (pustaka Baileys, MIT) untuk uji coba MBUTI. Bukan WhatsApp Business Platform.",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "start": "node index.mjs",
+    "check": "node --check index.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.0",
+    "pino": "^9.0.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

@@ -24,6 +24,7 @@ from app.models.base import utcnow
 from app.models.browser.run import ACTIVE_RUN_STATUSES
 from app.models.tugas.task import OPEN_STATUSES
 from app.services.engine import compose
+from app.services.wa import permintaan as wa_permintaan
 
 RUNNABLE = ("queued", "running")
 
@@ -123,20 +124,21 @@ async def request_approval(
     announce: str | None = None,
 ) -> None:
     """`announce` menggantikan pertanyaannya di linimasa, bila pertanyaan itu tidak untuk semua."""
-    session.add(
-        Approval(
-            task_id=task.id,
-            step_id=step_id,
-            reason=reason,
-            question=question[:1000],
-            requested_from_member_id=requested_from,
-            follow_up=follow_up,
-        )
+    approval = Approval(
+        task_id=task.id,
+        step_id=step_id,
+        reason=reason,
+        question=question[:1000],
+        requested_from_member_id=requested_from,
+        follow_up=follow_up,
     )
+    session.add(approval)
     name = await member_name(session, requested_from)
     detail = announce or question
     log(session, task, "approval_requested", f"Menunggu keputusan {name}: {detail}", step_id)
     await session.flush()
+    # Pemilik dikabari lewat WhatsApp bila punya nomor terverifikasi (kode, ringkasan, tautan)
+    await wa_permintaan.on_approval_created(session, task, approval)
 
 
 async def pending_approvals(session: AsyncSession, task: Task) -> list[Approval]:
@@ -164,6 +166,7 @@ async def close_approvals(session: AsyncSession, task: Task, comment: str) -> No
         approval.status = "rejected"
         approval.comment = comment
         approval.decided_at = utcnow()
+    await wa_permintaan.cancel_for_task(session, task.id)
 
 
 async def halt(
@@ -253,6 +256,51 @@ async def _ask_about_composed(session: AsyncSession, task: Task) -> bool:
     return asked
 
 
+async def _request_final_review(session: AsyncSession, task: Task) -> bool:
+    """
+    Pemilik yang berpesan "kerjakan semuanya, saya lihat di akhir" meninjau hasil akhirnya dulu
+    sebelum tugas dinyatakan selesai. Mengembalikan True bila permintaan baru dibuat.
+    """
+    from app.models import WaDelegation
+
+    members = list(
+        await session.scalars(select(WaDelegation.member_id).where(WaDelegation.task_id == task.id))
+    )
+    last = await session.scalar(
+        select(TaskStep)
+        .where(TaskStep.task_id == task.id, TaskStep.status == "done")
+        .order_by(TaskStep.seq.desc())
+        .limit(1)
+    )
+    if not members or last is None:
+        return False
+    created = False
+    for member_id in members:
+        asked = await session.scalar(
+            select(Approval.id)
+            .where(
+                Approval.task_id == task.id,
+                Approval.reason == "final_review",
+                Approval.requested_from_member_id == member_id,
+                Approval.step_id == last.id,
+            )
+            .limit(1)
+        )
+        if asked:
+            continue
+        await request_approval(
+            session,
+            task,
+            step_id=last.id,
+            reason="final_review",
+            question=f'Hasil akhir "{task.title}" siap Anda tinjau.',
+            requested_from=member_id,
+            follow_up={"type": "none"},
+        )
+        created = True
+    return created
+
+
 async def settle(session: AsyncSession, task: Task) -> None:
     """Tentukan keadaan tugas yang masih terbuka: berjalan, menunggu manusia, atau selesai."""
     if task.status not in OPEN_STATUSES:
@@ -268,6 +316,8 @@ async def settle(session: AsyncSession, task: Task) -> None:
         ):
             task.status = "running"
     elif await pending_approvals(session, task) or await _ask_about_composed(session, task):
+        task.status = "waiting_approval"
+    elif await _request_final_review(session, task):
         task.status = "waiting_approval"
     else:
         # Langkah yang masih ditahan tanpa izin tertunda tidak akan pernah jalan

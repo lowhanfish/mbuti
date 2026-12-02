@@ -80,4 +80,10 @@ class MockEmbedding:
 
 @lru_cache
 def get_embedding_provider() -> EmbeddingProvider:
-    return MockEmbedding() if settings.EMBEDDING_PROVIDER == "mock" else GeminiEmbedding()
+    if settings.EMBEDDING_PROVIDER == "mock":
+        return MockEmbedding()
+    if settings.EMBEDDING_PROVIDER == "local":
+        from app.services.llm.local import LocalEmbedding  # noqa: PLC0415
+
+        return LocalEmbedding()
+    return GeminiEmbedding()

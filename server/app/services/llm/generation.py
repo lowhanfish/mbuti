@@ -435,4 +435,10 @@ def _mock_format(user: str) -> dict:
 
 @lru_cache
 def get_llm_provider() -> LlmProvider:
-    return MockLlm() if settings.LLM_PROVIDER == "mock" else GeminiLlm()
+    if settings.LLM_PROVIDER == "mock":
+        return MockLlm()
+    if settings.LLM_PROVIDER == "local":
+        from app.services.llm.local import LocalLlm  # noqa: PLC0415 - menghindari impor melingkar
+
+        return LocalLlm()
+    return GeminiLlm()

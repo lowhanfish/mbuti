@@ -165,8 +165,22 @@ class Settings(BaseSettings):
     # Lama sebuah kunci diistirahatkan setelah kena batas permintaan
     GEMINI_KEY_COOLDOWN_SECONDS: int = 60
     # "mock" menghitung vektor sendiri tanpa memanggil layanan luar (untuk pengujian)
-    EMBEDDING_PROVIDER: Literal["gemini", "mock"] = "gemini"
-    LLM_PROVIDER: Literal["gemini", "mock"] = "gemini"
+    EMBEDDING_PROVIDER: Literal["gemini", "local", "mock"] = "gemini"
+    LLM_PROVIDER: Literal["gemini", "local", "mock"] = "gemini"
+    # Model lokal (LLM_PROVIDER=local, EMBEDDING_PROVIDER=local): sambungan gaya OpenAI ke Ollama,
+    # llama.cpp, atau vLLM. Data tidak keluar dari komputer atau server sendiri.
+    LOCAL_LLM_BASE_URL: str = "http://127.0.0.1:11434/v1"
+    LOCAL_LLM_API_KEY: SecretStr = Field(default=SecretStr(""))
+    LOCAL_LLM_MODEL: str = "qwen3.5:4b"
+    # Model multimodal menerima gambar halaman; matikan bila modelnya hanya teks
+    LOCAL_LLM_VISION: bool = True
+    # "none" mematikan mode berpikir agar cepat; kosongkan bila server tidak mengenalnya
+    LOCAL_LLM_REASONING_EFFORT: str = "none"
+    LOCAL_LLM_TIMEOUT_SECONDS: int = 900
+    LOCAL_LLM_MAX_TOKENS: int = 4096
+    LOCAL_EMBEDDING_MODEL: str = "qwen3-embedding:0.6b"
+    # Kosong berarti memakai LOCAL_LLM_BASE_URL
+    LOCAL_EMBEDDING_BASE_URL: str = ""
     # Model bawaan tiap profil; organisasi bisa menggantinya di Pengaturan > Model AI.
     # Dipilih dari yang menjawab dengan kunci tier gratis pada 26 November 2026. Cadangan harus
     # berbeda dari model seimbang, kalau tidak profil itu tidak punya pengganti.
@@ -205,6 +219,29 @@ class Settings(BaseSettings):
     WEB_SEARCH_BACKENDS: str = "yahoo,auto"
     WEB_SEARCH_PROVIDER_FALLBACK: bool = True
     WEB_SEARCH_TIMEOUT_SECONDS: int = 25
+    # ==========================
+    # WHATSAPP (persetujuan oleh pemilik role)
+    # ==========================
+    # mock: kanal tiruan untuk uji; unofficial: layanan kecil berpustaka Baileys (`whatsapp-
+    # gateway/`);
+    # official: WhatsApp Business Platform (Cloud API)
+    WA_CHANNEL: Literal["mock", "unofficial", "official"] = "mock"
+    WA_DEFAULT_COUNTRY_CODE: str = "62"
+    WA_VERIFY_TTL_MINUTES: int = 10
+    WA_VERIFY_MAX_ATTEMPTS: int = 5
+    # Pengingat ke pemilik jarang saja: sekali setelah sekian jam, tidak diulang
+    WA_REMIND_AFTER_HOURS: int = 24
+    WA_MAX_REMINDERS: int = 1
+    # Layanan tidak resmi: alamat dan rahasia bersama (header X-Gateway-Secret, dua arah)
+    WA_GATEWAY_URL: str = "http://127.0.0.1:8787"
+    WA_GATEWAY_SECRET: SecretStr = Field(default=SecretStr(""))
+    # Jalur resmi (Cloud API Meta); belum tersambung ke akun sungguhan
+    WA_CLOUD_API_VERSION: str = "v21.0"
+    WA_CLOUD_PHONE_NUMBER_ID: str = ""
+    WA_CLOUD_TOKEN: SecretStr = Field(default=SecretStr(""))
+    WA_CLOUD_APP_SECRET: SecretStr = Field(default=SecretStr(""))
+    WA_CLOUD_VERIFY_TOKEN: SecretStr = Field(default=SecretStr(""))
+
     # Surat dan berkas hasil (E3a); kosong berarti `soffice` dicari otomatis
     LIBREOFFICE_PATH: str = ""
     DOCUMENT_CONVERT_TIMEOUT_SECONDS: int = 60

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentMember, get_current_member, get_db
 from app.api.v1.common import ApiResponse
 from app.api.v1.endpoints.admin.kerja_aplikasi import schema, service
+from app.services import akuntabilitas
 from app.workers.browser import execute_browser_run
 
 logger = logging.getLogger("mbuti.kerja_aplikasi")
@@ -148,6 +149,7 @@ async def run_file(
     session: AsyncSession = Depends(get_db),
 ) -> FileResponse:
     path, name, media = await service.run_file(session, member, run_id, file_id)
+    await akuntabilitas.log_download(session, member, "aplikasi", file_id, name)
     # Selalu diunduh, tidak pernah ditampilkan sebagai halaman
     return FileResponse(
         path,

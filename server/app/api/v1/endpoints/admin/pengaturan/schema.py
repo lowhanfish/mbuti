@@ -41,8 +41,18 @@ class EmbeddingInfo(BaseModel):
     dimension: int
 
 
+class LocalInfo(BaseModel):
+    """Model lokal yang dipakai: tidak ada data keluar, pencarian internet dimatikan."""
+
+    base_url: str
+    model: str
+    vision: bool
+    web_search: bool
+
+
 class ModelSettings(BaseModel):
     provider: str = "gemini"
+    local: LocalInfo | None = None
     profiles: list[ModelProfile]
     available_models: list[ModelOption]
     api_keys: list[ApiKeyInfo]

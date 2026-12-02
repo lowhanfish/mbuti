@@ -1035,7 +1035,8 @@ export interface ApiKeyInfo {
 }
 
 export interface ResponseInterface {
-  provider: "gemini";
+  provider: "gemini" | "local" | "mock";
+  local?: { base_url: string; model: string; vision: boolean; web_search: boolean } | null;
   profiles: ModelProfileSetting[];
   available_models: ModelOption[];
   /** Hanya terisi untuk pemilik */
@@ -3189,3 +3190,130 @@ Berkas yang keluar dari aplikasi selama bekerja diterima program dan dilampirkan
 - Tidak disimpan: putaran yang bertanya tentang data atau karena buntu, yang berkasnya tidak cocok, yang bahannya dari
   role lain atau pengerjaan ulang, dan yang ditelusuri ulang sesudah mengirim. Isian yang tidak tertulis persis di
   perintah (disusun role atau berasal dari jawaban) tidak ikut: jalan pintas berhenti sebelum isian itu.
+
+## 23. Persetujuan lewat WhatsApp dan catatan akuntabilitas
+
+Pemilik role menyetujui hasil lewat WhatsApp. Kanal bisa diganti (`WA_CHANNEL`): `mock` (bawaan, untuk uji),
+`unofficial` (layanan kecil `whatsapp-gateway/`, pustaka Baileys), dan `official` (WhatsApp Business Platform).
+Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
+
+### 23.1 Aturan
+
+- Setiap role punya satu pemilik manusia (`owner_member_id`) dan boleh punya nomor. Nomor dimiliki anggota; satu
+  nomor boleh dipakai beberapa role. Pesan hanya sah dari nomor **terverifikasi** (kode enam angka dikirim ke nomor
+  itu, berlaku 10 menit, paling banyak 5 percobaan). Satu nomor terverifikasi hanya milik satu anggota. Pesan dari
+  nomor lain dicatat (`outcome: unverified`) dan **tidak dijawab**.
+- Tiap `Approval` yang ditujukan ke anggota bernomor terverifikasi membuat satu `WaRequest` dengan **kode unik**
+  `K` + nomor urut (`K014`) dan **versi** (nomor percobaan hasil yang diperiksa). Alasan yang bisa diputuskan:
+  `requires_approval`, `escalate`, `final_review`, `app`, `run_consult`, `composed`, `max_revisions`. Alasan lain
+  (mis. `app_question`) hanya diberi tahu tanpa kode.
+- **Isi dokumen tidak dikirim lewat WhatsApp**: hanya kode, ringkasan pendek (pertanyaan sistem, bukan isi), dan
+  tautan `/admin/persetujuan?id=…`. Untuk alasan yang rinciannya bisa memuat data aplikasi, ringkasannya umum.
+- Pekerjaan dikenali dari **balasan (reply)** pada pesan MBUTI atau dari **kode**: `#SETUJU-K014`,
+  `#REVISI-K014 <catatan>`, `#TOLAK-K014 <alasan>`, atau kalimat yang memuat kodenya ("oke, saya setuju K014").
+- **Ambigu tidak pernah dianggap setuju.** Tanpa kode atau balasan, beberapa pekerjaan menunggu, kode tidak dikenal,
+  balasan dan kode saling bertentangan, kalimat bersyarat ("setuju tapi…"), pertanyaan, isyarat bertentangan, atau
+  revisi dan tolak tanpa catatan (minimal 5 karakter): agen bertanya ringkas dengan menyebut pilihan, dan
+  pekerjaan ditahan.
+- **Versi**: persetujuan hanya berlaku untuk versi pada kodenya. Revisi membuat versi baru dengan kode baru; permintaan
+  lama pada role dan pekerjaan yang sama menjadi `superseded` dan dijawab dengan penjelasan beserta kode terbaru.
+  Permintaan juga menjadi `cancelled` bila tugasnya dihentikan, dan `decided` setelah diputuskan (di aplikasi atau
+  WhatsApp).
+- Sesudah menerima keputusan, sistem membalas ("Dicatat: Anda menyetujui X versi N") dan menulis **catatan
+  persetujuan** (`ApprovalRecord`): siapa, nomor, keputusan, kode, versi, jalur, isi pesan, apa yang ditampilkan
+  kepadanya (`shown`), dan waktu. Keputusan lewat aplikasi juga dicatat (`channel: web`, `shown` memuat pertanyaan
+  dan sidik jari hasil).
+- **Gerbang pemilik** (`owner_gate` per role): hasil role dilaporkan dulu ke pemiliknya; relasi berikutnya (periksa,
+  serahkan) baru berjalan setelah setuju, walau relasinya tidak meminta izin sendiri.
+- **Delegasi**: pesan "kerjakan semuanya, saya lihat di akhir" (atau `#SERAHKAN-K014`) pada persetujuan
+  `requires_approval` menyetujuinya, mencatat delegasi untuk tugas itu, dan relasi berikutnya yang digerbangi
+  pemilik yang sama berjalan tanpa bertanya (linimasa: `approval_delegated`). Saat tugas akan selesai, pemilik
+  menerima permintaan `final_review` untuk hasil akhir; tugas baru selesai setelah ia setuju.
+- **Pengingat** jarang: sekali, `WA_REMIND_AFTER_HOURS` (bawaan 24) setelah permintaan dikirim, tidak diulang
+  (`WA_MAX_REMINDERS`).
+- **Peringatan tanggung jawab**: penanggung jawab role menerima peringatan (pop-up di halaman role) sekali per versi
+  teks; penerimaannya dicatat. **Unduhan berkas** (hasil tugas, berkas pengetahuan, berkas dari aplikasi) dicatat:
+  siapa, apa, kapan.
+
+### 23.2 Endpoint WhatsApp
+
+| Method | Path | Hak akses | Isi |
+|---|---|---|---|
+| GET | `/admin/whatsapp` | Semua | `Summary`: kanal, `simulator`, nomor (milik sendiri; pengelola melihat semua), aturan role, jumlah permintaan terbuka |
+| POST | `/admin/whatsapp/nomor` | Bukan pemantau | `{phone, label?}` → `NumberItem` (201); kode verifikasi dikirim ke nomor itu |
+| POST | `/admin/whatsapp/nomor/{id}/verifikasi` | Pemilik nomor | `{code}` → `NumberItem` terverifikasi |
+| POST | `/admin/whatsapp/nomor/{id}/kirim-ulang` | Pemilik nomor | Kode baru |
+| DELETE | `/admin/whatsapp/nomor/{id}` | Pemilik nomor | Hapus |
+| PUT | `/admin/whatsapp/role/{role_id}` | Admin+ atau penanggung jawab role | `{number_id: string \| null, owner_gate: boolean}`; nomor harus terverifikasi dan milik penanggung jawab |
+| GET | `/admin/whatsapp/permintaan?status=open\|decided\|superseded\|cancelled\|all` | Semua (pengelola: semua; lainnya: miliknya) | `RequestItem[]` |
+| GET | `/admin/whatsapp/pesan` | Admin+ | `MessageItem[]` (100 terakhir, masuk dan keluar) |
+| POST | `/admin/whatsapp/tiruan/masuk` | Admin+, hanya `WA_CHANNEL=mock` dan bukan produksi | `{phone, text, reply_to_ref?}` → `{reply, handled}`; meniru pesan masuk lewat jalur baca yang sama |
+
+Webhook tanpa cookie (diperiksa tanda tangan atau rahasia; hanya kanal yang sedang dipakai, selain itu 404):
+
+| Method | Path | Kanal |
+|---|---|---|
+| POST | `/whatsapp/webhook/unofficial` | Layanan Baileys; header `X-Gateway-Secret` = `WA_GATEWAY_SECRET`; isi `{from, text, id, replyTo?}` |
+| GET | `/whatsapp/webhook/official` | Verifikasi Meta (`hub.mode`, `hub.verify_token`, `hub.challenge`) |
+| POST | `/whatsapp/webhook/official` | Cloud API; header `X-Hub-Signature-256` (HMAC SHA-256 dengan `WA_CLOUD_APP_SECRET`) |
+
+```ts
+interface NumberItem { id: string; member_id: string; member_name: string; phone: string; label: string;
+  status: "pending" | "verified"; verified_at: string | null; is_mine: boolean }
+interface RoleRule { agent_id: string; agent_name: string; agent_title: string; owner_member_id: string | null;
+  owner_name: string | null; number_id: string | null; number_phone: string | null; owner_gate: boolean; can_edit: boolean }
+interface RequestItem { id: string; approval_id: string; code: string; task_id: string; task_title: string;
+  agent_name: string; member_name: string; version: number;
+  status: "open" | "decided" | "superseded" | "cancelled"; reminders: number; created_at: string; decided_at: string | null }
+interface MessageItem { id: string; direction: "in" | "out"; phone: string; body: string; status: string;
+  outcome: string | null; provider_ref: string | null; request_code: string | null; created_at: string }
+```
+
+### 23.3 Endpoint akuntabilitas
+
+| Method | Path | Hak akses | Isi |
+|---|---|---|---|
+| GET | `/admin/akuntabilitas/persetujuan` | Semua (pengelola: semua; lainnya: miliknya) | `RecordItem[]`: `{id, task_id, task_title, member_name, phone, decision, code, version, channel: "whatsapp" \| "web", message, shown, decided_at}` |
+| GET | `/admin/akuntabilitas/unduhan` | Admin+ | `DownloadItem[]`: `{id, member_name, kind: "hasil" \| "pengetahuan" \| "aplikasi", file_name, task_id, created_at}` |
+| GET | `/admin/akuntabilitas/role/{role_id}/tanggung-jawab` | Semua | `{role_name, text, required, accepted}`; `required` hanya untuk penanggung jawab role |
+| POST | `/admin/akuntabilitas/role/{role_id}/tanggung-jawab` | Semua | Mencatat penerimaan; hasil sama dengan GET |
+
+### 23.4 Pengaturan
+
+`WA_CHANNEL`, `WA_DEFAULT_COUNTRY_CODE` (62), `WA_VERIFY_TTL_MINUTES`, `WA_VERIFY_MAX_ATTEMPTS`,
+`WA_REMIND_AFTER_HOURS`, `WA_MAX_REMINDERS`, `WA_GATEWAY_URL`, `WA_GATEWAY_SECRET`, `WA_CLOUD_API_VERSION`,
+`WA_CLOUD_PHONE_NUMBER_ID`, `WA_CLOUD_TOKEN`, `WA_CLOUD_APP_SECRET`, `WA_CLOUD_VERIFY_TOKEN`. Pesan keluar dicatat
+di database lebih dulu lalu dikirim worker (antrean `default`, penyapu tiap 60 detik); kanal `mock` langsung
+menganggapnya terkirim. Tabel baru: `wa_numbers`, `wa_role_settings`, `wa_requests`, `wa_messages`, `wa_delegations`,
+`approval_records`, `download_logs`, `responsibility_acks`.
+
+## 24. Model lokal
+
+`LLM_PROVIDER` dan `EMBEDDING_PROVIDER` menerima `local` selain `gemini` dan `mock`. Sambungan gaya OpenAI
+(`/v1/chat/completions`, `/v1/embeddings`) ke Ollama, llama.cpp `llama-server`, atau vLLM.
+
+| Variabel | Bawaan | Arti |
+|---|---|---|
+| `LOCAL_LLM_BASE_URL` | `http://127.0.0.1:11434/v1` | Alamat server model |
+| `LOCAL_LLM_API_KEY` | kosong | Bila servernya meminta |
+| `LOCAL_LLM_MODEL` | `qwen3.5:4b` | Model yang dimuat; menggantikan semua profil (cepat, seimbang, teliti, cadangan) |
+| `LOCAL_LLM_VISION` | `true` | Gambar halaman dikirim ke model (butuh model multimodal) |
+| `LOCAL_LLM_REASONING_EFFORT` | `none` | Mematikan mode berpikir; kosongkan bila servernya tidak mengenal parameter ini |
+| `LOCAL_LLM_TIMEOUT_SECONDS` | 900 | |
+| `LOCAL_LLM_MAX_TOKENS` | 4096 | |
+| `LOCAL_EMBEDDING_MODEL` | `qwen3-embedding:0.6b` | Model embedding open source |
+| `LOCAL_EMBEDDING_BASE_URL` | kosong | Bila servernya lain; kosong = `LOCAL_LLM_BASE_URL` |
+
+- **Bentuk jawaban**: skema JSON dikirim sebagai `response_format: json_schema`; bila servernya menolak (400), diulang
+  dengan `json_object` dan skemanya dijaga di petunjuk sistem. Blok `<think>` dan pembungkus kode dibuang.
+- **Embedding**: dimensi skema tetap 768. Model yang lebih lebar (Qwen3-Embedding 1024) dipotong ke 768 lalu
+  dinormalkan (embedding Matryoshka mengizinkannya); model yang lebih sempit ditolak. **Vektor penyedia berbeda tidak
+  sebanding**: setelah berganti penyedia embedding, jalankan `python -m scripts.embed_ulang` agar seluruh potongan
+  dokumen dihitung ulang sebelum dipakai mencari.
+- **Halaman bergambar**: jawaban role menerima gambarnya langsung (model multimodal). Untuk embedding, model
+  multimodal menyalin teks halaman lebih dulu, lalu teksnya yang di-embedding (model embedding teks tidak bisa
+  menerima gambar). Tanpa `LOCAL_LLM_VISION`, hanya keterangan halaman yang di-embedding.
+- **Pencarian internet dimatikan** pada profil lokal (`should_search` selalu salah, `search` menolak): data tidak
+  boleh keluar.
+- **Biaya** model lokal dihitung nol rupiah; Pengaturan > Model AI menampilkan satu model lokal dan keterangannya
+  (`provider: "local"`, `local: {base_url, model, vision, web_search}` pada `ModelSettings`).
