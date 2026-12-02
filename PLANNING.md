@@ -222,6 +222,180 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 | Data instansi dikirim ke layanan AI luar | Izin atasan, aturan data, dan tier berbayar sebelum dokumen sungguhan |
 | Melanjutkan karena sudah terlanjur menyukai ide | Ambang dikunci sebelum uji; keputusan dari bukti |
 
+### 0.9 Alasan di balik tiap keputusan
+
+Dicatat agar bisa dibaca ulang, misalnya saat wawancara. Tiap butir: **keputusan**, **alasan**, dan **asal alasan**
+(*Pengguna* = disampaikan pengguna; *Claude* = penalaran Claude yang disetujui atau belum dibantah; *GPT* = dari
+sanggahan GPT; *tersirat* = disimpulkan, belum dikonfirmasi pengguna). Jujur soal kelemahan juga bagian dari alasan.
+
+#### A. Strategi
+
+**1. Kenapa MBUTI tidak dibatalkan, padahal GPT menyarankannya?**
+- Argumen GPT terlalu umum: "bisa dibangun dengan Claude" berlaku untuk hampir semua SaaS dan tidak otomatis berarti
+  pelanggan mau atau mampu membangunnya sendiri. *Claude*
+- GPT melompat dari "belum terbukti" ke "tidak layak". Belum terbukti artinya belum diuji. *Claude*
+- Gagasan memang lahir tanpa bukti. Konsep dinilai dulu lewat argumen; bukti dibutuhkan untuk keputusan investasi
+  besar, bukan agar ide boleh ada. *Pengguna*
+
+**2. Kenapa juga tidak diteruskan seperti rencana semula?**
+- Keunggulan MBUTI masih klaim, belum bukti. Pesaingnya bukan hanya Claude, tetapi vendor aplikasi pemerintahan,
+  platform alur kerja, dan pengembang khusus. *GPT, diterima Claude*
+- Model yang dipakai sama dengan Claude, dan skill di Claude sudah menutup peran, SOP, dan otomasi. *Claude*
+- Karena itu jalan tengahnya **ditahan**, bukan dihentikan dan bukan dilanjutkan penuh. *GPT dan Claude*
+
+**3. Kenapa tidak dirilis dan tidak mengklaim akan banyak dipakai?**
+- Belum ada bukti ada yang membutuhkan; klaim tanpa bukti merugikan. *Pengguna ("jangan dulu kau klaim")*
+- Biaya SaaS (multi-tenant, penagihan, dukungan, pemeliharaan) besar dan belum terjustifikasi. *GPT*
+- Risiko pemeliharaan (bergantung pada satu orang dan WhatsApp tidak resmi) lebih bisa ditanggung bila hanya
+  dipakai sendiri. *Pengguna ("saya juga khawatirkan masalah itu")*
+
+**4. Kenapa sistem tetap dinamis dan tidak dikunci ke akun Diskominfo?**
+- Supaya bila kelak ada organisasi lain tidak perlu merombak dasar. *Pengguna*
+- Tidak dibuka untuk umum karena memang tidak dirilis; pembatasan cukup dengan tidak membuka aksesnya. *Claude*
+
+**5. Kenapa alat kantor Diskominfo menjadi jalur cadangan bila SaaS tidak terbukti?**
+- Pelanggannya diri sendiri, jadi tidak perlu bukti kesediaan membayar. *Claude*
+- Instansi biasanya sudah punya server, sehingga keberatan "sewa server hanya untuk menyimpan aplikasi Anthropic"
+  hampir hilang; biaya API Claude tetap dibayar dengan cara apa pun. *Pengguna (keberatan), Claude (jawaban)*
+- Kegagalan murah, dan pengguna pertama sekaligus pembuatnya. *Claude*
+
+**6. Kenapa poin utamanya akuntabilitas, bukan integrasi atau kepintaran agen?**
+- Kepintaran sama dengan Claude. Yang **tidak** diberikan Claude dengan skill: hak akses yang benar-benar dikunci,
+  persetujuan berjenjang yang tidak bisa dilompati, jejak audit resmi, dan data bersama banyak pengguna. Skill
+  mengatur cara AI bekerja; kontrol dan audit mengatur siapa boleh berbuat apa dan bagaimana dibuktikan. *Claude*
+- Di instansi, pertanyaan "siapa penanggung jawab saat ada kesalahan" paling menentukan. *Pengguna*
+- Integrasi hanya salah satu kelebihan, bukan alasan utama. *Pengguna*
+
+**7. Kenapa kasus ujinya pemeriksaan SPJ?**
+- Hasilnya terukur (waktu, kesalahan tertangkap, dokumen dikembalikan). *Claude*
+- Alurnya berjenjang dan nyata (PPTK, bendahara, PPK, verifikator) sehingga cocok dengan peran dan persetujuan. *Claude*
+- Aturannya tertulis, sehingga hasil bisa dicocokkan dan dipertanggungjawabkan. *Claude*
+- GPT sendiri memberi contoh ini, jadi mudah menjadi titik temu. *Claude*
+- Hanya kasus uji; boleh diganti bila akses data dan narasumber kasus lain lebih mudah. *Claude*
+
+**8. Kenapa eksperimen dulu sebelum membangun lebih jauh, dan kenapa ambangnya dikunci sebelum uji?**
+- Investasi besar butuh bukti, dan ujinya murah (memakai Claude biasa, tanpa kode baru). *Claude dan GPT*
+- Tanpa ambang yang dikunci lebih dulu, siapa pun bisa menafsirkan hasil sesuai posisinya. *Claude, ditegaskan GPT*
+- Sepuluh SPJ hanya menunjukkan arah, bukan akurasi statistik. *GPT*
+
+**9. Kenapa masalah, solusi AI, pembeli, dan wadah dinilai terpisah?**
+- Bukti di satu lapis tidak membuktikan lapis lain: solusi AI yang bekerja dan ada yang mau membayar belum berarti
+  MBUTI wadah yang tepat; bisa jadi aplikasi kecil atau Claude dengan skill sudah cukup. *GPT*
+
+#### B. Rancangan konsep
+
+**10. Kenapa satu role dipegang satu penanggung jawab manusia?**
+- Kesalahan bisa ditelusuri ke orang yang memegang role. *Pengguna*
+- Bukan satu orang mengelola seluruh kantor, melainkan satu orang mengelola satu role; bebannya tersebar sesuai
+  jabatan sebenarnya. *Pengguna*
+- Role dihubungkan ke pejabat nyata (mis. Kasubag Kepegawaian) agar AI bisa bertanya ke orang yang tepat dan
+  jawabannya pasti. *Pengguna*
+
+**11. Kenapa organisasi yang menyewa dan pejabat ikut dengan sukarela, bukan sewa perorangan?**
+- Organisasi menyewa satu platform dan memakai berapa jabatan yang diperlukan (1 sampai banyak), sehingga bisa mulai
+  kecil. *Pengguna*
+- Sukarela per role supaya tidak ada yang dipaksa menanggung kerja AI; mau atau tidaknya pemilik role memang
+  keputusan pemilik. *Pengguna*
+- Alasan memilih sewa organisasi dibanding perorangan: kontrak, data, dan tanggung jawab melekat pada organisasi.
+  *tersirat*
+
+**12. Kenapa hasil dilaporkan dulu ke pemilik role sebelum lanjut ke role berikutnya?**
+- Pemilik memeriksa sebelum diteruskan, sehingga kesalahan tidak menjalar ke role berikutnya. *Claude*
+- Persetujuan itulah yang mengikat tanggung jawab dan menjadi bukti. *Pengguna dan Claude*
+
+**13. Kenapa menunggu pemilik role bukan hambatan?**
+- Untuk dokumen, pemeriksaan manusia memang fungsi yang diinginkan, berbeda dengan pemrograman yang lambat bila
+  tiap langkah ditanyakan. *Pengguna*
+- Pemilik bisa mendelegasikan "kerjakan semuanya, saya lihat hasilnya di akhir", sehingga agen tidak berhenti di
+  tengah. *Pengguna*
+
+**14. Kenapa agen hanya bertanya ketika data tidak ada di role atau dokumennya?**
+- Agar pemilik tidak terus diganggu dan agen tidak menebak. *Pengguna*
+- Kelemahannya: data yang ada tetapi ambigu atau bertentangan lolos tanpa pertanyaan. Karena itu ada **usulan**
+  pemicu tambahan (data bertentangan, tindakan berdampak besar atau tidak bisa dibatalkan, keyakinan rendah). *Claude*
+
+**15. Kenapa memakai WhatsApp sebagai kanal?**
+- Pegawai sudah memakainya; tidak perlu belajar aplikasi baru, dan pemilik bisa menjawab dari ponsel. *Pengguna (tersirat)*
+- Ketika ada kendala atau pertanyaan teknis, agen langsung bertanya ke orang nyata dan mendapat jawaban pasti. *Pengguna*
+
+**16. Kenapa WhatsApp harus meminta konfirmasi dulu sebelum pekerjaan diteruskan?**
+- Konfirmasi adalah titik tanggung jawab: tanpa pernyataan eksplisit dari pemilik, hasil AI bisa diteruskan
+  padahal salah. *Pengguna dan Claude*
+- Dari konfirmasi itu tercatat siapa menyetujui apa dan kapan, sehingga bila ada kesalahan, penanggung jawabnya jelas.
+  *Pengguna*
+- Konfirmasi juga dipakai untuk meminta kode (OTP) yang hanya diterima pemilik role. *Rencana sebelumnya (E6)*
+
+**17. Kenapa persetujuan berupa kalimat, bukan klik tombol?**
+- WhatsApp tidak resmi tidak punya tombol, sehingga persetujuan memakai kalimat ("oke, saya setuju"). Jalur resmi
+  nanti punya tombol. *Pengguna*
+- Kelemahannya: kalimat bisa ambigu. Karena itu ada kode dan tanya ulang (butir 19 sampai 21). *Claude*
+
+**18. Kenapa satu nomor boleh dipakai beberapa role, dan kenapa nomor harus diverifikasi?**
+- Pejabat yang sama bisa merangkap beberapa jabatan. *Pengguna*
+- Yang penting pesan masuk dari nomor yang diverifikasi sistem, bukan nomor lain, supaya orang lain tidak bisa
+  menyetujui. *Pengguna*
+- Konsekuensinya satu nomor bisa membawa beberapa pekerjaan sekaligus, jadi pesan harus menyebut pekerjaan mana
+  (kode). Batas: verifikasi membuktikan nomornya, bukan siapa yang memegang ponselnya. *Claude*
+
+**19. Kenapa dua cara mengenali pekerjaan: balas (reply) dan kode kunci?**
+- Pesan dari dua role bisa masuk bersamaan; sistem harus tahu "oke" menjawab yang mana. *Pengguna*
+- Balas itu alami tetapi sering terlupa dan bergantung pada fitur pustaka; kode lebih tahan dan jelas di catatan
+  audit. Maka dipakai keduanya. *Claude*
+
+**20. Kenapa agen bertanya sampai jelas, dan tidak melanjutkan kalau masih ambigu?**
+- Bila lupa kode atau balasan, agen bertanya "pekerjaan mana yang Bapak maksud?" sampai jelas. *Pengguna*
+- Ambigu tidak boleh dianggap setuju, karena persetujuan palsu lebih merugikan daripada satu pertanyaan tambahan.
+  *Claude (usulan)*
+
+**21. Kenapa kode memuat dokumen dan versinya, dan catatan audit disimpan sistem sendiri?**
+- Dokumen yang direvisi berbeda isinya; persetujuan versi lama tidak boleh berlaku untuk versi baru. *Claude (usulan)*
+- Riwayat WhatsApp bisa terhapus atau tidak tersedia; bukti yang dipertanggungjawabkan harus ada di sistem sendiri.
+  *Claude (usulan)*
+
+**22. Kenapa WhatsApp tidak resmi dulu, resmi nanti, dan keduanya disediakan?**
+- Masih uji coba dan belum mau ada biaya. *Pengguna (keputusan 27 November 2026)*
+- Untuk dokumen instansi sungguhan jalur resmi lebih aman karena risiko nomor diblokir dan data sensitif. *Claude (usulan)*
+- Kanal dibuat sebagai lapisan yang bisa diganti, supaya logika persetujuan, kode, dan audit tidak berubah. *Claude*
+
+**23. Kenapa tanggung jawab keamanan dan penyebaran data dibagi dengan pemilik data?**
+- Data memang tersimpan di sistem, tetapi begitu diunduh dan dibagikan, sistem tidak bisa mengendalikannya; pemegang
+  akun harus menjaga akunnya. *Pengguna*
+- Bagian yang dikendalikan sistem (hak akses, enkripsi, log) tetap tanggung jawab pengelola, sehingga ketentuan tidak
+  menghapus kewajiban itu. *Claude*
+- Catatan unduhan membantu pembuktian bila terjadi kebocoran. *Claude (usulan)*
+
+**24. Kenapa selama hanya Diskominfo, cukup aturan internal dan bukan syarat dan ketentuan penuh?**
+- Pegawai terikat aturan internal (SK atau SOP); ketentuan layanan penuh baru perlu bila ada pihak luar, dengan cek
+  aturan pelindungan data pribadi dan lokasi data pemerintah. *Claude (usulan)*
+
+**25. Kenapa perlu izin atasan dan aturan data sebelum dokumen sungguhan dimasukkan?**
+- Isi dokumen dikirim ke layanan model luar; pada tier gratis, ketentuan Google mengizinkan isi permintaan dipakai
+  untuk pengembangan produk mereka. Selama itu uji hanya dengan data contoh atau publik. *Rencana lama (bagian 12) dan Claude*
+
+**26. Kenapa uji dimulai dengan dua role yang punya serah terima nyata?**
+- Dengan satu role, MBUTI sama dengan Claude plus skill untuk satu orang. Nilai terhubung antar-role baru muncul
+  bila minimal dua role bertukar pekerjaan. *Claude*
+
+#### C. Jawaban singkat untuk wawancara
+
+**"Kenapa tidak pakai Claude saja?"** Untuk analisis satu dokumen, Claude saja cukup, dan saya sudah mengujinya
+untuk SPJ. MBUTI hanya masuk akal bila ada kebutuhan yang tidak dipenuhi skill: hak akses yang dikunci, persetujuan
+yang mengikat, dan jejak audit yang bisa dipertanggungjawabkan. Itu yang sedang saya uji, bukan saya asumsikan.
+
+**"Apa bedanya dengan aplikasi persuratan atau workflow yang sudah ada?"** Di MBUTI, yang disetujui adalah hasil
+kerja yang dikerjakan AI di tiap role, dengan pemilik role manusia yang menanggungnya. Ini masih hipotesis: buktinya
+baru ada bila AI memang mengerjakan sesuatu yang tidak bisa ditutup aplikasi persetujuan biasa.
+
+**"Kenapa persetujuan lewat WhatsApp?"** Kanal yang sudah dipakai pegawai, bisa dijawab dari ponsel, dan
+menghasilkan bukti siapa menyetujui apa. Risikonya jawaban ambigu, jadi tiap pekerjaan punya kode, versi dicatat,
+dan agen bertanya ulang sampai jelas.
+
+**"Kenapa tidak langsung dijual sebagai SaaS?"** Belum ada bukti ada yang membutuhkan dan mau membayar. Saya
+memilih memakainya sendiri di Diskominfo dulu, dan menjadikan SaaS keputusan terpisah yang menunggu bukti.
+
+**"Apa kelemahan terbesarnya?"** Keunggulannya belum terbukti, platform AI umum terus berkembang, dan pemeliharaan
+masih bergantung pada satu orang. Karena itu ada eksperimen dengan ambang yang dikunci sebelum investasi lebih besar.
+
 ---
 
 ## 1. Prinsip
