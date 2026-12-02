@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import React, { Suspense, useState } from "react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Skeleton } from "../../../../_components/ui";
-import { Icon } from "../../../../_components/admin-icons";
-import AnswerForm from "../../components/AnswerForm";
-import AppFiles from "../../components/AppFiles";
-import { RunStatusBadge, Screenshot, formatDateTime } from "../../components/RunParts";
-import { useDecideRun, useResponseDetailRun, useStopRun, useSubmitOtp } from "../../hooks/crud";
-import { isActiveRun, type NamedValue, type RunDetail, type RunEvent } from "../../types";
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, Skeleton } from "../../../_components/ui";
+import { Icon } from "../../../_components/admin-icons";
+import AnswerForm from "../components/AnswerForm";
+import AppFiles from "../components/AppFiles";
+import { RunStatusBadge, Screenshot, formatDateTime } from "../components/RunParts";
+import { useDecideRun, useResponseDetailRun, useStopRun, useSubmitOtp } from "../hooks/crud";
+import { isActiveRun, type NamedValue, type RunDetail, type RunEvent } from "../types";
 
 const EVENT_DOT: Record<RunEvent["status"], string> = {
   done: "bg-emerald-500",

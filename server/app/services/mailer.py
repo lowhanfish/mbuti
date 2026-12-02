@@ -197,7 +197,7 @@ def browser_notice(to: str, name: str, title: str, message: str, run_id: str) ->
         to=to,
         subject=f"Kerja di aplikasi perlu diperiksa: {title}",
         text=f'Halo {name},\n\nTugas "{title}" memerlukan perhatian Anda.\n{message}',
-        link=settings.app_link(f"/admin/alur/jalan/{run_id}"),
+        link=settings.app_link(f"/admin/kerja-aplikasi/{run_id}"),
         link_label="Buka putaran",
     )
 

@@ -61,7 +61,7 @@ function NoteRow({ note }: { note: AppNote }) {
   );
 }
 
-/** Catatan aplikasi: yang dipelajari role dari jawaban pemiliknya (E4e). */
+/** Catatan aplikasi: yang dipelajari role dari jawaban pemiliknya. */
 export default function AppNotes({ roleId, roleName, enabled }: { roleId: string; roleName: string; enabled: boolean }) {
   const { Notes } = useResponseNotes(roleId, enabled);
   if (!enabled || !Notes) return null;

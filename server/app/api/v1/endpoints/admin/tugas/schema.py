@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.common import ApiListResponse, RequestModel
-from app.api.v1.endpoints.admin.alur.schema import AppFileItem
+from app.api.v1.endpoints.admin.kerja_aplikasi.schema import AppFileItem
 from app.api.v1.endpoints.admin.pengetahuan.schema import SearchHit
 from app.services.engine.views import AgentRef, ApprovalItem
 
@@ -26,7 +26,7 @@ class TaskCreate(RequestModel):
     attachment_ids: list[str] = Field(default_factory=list, max_length=10)
     web_search: Literal["role", "off"] = "role"
     compose_mode: Literal["role", "data", "complete", "free"] = "role"
-    # Akun brankas role pertama untuk kerja langsung di aplikasi (E4d)
+    # Akun brankas role pertama untuk kerja di aplikasi
     app_account_id: str | None = None
 
     @field_validator("title")

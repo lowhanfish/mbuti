@@ -1,5 +1,5 @@
 """
-Berkas yang keluar dari aplikasi (E4f): dikenali dari isinya, lalu nama dan nomor identitas di
+Berkas yang keluar dari aplikasi: dikenali dari isinya, lalu nama dan nomor identitas di
 dalamnya dicocokkan dengan permintaan. Program yang mencocokkan, bukan model.
 """
 

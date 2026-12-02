@@ -1,5 +1,5 @@
 /** Simulasi kerja di aplikasi luar: putaran berjalan bertahap seiring waktu. */
-import type { AppFile, NamedValue, RunEvent, RunPending, RunStatus } from "@/app/(admin)/admin/alur/types";
+import type { AppFile, NamedValue, RunEvent, RunPending, RunStatus } from "@/app/(admin)/admin/kerja-aplikasi/types";
 import { newId } from "./context";
 import type { MockDatabase } from "./seed";
 
@@ -44,9 +44,9 @@ export interface MockBrowserRun {
   task_id: string;
   step_id: string;
   answer: string;
-  /** Titik berhenti kerja langsung, urut menurut langkah (E4e) */
+  /** Titik berhenti kerja di aplikasi, urut menurut langkah */
   gates?: MockGate[];
-  /** Berkas yang diterima dari aplikasi (E4f) */
+  /** Berkas yang diterima dari aplikasi */
   files?: AppFile[];
   status: RunStatus;
   message: string;
@@ -94,7 +94,7 @@ export const finishRun = (run: MockBrowserRun, status: RunStatus, message: strin
   run.finished_at = iso(at);
 };
 
-/** Kerja langsung (E4d): role membuka aplikasi dari arahan tugas, hanya membaca. */
+/** Role membuka aplikasi dari arahan tugas, bertanya atau minta persetujuan bila perlu. */
 export const startLiveRun = (
   db: MockDatabase,
   fields: { organization_id: string; agent_id: string; account_id: string; task_id: string; step_id: string; member_id: string },
@@ -243,7 +243,7 @@ const pauseLive = (run: MockBrowserRun, kind: MockGate["kind"], step: MockStepPl
   logEvent(run, kind === "approval" ? "Menunggu persetujuan sebelum menekan tombol." : "Menunggu jawaban pemilik.", "waiting", at, step);
 };
 
-/** Lanjutkan kerja langsung sesudah dijawab atau disetujui */
+/** Lanjutkan kerja di aplikasi sesudah dijawab atau disetujui */
 export const resumeLive = (run: MockBrowserRun, message: string, at: number) => {
   logEvent(run, message, "done", at);
   const gate = run.gates?.shift();

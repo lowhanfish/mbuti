@@ -2,13 +2,13 @@
 
 from fastapi import APIRouter, Depends
 
-from app.api.v1.endpoints.admin.alur.route import router as alur_router
 from app.api.v1.endpoints.admin.audit.route import router as audit_router
 from app.api.v1.endpoints.admin.brankas.route import router as brankas_router
 from app.api.v1.endpoints.admin.cuti.route import router as cuti_router
 from app.api.v1.endpoints.admin.dashboard.route import router as dashboard_router
 from app.api.v1.endpoints.admin.kalender.route import router as kalender_router
 from app.api.v1.endpoints.admin.kantor.route import router as kantor_router
+from app.api.v1.endpoints.admin.kerja_aplikasi.route import router as kerja_aplikasi_router
 from app.api.v1.endpoints.admin.organisasi.route import router as organisasi_router
 from app.api.v1.endpoints.admin.pembentukan.route import router as pembentukan_router
 from app.api.v1.endpoints.admin.pembentukan.route import tools_router
@@ -36,7 +36,7 @@ admin_router.include_router(cuti_router)
 admin_router.include_router(pembentukan_router)
 admin_router.include_router(role_router)
 admin_router.include_router(brankas_router)
-admin_router.include_router(alur_router)
+admin_router.include_router(kerja_aplikasi_router)
 admin_router.include_router(tools_router)
 admin_router.include_router(relasi_router)
 admin_router.include_router(usulan_router)

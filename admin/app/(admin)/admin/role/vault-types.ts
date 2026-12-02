@@ -1,4 +1,4 @@
-/** Brankas akun aplikasi luar per role (E4a, kontrak API bagian 21). */
+/** Brankas akun aplikasi luar per role (kontrak API bagian 21). */
 export interface VaultAccount {
   id: string;
   name: string;

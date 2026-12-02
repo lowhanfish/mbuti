@@ -8,7 +8,6 @@ from app.models.base import uuid_pk
 # Ukuran vektor `gemini-embedding-2` yang dipakai; mengubahnya butuh olah ulang semua dokumen
 EMBEDDING_DIMENSION = 768
 SEARCH_EXPRESSION = "to_tsvector('indonesian'::regconfig, heading || ' ' || text)"
-CHUNK_KINDS = ("text", "page_image")
 
 
 class DocumentSection(Base):

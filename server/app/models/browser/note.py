@@ -8,7 +8,7 @@ NOTE_KINDS = ("how", "button")
 
 
 class AppNote(Base):
-    """Cara memakai aplikasi yang diingat role dari jawaban pemiliknya (E4e)."""
+    """Cara memakai aplikasi yang diingat role dari jawaban pemiliknya."""
 
     __tablename__ = "app_notes"
     __table_args__ = (CheckConstraint(f"kind IN {NOTE_KINDS}", name="kind"),)

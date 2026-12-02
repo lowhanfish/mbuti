@@ -7,7 +7,7 @@ import { useUrlStore } from "@/store/useUrlStore";
 import type { ApiResponse } from "@/types/global";
 import { isActiveRun, type AnswerRequest, type AppAccounts, type AppNote, type AppPath, type RunDetail } from "../types";
 
-const QUERY_KEY = "alur";
+const QUERY_KEY = "kerja-aplikasi";
 const LIVE_MS = 2000;
 
 const useApi = () => {
@@ -28,7 +28,7 @@ export const useResponseAppAccounts = (roleId: string) => {
 export const useResponseDetailRun = (id: string) => {
   const api = useApi();
   const { data, isLoading, isError, error } = useQuery({
-    queryFn: () => fetchData<ApiResponse<RunDetail>>(`${api}/alur-jalan/${id}`),
+    queryFn: () => fetchData<ApiResponse<RunDetail>>(`${api}/kerja-aplikasi/${id}`),
     queryKey: [QUERY_KEY, "run", id],
     enabled: Boolean(id),
     refetchInterval: (query) => (query.state.data && isActiveRun(query.state.data.data.status) ? LIVE_MS : false),
@@ -53,19 +53,19 @@ const useAction = <TBody, TData = null>(request: (api: string, body: TBody) => [
 };
 
 export const useDecideRun = (id: string) =>
-  useAction<"approved" | "rejected", RunDetail>((api, decision) => [`${api}/alur-jalan/${id}/putuskan`, { decision }], "");
+  useAction<"approved" | "rejected", RunDetail>((api, decision) => [`${api}/kerja-aplikasi/${id}/putuskan`, { decision }], "");
 
 export const useSubmitOtp = (id: string) =>
-  useAction<string, RunDetail>((api, code) => [`${api}/alur-jalan/${id}/otp`, { code }], "");
+  useAction<string, RunDetail>((api, code) => [`${api}/kerja-aplikasi/${id}/otp`, { code }], "");
 
-export const useStopRun = (id: string) => useAction<void, RunDetail>((api) => [`${api}/alur-jalan/${id}/hentikan`], "putaran dihentikan");
+export const useStopRun = (id: string) => useAction<void, RunDetail>((api) => [`${api}/kerja-aplikasi/${id}/hentikan`], "putaran dihentikan");
 
-/** Jawaban bisa dikirim dari halaman putaran, detail tugas, atau Persetujuan (E4e) */
+/** Jawaban bisa dikirim dari halaman putaran, detail tugas, atau Persetujuan */
 export const useAnswerRun = (id: string) => {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: AnswerRequest) => fetchData<ApiResponse<RunDetail>>(`${api}/alur-jalan/${id}/jawab`, { method: "POST", body: { ...body } }),
+    mutationFn: (body: AnswerRequest) => fetchData<ApiResponse<RunDetail>>(`${api}/kerja-aplikasi/${id}/jawab`, { method: "POST", body: { ...body } }),
     onSuccess: () => {
       for (const queryKey of [[QUERY_KEY], ["tugas"], ["persetujuan"], ["dashboard"]]) queryClient.invalidateQueries({ queryKey });
     },

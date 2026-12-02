@@ -1,4 +1,4 @@
-/** Verifikasi dua langkah akun MBUTI (E4a, kontrak API bagian 21). */
+/** Verifikasi dua langkah akun MBUTI (kontrak API bagian 21). */
 export interface TwoFactorStatus {
   enabled: boolean;
   enabled_at: string | null;
@@ -21,4 +21,3 @@ export interface RecoveryCodes {
   recovery_codes: string[];
 }
 
-export const CODE_LENGTH = 6;

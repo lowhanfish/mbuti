@@ -6,7 +6,7 @@ from app.models.base import created_at, updated_at
 
 
 class UserTwoFactor(Base):
-    """Verifikasi dua langkah satu akun (E4a). Tanpa `enabled_at` berarti belum dikonfirmasi."""
+    """Verifikasi dua langkah satu akun. Tanpa `enabled_at` berarti belum dikonfirmasi."""
 
     __tablename__ = "user_two_factors"
 

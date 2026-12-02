@@ -46,15 +46,6 @@ export const ACCESSORY_LABEL: Record<Accessory, string> = {
   antenna: "Antena lebah",
 };
 
-export const DEFAULT_AVATAR: AvatarConfig = {
-  skin: SKIN_TONES[1],
-  hair: HAIR_COLORS[0],
-  hair_style: "short",
-  shirt: CLOTH_COLORS[0],
-  pants: CLOTH_COLORS[2],
-  accessory: "none",
-};
-
 /** Avatar acak yang tetap untuk nama yang sama, dipakai saat role baru dibuat. */
 export const avatarFromSeed = (seed: string): AvatarConfig => {
   let h = 0;

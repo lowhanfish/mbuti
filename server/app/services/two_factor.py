@@ -1,4 +1,4 @@
-"""Verifikasi dua langkah akun MBUTI (E4a, kontrak API bagian 21)."""
+"""Verifikasi dua langkah akun MBUTI (kontrak API bagian 21)."""
 
 import secrets
 import time

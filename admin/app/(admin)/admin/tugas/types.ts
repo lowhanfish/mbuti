@@ -1,4 +1,4 @@
-import type { AppFile, NamedValue, RunChoice, RunStatus } from "../alur/types";
+import type { AppFile, NamedValue, RunChoice, RunStatus } from "../kerja-aplikasi/types";
 import type { LetterSource } from "../pengaturan/persuratan/types";
 import type { AvatarConfig } from "../../_components/agent/avatar-config";
 import type { SearchHit, WebSource } from "../pengetahuan/types";
@@ -43,11 +43,11 @@ export interface CreateInterface {
   web_search?: WebSearchMode;
   /** `role` = ikut mode role; selain itu mengganti mode semua role di tugas ini (E3c) */
   compose_mode?: ComposeChoice;
-  /** Akun brankas role pertama: role mengerjakan arahan langsung di aplikasi itu, hanya membaca (E4d) */
+  /** Akun brankas role pertama: role mengerjakan perintahnya di aplikasi itu */
   app_account_id?: string | null;
 }
 
-/** Kerja langsung di aplikasi pada satu tugas (E4d) */
+/** Kerja di aplikasi pada satu tugas */
 export interface TaskApp {
   account_id: string;
   account_name: string;
@@ -59,13 +59,13 @@ export interface TaskApp {
   outputs: NamedValue[];
   /** Tangkapan layar terakhir */
   screenshot_url: string | null;
-  /** Berkas yang diterima dari aplikasi (E4f) */
+  /** Berkas yang diterima dari aplikasi */
   files: AppFile[];
   /** Penanggung jawab role, pemilik, atau admin. Selain itu isi aplikasi disembunyikan */
   can_view: boolean;
 }
 
-export interface ApprovalFlow {
+export interface ApprovalApp {
   run_id: string;
   /** Yang diisikan sebelum tombol ditekan */
   values: NamedValue[];
@@ -180,7 +180,7 @@ export interface ApprovalInterface {
   last_output: string;
   last_agent: AgentRef | null;
   /** Persetujuan atau pertanyaan dari kerja di aplikasi; null untuk persetujuan lain */
-  flow: ApprovalFlow | null;
+  app: ApprovalApp | null;
 }
 
 export interface EventInterface {

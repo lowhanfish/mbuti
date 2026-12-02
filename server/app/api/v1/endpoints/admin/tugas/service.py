@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentMember
 from app.api.v1.common import Paging, like_pattern, parse_id
-from app.api.v1.endpoints.admin.alur.files import file_items
+from app.api.v1.endpoints.admin.kerja_aplikasi.files import file_items
 from app.api.v1.endpoints.admin.pengaturan.schema import rupiah
 from app.api.v1.endpoints.admin.pengetahuan.schema import SearchHit
 from app.api.v1.endpoints.admin.role.service import live_agents
@@ -177,12 +177,12 @@ async def _get(session: AsyncSession, organization_id: uuid.UUID, task_id: str) 
 
 
 async def _task_app(session: AsyncSession, task: Task, sees: bool) -> TaskApp | None:
-    """Isi aplikasi hanya untuk yang boleh mengelola role pertama (kontrak 24.2)."""
+    """Isi aplikasi hanya untuk yang boleh mengelola role pertama (kontrak 22.3)."""
     if not task.app:
         return None
     run = await session.scalar(
         select(BrowserRun)
-        .where(BrowserRun.task_id == task.id, BrowserRun.mode == "live")
+        .where(BrowserRun.task_id == task.id)
         .order_by(BrowserRun.created_at.desc())
         .limit(1)
     )
@@ -201,7 +201,7 @@ async def _task_app(session: AsyncSession, task: Task, sees: bool) -> TaskApp | 
         run_status=run.status if run else None,
         run_message=run.message if run else "",
         outputs=[InputValue(**item) for item in run.outputs] if run and sees else [],
-        screenshot_url=f"/api/v1/admin/alur-jalan/{run.id}/bukti/{shot}" if shot else None,
+        screenshot_url=f"/api/v1/admin/kerja-aplikasi/{run.id}/bukti/{shot}" if shot else None,
         files=await file_items(session, AppFile.task_id == task.id) if sees else [],
         can_view=sees,
     )
@@ -341,7 +341,7 @@ async def create_task(session: AsyncSession, actor: CurrentMember, body: TaskCre
         )
     # Hanya isian yang diminta role yang disimpan
     inputs = {spec["key"]: body.inputs.get(spec["key"], "").strip() for spec in agent.input_spec}
-    # Susun bebas (kontrak 20.2) dan kerja langsung (24.1) tidak meminta isian wajib
+    # Susun bebas (kontrak 20.2) dan kerja di aplikasi (22.4) tidak meminta isian wajib
     required = (
         not body.app_account_id
         and compose.effective(body.compose_mode, agent.compose_mode) != compose.FREE

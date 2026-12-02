@@ -1,5 +1,5 @@
 """
-Enkripsi rahasia yang disimpan di database (E4a): AES-256-GCM.
+Enkripsi rahasia yang disimpan di database: AES-256-GCM.
 
 Kunci berasal dari `VAULT_KEY`. Di pengembangan, bila kosong, kunci dibuat sekali di
 `VAULT_KEY_FILE` (di luar git) agar API dan worker memakai kunci yang sama. Di produksi

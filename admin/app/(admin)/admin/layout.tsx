@@ -132,7 +132,7 @@ function SidebarNav({ onItemClick }: { onItemClick: () => void }) {
 
 /** Halaman yang tidak ada di menu samping. */
 const unlistedTitle = (pathname: string) =>
-  pathname.startsWith("/admin/akun") ? "Akun Saya" : pathname.startsWith("/admin/alur") ? "Kerja di Aplikasi" : null;
+  pathname.startsWith("/admin/akun") ? "Akun Saya" : pathname.startsWith("/admin/kerja-aplikasi") ? "Kerja di Aplikasi" : null;
 
 function HeaderTitle() {
   const pathname = usePathname();

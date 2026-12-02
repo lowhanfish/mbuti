@@ -512,7 +512,7 @@ async def store_result_in(
     blocked = {
         "need_info": "butuh data tambahan",
         "not_in_documents": "tidak menemukan aturannya di dokumen",
-        # Kerja langsung (E4f)
+        # Kerja di aplikasi
         "file_mismatch": "menerima berkas yang tidak cocok dengan permintaan",
     }.get(result.status)
     reviewing = step.kind == "review"

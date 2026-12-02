@@ -1,4 +1,4 @@
-import { isActiveRun, type AppAccounts, type AppNote, type RunDetail } from "@/app/(admin)/admin/alur/types";
+import { isActiveRun, type AppAccounts, type AppNote, type RunDetail } from "@/app/(admin)/admin/kerja-aplikasi/types";
 import { finishRun, logEvent, type MockAppNote, type MockBrowserRun } from "../browser";
 import { answerLive, decideApproval } from "../engine";
 import { isFailure, nowIso, requireMember, text } from "../context";
@@ -80,7 +80,7 @@ const runScope = (ctx: MockContext, manage: boolean): RunScope | MockResponse =>
   return { self, run };
 };
 
-export const alurRoutes: MockRoute[] = [
+export const kerjaAplikasiRoutes: MockRoute[] = [
   {
     method: "GET",
     path: `${ADMIN}/role/:role_id/akun-aplikasi`,
@@ -95,7 +95,7 @@ export const alurRoutes: MockRoute[] = [
   },
   {
     method: "GET",
-    path: `${ADMIN}/alur-jalan/:run_id`,
+    path: `${ADMIN}/kerja-aplikasi/:run_id`,
     handler: (ctx) => {
       const scope = runScope(ctx, false);
       if ("body" in scope) return scope;
@@ -104,7 +104,7 @@ export const alurRoutes: MockRoute[] = [
   },
   {
     method: "POST",
-    path: `${ADMIN}/alur-jalan/:run_id/putuskan`,
+    path: `${ADMIN}/kerja-aplikasi/:run_id/putuskan`,
     handler: (ctx) => {
       const scope = runScope(ctx, true);
       if ("body" in scope) return scope;
@@ -120,7 +120,7 @@ export const alurRoutes: MockRoute[] = [
   },
   {
     method: "POST",
-    path: `${ADMIN}/alur-jalan/:run_id/jawab`,
+    path: `${ADMIN}/kerja-aplikasi/:run_id/jawab`,
     handler: (ctx) => {
       const scope = runScope(ctx, true);
       if ("body" in scope) return scope;
@@ -202,7 +202,7 @@ export const alurRoutes: MockRoute[] = [
   },
   {
     method: "POST",
-    path: `${ADMIN}/alur-jalan/:run_id/otp`,
+    path: `${ADMIN}/kerja-aplikasi/:run_id/otp`,
     handler: (ctx) => {
       const scope = runScope(ctx, true);
       if ("body" in scope) return scope;
@@ -217,7 +217,7 @@ export const alurRoutes: MockRoute[] = [
   },
   {
     method: "POST",
-    path: `${ADMIN}/alur-jalan/:run_id/hentikan`,
+    path: `${ADMIN}/kerja-aplikasi/:run_id/hentikan`,
     handler: (ctx) => {
       const scope = runScope(ctx, true);
       if ("body" in scope) return scope;

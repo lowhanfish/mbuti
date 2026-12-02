@@ -18,7 +18,6 @@ from app.models.browser import (
     AppFile,
     AppNote,
     AppPath,
-    BrowserFlow,
     BrowserRun,
     BrowserRunEvent,
 )
@@ -53,7 +52,6 @@ __all__ = [
     "Approval",
     "AuditLog",
     "AuthToken",
-    "BrowserFlow",
     "BrowserRun",
     "BrowserRunEvent",
     "CalendarDay",

@@ -99,13 +99,13 @@ class Outcome:
     message: str = ""
     outputs: list[dict] = field(default_factory=list)
     pending: dict | None = None
-    # Kerja langsung: bagian manual yang tidak cocok dengan layar
+    # Kerja di aplikasi: bagian manual yang tidak cocok dengan layar
     note: str = ""
-    # Kerja langsung: bekal untuk melanjutkan sesudah menunggu manusia
+    # Kerja di aplikasi: bekal untuk melanjutkan sesudah menunggu manusia
     memory: dict | None = None
-    # Kerja langsung: ada berkas hasil yang tidak cocok dengan permintaan
+    # Kerja di aplikasi: ada berkas hasil yang tidak cocok dengan permintaan
     mismatch: bool = False
-    # Kerja langsung yang berhasil: langkah untuk jalan pintas berikutnya (E4g)
+    # Kerja di aplikasi yang berhasil: langkah untuk jalan pintas berikutnya
     path: list[dict] | None = None
 
 
@@ -122,7 +122,7 @@ class Session:
         self.login_failures = 0
         self.logged_in = False
         self._codes: set[str] = set()
-        # Diisi hanya bila sesi ini menerima berkas (kerja langsung)
+        # Diisi hanya bila sesi ini menerima berkas (kerja di aplikasi)
         self.captures = False
         self.received: list[Received] = []
         self.refused_files: list[str] = []

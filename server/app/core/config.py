@@ -121,7 +121,7 @@ class Settings(BaseSettings):
     TWO_FACTOR_FAILURE_LIMIT: int = 5
 
     # ==========================
-    # BRANKAS (E4a)
+    # BRANKAS
     # ==========================
     # Kunci enkripsi isi brankas dan kunci authenticator: 32 byte base64. Wajib di produksi.
     VAULT_KEY: SecretStr = Field(default=SecretStr(""))
@@ -210,7 +210,7 @@ class Settings(BaseSettings):
     DOCUMENT_CONVERT_TIMEOUT_SECONDS: int = 60
 
     # ==========================
-    # APLIKASI LUAR (E4b)
+    # APLIKASI LUAR
     # ==========================
     BROWSER_HEADLESS: bool = True
     # Kotak pasir Chromium; matikan hanya bila server tidak mendukungnya
@@ -236,7 +236,6 @@ class Settings(BaseSettings):
     RATE_FORMATION_PER_MINUTE: int = 10
     RATE_ATTACHMENT_PER_MINUTE: int = 30
     RATE_PROPOSAL_PER_MINUTE: int = 20
-    RATE_BROWSER_PER_MINUTE: int = 10
     RATE_SCHEDULE_PARSE_PER_MINUTE: int = 10
     RATE_LETTER_CORRECTION_PER_MINUTE: int = 10
     RATE_UPLOAD_PER_MINUTE: int = 20

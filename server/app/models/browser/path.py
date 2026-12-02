@@ -6,7 +6,7 @@ from app.models.base import created_at, updated_at, uuid_pk
 
 
 class AppPath(Base):
-    """Jalan pintas: tindakan kerja langsung yang berhasil untuk satu perintah (E4g)."""
+    """Jalan pintas: tindakan kerja di aplikasi yang berhasil untuk satu perintah."""
 
     __tablename__ = "app_paths"
     __table_args__ = (UniqueConstraint("account_id", "command_key"),)

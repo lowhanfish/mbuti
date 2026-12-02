@@ -4,9 +4,9 @@ import Link from "next/link";
 import React from "react";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
-import AppFiles from "../../../alur/components/AppFiles";
-import { RunStatusBadge, Screenshot } from "../../../alur/components/RunParts";
-import type { RunStatus } from "../../../alur/types";
+import AppFiles from "../../../kerja-aplikasi/components/AppFiles";
+import { RunStatusBadge, Screenshot } from "../../../kerja-aplikasi/components/RunParts";
+import type { RunStatus } from "../../../kerja-aplikasi/types";
 import type { TaskApp, TaskStatus } from "../../types";
 
 const WAITING_LINK: Partial<Record<RunStatus, string>> = {
@@ -43,7 +43,7 @@ export default function TaskAppCard({ app, status }: { app: TaskApp; status: Tas
         )}
         <Screenshot url={app.screenshot_url} alt={`Layar terakhir ${app.account_name}`} large />
         {app.run_id && (
-          <Link href={`/admin/alur/jalan/${app.run_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline">
+          <Link href={`/admin/kerja-aplikasi/${app.run_id}`} className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline">
             {(app.run_status && WAITING_LINK[app.run_status]) || "Lihat langkah dan tangkapan layar"}
             <Icon name="arrow" size={13} />
           </Link>

@@ -1,6 +1,14 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 2 Desember 2026. Status: **A0–A7 selesai** (kerangka, identitas visual lebah, organisasi, unit, pengguna, role dengan karakter 3D, pengetahuan, peta relasi, tugas dan persetujuan, kantor 3D, dashboard dan pengaturan). **A8 selesai**: kontrak API disetujui beserta keputusannya. Fase A selesai. **B0–B6 selesai** (kerangka backend; auth, organisasi, unit, pengguna; role dan peta relasi; pengetahuan; pengaturan dan eksekusi satu role; tugas lintas role, persetujuan, kantor, dan dashboard; frontend tersambung ke backend). Fase B selesai. **Fase C**: pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan. **Fase D**: D1 (akun mandiri) selesai. **Fase E** (role sebagai pekerja) disepakati 27 November 2026; E1 selesai (halaman, kontrak API, backend E1a–E1d) dan migrasinya terpasang di mbuti; pencarian internet belum berhasil dicoba karena kuota; E2, E3a, E3b, E3c, dan E4 (E4a–E4c) selesai dibangun dan migrasinya terpasang di mbuti; alur E4 sudah diuji dari halaman aplikasi di lingkungan uji terpisah (29 November 2026); uji dengan akun pengguna sendiri dan aplikasi web sungguhan menunggu pengguna; E4d–E4g (kerja langsung, bertanya, persetujuan, catatan aplikasi, hasil cetak, jalan pintas) selesai dibangun 1–2 Desember 2026 dan sudah diuji dari halaman aplikasi di lingkungan uji terpisah; alur E4b/E4c dilebur ke dalamnya pada 2 Desember 2026.
+Diperbarui: 2 Desember 2026. Status:
+
+- **Fase A (frontend dengan data contoh)** dan **Fase B (backend)** selesai; frontend tersambung ke backend.
+- **Fase C (pengerasan dan rilis):** pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan.
+- **Fase D (SaaS):** D1 (akun mandiri) selesai; D2 (paket dan harga) dirancang.
+- **Fase E (role sebagai pekerja):** E1 (pembentukan role dan pengetahuan), E2 (tugas rutin), E3 (surat dan berkas
+  hasil), dan E4 (bekerja di aplikasi luar) selesai dan migrasinya terpasang di database `mbuti`. Pencarian internet
+  belum berhasil dicoba karena kuota. E5 (media dan ruang kerja) dan E6 (WhatsApp, ditunda) belum.
+- Yang menunggu pengguna: uji dengan akun sendiri dan aplikasi web sungguhan.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
@@ -702,12 +710,11 @@ diblokir), bukan WhatsApp Business Platform berbayar. Telegram bisa menjadi salu
       PDF kompleks dan gambar dengan Gemini multimodal, termasuk lampiran gambar pada tugas.
 - [x] **E2. Tugas rutin** (selesai 28 November 2026): jadwal dari bahasa biasa, kalender libur dan kalender kerja tenant, cuti pemilik role,
       coba ulang dan susulan, riwayat putaran.
-- [ ] **E3. Alat dokumen dan data:** konversi dan olah PDF, templat dokumen dari aturan organisasi, spreadsheet, mode
-      penyusunan, lampiran otomatis.
-- [x] **E4. Bekerja di aplikasi luar** (selesai dibangun 29 November 2026; uji dari halaman aplikasi terhadap backend asli menyusul di sesi perbaikan): brankas akun per role, browser dengan sesi tersimpan, OTP authenticator.
-- [x] **E4d–E4g. Kerja langsung di aplikasi** (disepakati 29 November 2026, selesai dibangun 2 Desember 2026):
-      perintah biasa, role membaca manual dan layar, bertanya saat ragu, mencatat cara pakai, melampirkan hasil cetak,
-      dan menyimpan jalan pintas. Alur E4b/E4c sudah dilebur ke dalamnya.
+- [x] **E3. Surat dan berkas hasil** (selesai 28–29 November 2026): surat DOCX dan PDF dengan nomor register,
+      spreadsheet, mode penyusunan, laporan. Presentasi belum.
+- [x] **E4. Bekerja di aplikasi luar** (selesai 2 Desember 2026): brankas akun per role, verifikasi dua langkah, kerja
+      langsung dari perintah, bertanya saat ragu, persetujuan sebelum mengubah data, catatan aplikasi, hasil cetak, dan
+      jalan pintas.
 - [ ] **E5. Media dan ruang kerja:** video dan gambar dari alat open source, ruang kerja terisolasi.
 - [ ] **E6. WhatsApp untuk konfirmasi kode** (ditunda sampai diminta).
 - [ ] Paket industri, disusun bertahap seiring E1–E5.
@@ -1035,8 +1042,6 @@ organisasi (alur usulan E1).
       fiktif, format (F4, margin, huruf, susunan, pola nomor) terbaca benar, koreksi dan nomor bekerja. Dua temuan
       diperbaiki: kolom label terlalu lebar, dan isian kosong dianggap nama pejabat. Belum dicoba dengan aturan asli,
       contoh Word, kop gambar, atau pencarian internet
-- [ ] E3b spreadsheet
-- [ ] E3c mode penyusunan
 
 #### E3b. Spreadsheet: rancangan (disepakati 28 November 2026)
 
@@ -1101,49 +1106,54 @@ tetap bekerja seperti sebelumnya.
       diperbaiki: pada Lengkapi dan Susun bebas model tidak menulis isi laporan, dan pemeriksa berhenti karena tidak
       ada dokumen. Belum dicoba dengan surat atau spreadsheet pada mode selain Dari data
 
-**Sesi perbaikan (menyusul):** coba halaman E2, E3a, E3b, E3c, dan E4 terhadap backend asli (daftar E4 di bawah); E3a dengan aturan asli,
+**Sesi perbaikan (menyusul):** coba halaman E2, E3a, E3b, dan E3c terhadap backend asli; E3a dengan aturan asli,
 contoh Word, dan kop gambar; E3b dengan CSV, berkas asli, dan banyak lembar. Temuan lama yang belum diputuskan: surat
 tanpa aturan bisa selesai tanpa pemeriksaan manusia, dan jejak audit dengan kode bersama menampilkan label terakhir.
 
-#### E4. Bekerja di aplikasi luar: rancangan (disepakati 29 November 2026)
+#### E4. Bekerja di aplikasi luar (selesai 2 Desember 2026)
 
-Role membuka aplikasi **berbasis web**, masuk dengan akun yang disimpan, lalu mengisi atau membaca halaman. Aplikasi
-desktop dan ponsel tidak termasuk.
+Role mengerjakan perintah langsung di aplikasi **berbasis web** milik organisasi, memakai akun di brankas. Aplikasi
+desktop dan ponsel tidak termasuk. Tidak ada tahap "mengajari": cukup beri tugas.
 
-**Cara role belajar:** dipelajari sekali, lalu diulang program (model dipakai saat belajar dan saat tampilan berubah).
-Diperluas oleh E4d–E4g (kerja langsung dari perintah).
+**Cara kerja** (kontrak API bagian 22)
 
-1. Pengguna menulis tujuannya dengan bahasa biasa (*"isi laporan harian"*).
-2. Role menjelajah dan menyusun **alur** berisi langkah-langkah, dengan tangkapan layar.
-3. Pengguna memeriksa dan menyetujui alur.
-4. Putaran berikutnya dijalankan program. Bila halaman berubah, putaran berhenti dan role mengusulkan perbaikan alur.
+1. Pengguna membuat tugas atau tugas rutin untuk sebuah role dan memilih akun pada **Kerja di aplikasi**. Perintahnya
+   adalah judul dan arahan tugas.
+2. Role memakai catatan aplikasi dan jalan pintas yang pernah berhasil. Bila belum ada atau tidak cocok dengan layar,
+   ia membaca potongan manual yang relevan dan layarnya, lalu memilih satu tindakan per giliran.
+3. Mencari, membuka, dan membaca berjalan sendiri. Bila ada beberapa data atau tombol yang mirip, manual tidak cocok,
+   atau tidak menemukan jalan, role **bertanya** (jawaban bernomor di tangkapan layar). Tombol yang mengubah data
+   **minta persetujuan** setiap kali.
+4. Cetakan dan unduhan menjadi berkas terlampir pada tugas; nama dan nomor di dalamnya dicocokkan dengan permintaan.
+5. Hasil dilampirkan ke tugas dengan tangkapan layar. Yang berhasil disimpan sebagai **jalan pintas** untuk perintah
+   yang sama persis, dan jawaban pemilik tentang cara pakai menjadi **catatan aplikasi** (keduanya di tab **Aplikasi**
+   pada role, bisa diubah atau dihapus).
+
+Manual hanya petunjuk: bila berbeda dengan layar, layar yang diikuti dan role melaporkan bagian manual yang tidak cocok.
+Selagi menunggu manusia, peramban ditutup dan dilanjutkan kemudian; tindakan yang sudah mengirim tidak pernah diulang.
 
 **Brankas akun per role**
 
 - Alamat aplikasi, username, password, dan kunci authenticator, terenkripsi.
 - Password hanya bisa diganti, tidak bisa dilihat lagi, dan tidak pernah dikirim ke model AI.
-- Program mengisinya hanya di alamat yang terdaftar.
+- Program mengisinya hanya di alamat yang terdaftar, dan hanya untuk masuk.
 - Mengubah brankas memerlukan kode authenticator penanggung jawab role, sehingga akun MBUTI perlu verifikasi dua
   langkah.
 - Kunci enkripsi pengembangan dibuat otomatis tanpa mengubah `server/.env`; di server wajib diatur sendiri.
 
 **Pengaman**
 
-- Kirim atau simpan wajib disetujui, dan bisa dibebaskan per alur yang sudah terbukti. Hapus selalu wajib disetujui.
-- Pembayaran dan transfer tidak didukung. CAPTCHA tidak dilewati: putaran berhenti dan pemilik diberi tahu.
-- OTP lewat SMS atau email dimasukkan pemilik di MBUTI selama putaran menunggu (WhatsApp tetap ditunda).
-- Gagal masuk berhenti setelah 2 kali. Tiap putaran punya bukti tangkapan layar dan catatan audit. Alamat jaringan
-  internal diblokir di server.
+- Kirim, simpan, dan hapus selalu minta persetujuan, apa pun isi catatan. Pembayaran dan transfer tidak didukung.
+- Tombol yang mengirim data tanpa nama seperti itu ditanyakan sekali (pencarian atau cetak, mengubah data, atau jangan
+  ditekan) dan jawabannya diingat; bila layarnya berubah, ditanyakan lagi.
+- Penjaga jaringan menahan setiap permintaan yang mengubah data di luar formulir masuk dan tombol yang disetujui.
+- CAPTCHA tidak dilewati. OTP lewat SMS atau email dimasukkan pemilik di MBUTI (WhatsApp tetap ditunda). Gagal masuk
+  berhenti setelah 2 kali.
+- Isi halaman dan manual diperlakukan sebagai data, bukan perintah. Alamat jaringan internal diblokir di server.
+- Isi aplikasi hanya terlihat oleh penanggung jawab role, pemilik, atau admin.
 - Kepatuhan pada ketentuan aplikasi sasaran menjadi tanggung jawab tenant.
 
-**Tahapan** (tiap tahap: halaman data contoh → kontrak API → backend → uji dengan aplikasi tiruan lokal):
-
-- [x] E4a verifikasi dua langkah akun MBUTI, brankas, dan kode authenticator (29 November 2026)
-- [x] E4b belajar alur, memutar ulang, dan bukti (29 November 2026). Playwright (Apache) dan Chromium (BSD) dipasang
-      dengan izin
-- [x] E4c alur dipakai dalam tugas dan tugas rutin, dengan persetujuan (29 November 2026)
-
-**Catatan E4a** (29 November 2026):
+**Brankas dan verifikasi dua langkah** (dibangun 29 November 2026)
 
 - Halaman: **Akun Saya** (dibuka dari nama pengguna di menu samping), isian kode di halaman masuk dan undangan, tab
   **Brankas** di halaman role. Mock `lib/mock/two-factor.ts` dan `vault.ts`. Dicoba di peramban mode data contoh
@@ -1158,297 +1168,39 @@ Diperluas oleh E4d–E4g (kerja langsung dari perintah).
 - Verifikasi dua langkah yang hilang dimatikan pengelola: `python -m scripts.matikan_dua_langkah <email>`
 - Uji: seluruh tes unit (223) lulus; tes integrasi terarah (8, termasuk migrasi) lulus; migrasi terpasang di database
   dev. Tidak memanggil model
-- Belum dicoba dari halaman aplikasi terhadap backend asli, termasuk memindai QR dengan aplikasi authenticator
-  sungguhan: masuk sesi perbaikan
 
-**Catatan E4b** (29 November 2026):
+**Dibangun dengan** Playwright (Apache) dan Chromium tanpa jendela (BSD), dipasang dengan izin; antrean Celery
+`browser`, satu putaran pada satu waktu. Kode: `server/app/services/browser/` (peramban, pengaman, berkas, jalan
+pintas), `services/engine/app_work.py` (hubungan dengan tugas). Aplikasi tiruan untuk uji:
+`python -m scripts.aplikasi_tiruan` (akun ujinya ada di berkas itu).
 
-- Dipasang dengan izin: pustaka `playwright` 1.65.2 (Apache) dan Chromium tanpa jendela (BSD), sekitar 370 MB
-- Halaman: tab **Alur aplikasi** di role, halaman alur dan putaran. Kontrak bagian 22
-- Backend: `services/browser/` (belajar, putaran, pengaman jaringan, bukti), antrean Celery `browser`, migrasi
-  `b4d9e2f7a1c3`
-- Aplikasi tiruan lokal: `python -m scripts.aplikasi_tiruan` (akun ujinya ada di berkas itu)
-- Keputusan saat membangun:
-  - belajar tidak menekan kirim, simpan, atau hapus; alur berakhir di tombol itu, jadi satu alur paling banyak satu
-    langkah berisiko
-  - selain penggolongan tombol, penjaga jaringan menahan setiap permintaan yang mengubah data di luar formulir masuk
-    dan langkah yang disetujui; WebSocket ditutup
-  - semua sambungan peramban lewat perantara lokal yang menolak alamat jaringan internal (kecuali alamat aplikasi
-    terdaftar di luar produksi)
-  - "terbukti" = 3 putaran berhasil, lalu penanggung jawab membebaskan persetujuan kirim dengan kode verifikasinya
-  - tangkapan layar dan isi putaran hanya untuk penanggung jawab role, pemilik, dan admin
-  - perbaikan alur otomatis satu kali saat tampilan berubah, lalu menunggu diperiksa
-  - sesi masuk disimpan terenkripsi per akun brankas
-- Belum didukung: aplikasi yang menyimpan di tiap halaman formulir, unggah berkas, WebSocket, jendela baru, CAPTCHA,
-  dan pembayaran
-- Uji: 249 tes unit, 10 tes browser terhadap aplikasi tiruan, dan 6 tes integrasi terarah (termasuk migrasi) lulus
-- Coba Gemini sungguhan di `mbuti_test` lalu dibatalkan (29 November 2026): satu kali belajar 10 panggilan
-  `gemini-3.5-flash-lite` (6.508 token masuk, 251 keluar, sekitar Rp51), 11 langkah tersusun benar, username dan
-  password tidak ada di permintaan, tidak ada yang terkirim saat belajar, lalu putaran menunggu persetujuan dan
-  terkirim sesudah disetujui
-- Belum dicoba: aplikasi web sungguhan, halaman dari aplikasi terhadap backend asli (masuk sesi perbaikan), dan kotak
-  pasir Chromium di server Linux
+**Keterbatasan**
 
-**Catatan E4c** (29 November 2026):
+- Pencarian yang mengirim data baru bisa dipakai sesudah ditanyakan sekali; tidak ada tombol kembali atau tekan Enter,
+  jadi kotak cari tanpa tombol hanya jalan bila halamannya menyaring sendiri.
+- Cetakan dari dalam bingkai (iframe) belum tertangkap; berkas pindaian atau gambar tidak bisa dicocokkan.
+- Jalan pintas yang terbentuk saat sesi masuk masih berlaku tidak memuat langkah masuk; saat sesinya habis, model
+  mengambil alih sekali lalu jalannya diperbarui.
+- Jalan pintas hanya untuk perintah yang sama persis; perintah berbeda membaca layar lagi (ada biaya model).
+- Isi halaman dan berkas dikirim ke model. Selama memakai Gemini tier gratis, uji hanya dengan data contoh.
 
-- Halaman: pilihan **Alur aplikasi** pada formulir tugas dan tugas rutin, kartu alur di detail tugas, dan persetujuan
-  **Kirim ke aplikasi**. Dicoba di peramban mode data contoh sampai tugas selesai
-- Kontrak: bagian 23. Backend: `services/engine/app_flow.py`, migrasi `c5e1a8d3f642`
-- Keputusan saat membangun:
-  - alur milik role pertama, dijalankan sesudah semua pekerjaan dan persetujuan tugas selesai
-  - isian yang kosong disusun satu panggilan model hanya dari bahan tugas; yang tidak ada dasarnya membuat tugas gagal
-  - memakai alur hanya untuk penanggung jawab role, pemilik, atau admin
-  - alur yang dibebaskan tetap meminta persetujuan bila ada isi buatan role
-  - persetujuan alur hanya setuju atau tolak (tidak ada minta revisi)
-  - tugas rutin yang gagal sesudah tombol sempat ditekan tidak diulang dan tidak disusulkan
-- Uji: 16 tes integrasi terarah (alur tugas, alur, migrasi, penjadwal, mode penyusunan) lulus; satu panggilan Gemini
-  mengisi kolom dari bahan contoh dan tidak mengarang kolom yang tidak ada dasarnya (250 token masuk, 76 keluar)
-- Belum dicoba: tugas beralur dari halaman aplikasi terhadap backend asli (masuk sesi perbaikan)
+**Hasil uji**
 
-**Sesi perbaikan E4** (perlu pengguna, karena memasukkan kata sandi dan kode milik sendiri):
+- Tes otomatis: tes unit, tes peramban terhadap aplikasi tiruan (login, OTP, CAPTCHA, alamat luar, aplikasi satu
+  halaman, pertanyaan, persetujuan, cetak, jalan pintas), dan tes integrasi (tugas, tugas rutin, persetujuan, hak
+  akses, migrasi) lulus.
+- Gemini sungguhan terhadap aplikasi tiruan: profil ditemukan dalam 7 panggilan (sekitar Rp50); perintah yang sama
+  lewat jalan pintas 1 panggilan (sekitar Rp10); bertanya saat ada dua "Andi"; "hapus data" menunggu persetujuan dan
+  terhapus tepat sekali.
+- Dari halaman aplikasi dengan backend dan worker asli (database sementara, data contoh): tugas, pertanyaan,
+  cetakan yang cocok dan bisa diunduh, persetujuan hapus, dan jalan pintas lulus.
+- **Belum diuji:** aplikasi web sungguhan, akun pengguna sendiri, memasukkan OTP dari halaman, dan tugas rutin yang
+  dipicu penjadwal sungguhan.
 
-1. Akun Saya: aktifkan verifikasi dua langkah dengan memindai QR di aplikasi authenticator, simpan kode cadangan,
-   lalu keluar dan masuk lagi
-2. Jalankan `python -m scripts.aplikasi_tiruan`, jadikan diri sendiri penanggung jawab satu role, simpan akun uji
-   aplikasi tiruan di tab Brankas
-3. Tab Alur aplikasi: ajari "isi laporan harian", periksa langkah dan tangkapan layar, setujui, jalankan, setujui
-   kirim
-4. Ulangi dengan aplikasi tiruan `--berubah` (perbaikan otomatis) dan `--kode sms` (memasukkan OTP)
-5. Buat tugas dan tugas rutin yang memakai alur itu, lalu putuskan dari halaman Persetujuan
-6. Aplikasi web sungguhan: hanya dengan akun uji dan data contoh, sesudah ketentuan aplikasinya diperiksa
+**Alur tersimpan yang dulu ada sudah dihapus seluruhnya** (2 Desember 2026, atas permintaan pengguna; migrasi
+`b1e5c7a3d986`), termasuk tabel, kolom, putaran, dan jejak auditnya. Yang ikut hilang: kirim tanpa persetujuan,
+mengulang dengan isian berbeda tanpa model, dan memeriksa langkah sebelum pertama kali dijalankan.
 
-**Hasil uji dari halaman, 29 November 2026** (tanpa akun pengguna: backend, worker, dan halaman terpisah di
-`127.0.0.1`, database sementara `mbuti_uji_test` dengan akun uji acak, aplikasi tiruan lokal; sesudahnya database dan
-isinya dihapus):
-
-- Lulus: aktifkan dua langkah (QR dan kunci manual tampil), kode salah ditolak, masuk dengan kode cadangan; simpan
-  akun di brankas; ajari alur (Gemini, 9 langkah, 42 detik), setujui, jalankan, setujui kirim, nomor bukti terbaca;
-  sesi masuk dipakai ulang
-- Lulus: aplikasi mendadak meminta kode SMS dianggap tampilan berubah, perbaikan otomatis meminta kode dari pemilik,
-  versi 2 menunggu diperiksa; kode SMS saat memutar ulang; membebaskan persetujuan kirim sesudah 3 putaran berhasil
-- Lulus: tugas beralur sampai selesai (isian disusun model, persetujuan kirim di halaman tugas); tugas rutin beralur
-  yang dibebaskan, lewat "Jalankan sekarang", selesai tanpa persetujuan kirim; email pemberitahuan muncul di log
-- Diperbaiki: penutup kolom rahasia di tangkapan layar berwarna merah muda menyala (kini abu-abu); isian kode OTP
-  tersembunyi di bawah tangkapan layar (kini di atasnya); isian alur dari model ikut menyalin kalimat perintah arahan
-  (petunjuk ditambah, diuji satu panggilan); halaman tugas rutin tidak menyebut alur yang dipakai
-- Pengamatan, belum diubah: satu sambungan ke database Neon putus saat langkah tugas berjalan; tugas dipulihkan
-  otomatis, tetapi baru sekitar 11 menit kemudian
-- Gemini: 27 panggilan `gemini-3.5-flash-lite`, sekitar Rp221
-- Belum diuji dari halaman: `--berubah` (tercakup tes peramban), menolak persetujuan, mengubah dan menghapus akun
-  brankas, mematikan dua langkah, email sungguhan
-
-Butir 1: pengguna mengaktifkan verifikasi dua langkah di akunnya (29 November 2026; tampil aktif dengan 8 kode
-cadangan, tombol "Tambah akun" di Brankas terbuka). Keluar lalu masuk lagi dengan kode belum diperiksa.
-
-Yang tersisa: butir 6. Butir 2–5 boleh diulang dengan akun sendiri bila ingin melihatnya langsung; datanya akan
-tersimpan di database `mbuti`.
-
-**MBUTI sebagai aplikasi sasaran** (dipilih pengguna 29 November 2026 untuk butir 6). Dua penghalang ditemukan dan
-diperbaiki, diuji tanpa masuk dan 38 tes peramban dan aturan lulus:
-
-- perantara peramban hanya mencoba alamat pertama (`::1` untuk `localhost`), sehingga backend di `127.0.0.1` tidak
-  terjangkau; kini alamat yang diperbolehkan dicoba berurutan
-- pada aplikasi satu halaman, program menilai halaman sebelum jawaban server datang (masuk dianggap gagal, kiriman
-  tidak diperiksa); kini ditunggu sampai tidak ada permintaan berjalan (`--satu-halaman` di aplikasi tiruan)
-
-Di brankas: alamat masuk `http://localhost:3000/login`, alamat lain `http://localhost:8000`. Pakai akun uji dengan hak
-akses terendah, bukan pemilik: role yang memegang akun pemilik bisa menekan tombol persetujuan miliknya sendiri
-sesudah disetujui. Isi halaman yang dibuka saat belajar terkirim ke Gemini tier gratis.
-
-**Keluar sendiri sekitar tiap 15 menit** (ditemukan dan diperbaiki 29 November 2026). Peramban tidak memisahkan cookie
-antar-port, dan proyek lain di `localhost` memakai nama yang sama (`access_token`, `refresh_token`, `csrf_token`),
-sehingga sesi MBUTI tertimpa dan perpanjangannya dijawab `401`. Cookie MBUTI kini bernama `mbuti_access`,
-`mbuti_refresh`, dan `mbuti_csrf`; pengguna perlu masuk sekali lagi. Cookie lain dengan nama umum tidak berpengaruh
-(ada tes integrasinya). Di server produksi nama berawalan ini juga mencegah tabrakan di domain yang sama.
-
-**Alur "baca daftar tugas" di salinan MBUTI** (29 November 2026; database sementara, data contoh, akun Pemantau).
-Percobaan pertama gagal: role membaca judul yang sama berulang. Diperbaiki: model diberi tahu bagian yang sudah
-terbaca dan diminta berhenti, dan bagian utama halaman (`main`, `role=list/table/grid`) kini bisa dibaca karena daftar
-MBUTI bukan tabel. Sesudahnya: belajar 40 detik (6 langkah), putaran 22 detik, isi halaman Tugas terbaca. Di akun
-pengguna belum dijalankan: perlu pengguna masuk dan mengetik kode verifikasi saat menyimpan akun di brankas.
-
-**Di akun pengguna** (29 November 2026): akun uji Pemantau diundang dan disimpan di brankas role Fendy. Belajar pertama
-gagal karena halaman masuk server pengembang Next.js tidak pernah aktif di peramban role: ia menunggu sambungan
-pembaruan `/_next/hmr`, sedangkan semua WebSocket ditolak. Kini sambungan itu saja yang dibuka, hanya di luar produksi,
-hanya ke aplikasi terdaftar di komputer sendiri, dan satu arah (pesan dari halaman dibuang). Belajar kedua ditolak
-karena kata sandi di brankas tidak cocok dengan akun uji; diisi ulang.
-
-Uji di akun pengguna ditangguhkan pengguna sebelum alur dipelajari ulang.
-
-#### E4d–E4g. Kerja langsung di aplikasi: rancangan (disepakati 29 November 2026)
-
-Pengguna cukup memberi perintah (*"cetakkan profil pegawai A"*). Role membaca manual aplikasi, melihat layar, dan
-memilih sendiri langkahnya. Pengguna tidak perlu menentukan klik satu per satu atau mengajari alur lebih dulu.
-Persiapan sekali per aplikasi: simpan akun di brankas dan unggah manualnya di Pengetahuan.
-
-**Urutan kerja satu perintah**
-
-1. Role memakai catatan aplikasi dan jalur yang pernah berhasil (tanpa model).
-2. Bila belum ada atau tidak cocok dengan layar, role membaca bagian manual yang relevan dan layarnya, lalu
-   melanjutkan dari titik itu.
-3. Bila ragu, role bertanya. Bila akan mengubah data, role minta persetujuan.
-4. Hasil dilampirkan ke tugas dengan tangkapan layar, lalu catatan aplikasi dan jalur diperbarui; pengguna diberi tahu
-   apa yang berubah.
-
-Manual hanya petunjuk. Bila berbeda dengan layar, layar yang diikuti dan role melaporkan bagian manual yang tidak
-cocok.
-
-**Bertanya saat ragu**
-
-- Bertanya bila ada beberapa pilihan yang mirip, manual tidak cocok dengan layar, lebih dari satu data cocok (misalnya
-  dua pegawai bernama sama), atau tombol tidak dikenal yang mungkin mengubah data.
-- Pertanyaan disertai tangkapan layar dengan elemen bernomor; jawabannya salah satu pilihan, "bukan keduanya", atau
-  arahan tertulis.
-- Bila lama tidak dijawab, tugas menunggu dan dilanjutkan kemudian.
-
-**Catatan aplikasi** (pengetahuan tetap)
-
-- Berisi cara memakai aplikasi (tombol yang mana, lewat menu mana), siapa yang menjawab, dan tanggalnya. Terpisah dari
-  manual asli; bisa dibaca, diubah, dan dihapus.
-- Tidak menyimpan data dari aplikasi, misalnya data pegawai.
-- Dipakai agar pertanyaan yang sama tidak diulang. Bila layar berubah dan catatan tidak cocok, role bertanya lagi lalu
-  memperbaruinya.
-- Catatan menjawab "tombol yang mana", **bukan izin**.
-
-**Pengaman** (pengaman E4 tetap berlaku)
-
-- Mencari, membaca, dan mencetak berjalan tanpa persetujuan. Simpan, kirim, dan hapus minta persetujuan walaupun role
-  sudah tahu tombolnya.
-- Langkah yang sudah mengirim data tidak pernah diulang otomatis, termasuk saat beralih dari jalur tersimpan ke
-  membaca layar atau saat melanjutkan sesudah menunggu.
-- Nama dan nomor identitas pada hasil dicocokkan dengan permintaan.
-- Jumlah langkah dan biaya per tugas dibatasi. Bila tidak menemukan jalan, role berhenti, menunjukkan layarnya, dan
-  bertanya.
-- Isi halaman dan manual diperlakukan sebagai data, bukan perintah.
-
-**Data dan biaya:** sekitar satu panggilan model per langkah, dan isi halaman serta potongan manual terkirim ke model
-pada setiap putaran yang membaca layar. Selama memakai Gemini tier gratis, pengembangan dan uji hanya dengan aplikasi
-tiruan atau data contoh, bukan data pegawai asli.
-
-**Tahapan** (tiap tahap: halaman data contoh → kontrak API → backend → tes terarah → uji dengan aplikasi tiruan lokal):
-
-- [x] E4d kerja langsung hanya baca (1 Desember 2026): perintah tugas → manual → akun brankas → baca layar langkah demi
-      langkah, hasil teks dan tangkapan layar; tidak ada yang bisa dikirim
-- [x] E4e bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi (1 Desember 2026)
-- [x] E4f hasil cetak: unduhan, tab baru, dan dialog cetak menjadi berkas terlampir pada tugas, dengan pencocokan nama
-      dan nomor identitas (1 Desember 2026)
-- [x] E4g jalur tersimpan sebagai jalan pintas yang diperbarui otomatis (2 Desember 2026)
-- [x] Alur E4b/E4c dilebur ke kerja di aplikasi (2 Desember 2026)
-
-**Catatan E4d** (1 Desember 2026):
-
-- Halaman: pilihan **Kerja di aplikasi** pada formulir tugas, kartu hasil di detail tugas, dan halaman putaran
-  "Kerja langsung". Dicoba di peramban mode data contoh sampai role pemeriksa bekerja
-- Kontrak: bagian 24. Backend: `services/browser/live.py`, `services/engine/app_work.py`, migrasi `d6f2b9c4a813`
-- Keputusan saat membangun:
-  - pekerjaan role pertama (juga pengerjaan ulang sesudah revisi) dilakukan di aplikasi; konsultasi, pemeriksaan, dan
-    role penerima bekerja seperti biasa
-  - isian wajib role tidak diminta; tidak bisa digabung dengan alur tersimpan; tugas rutin menyusul di E4g
-  - hanya penanggung jawab role, pemilik, atau admin yang bisa memakai dan **melihat hasilnya**, termasuk hasil role
-    berikutnya dan berkas tugas itu
-  - selain tombol berisiko yang tidak ditekan, penjaga jaringan menahan semua kiriman di luar formulir masuk;
-    sesudah masuk, username dan password hanya diisikan lagi bila halaman masuk muncul kembali
-  - paling banyak 25 tindakan (`BROWSER_LIVE_MAX_STEPS`), biayanya masuk batas biaya tugas
-  - manual: sampai 6 potongan dari dokumen dalam lingkup role, dicari dari perintahnya; menjadi rujukan hasil
-- Uji: tes unit (255), tes peramban (15, termasuk 4 baru), dan 25 tes integrasi terarah (kerja langsung, tugas, alur,
-  worker eksekusi, migrasi) lulus. Satu tes persetujuan yang tertinggal sejak E4c disesuaikan. Aplikasi tiruan kini
-  punya menu **Data Pegawai** (data fiktif)
-- Migrasi `d6f2b9c4a813` terpasang di database `mbuti` (1 Desember 2026). Backend dan worker yang menyala dari
-  sebelumnya perlu dinyalakan ulang agar memakai kode baru
-- Coba Gemini sungguhan terhadap aplikasi tiruan, tanpa database: profil ditemukan dalam 7 panggilan
-  `gemini-3.5-flash-lite` (5.882 token masuk, 232 keluar, sekitar Rp46); username dan password tidak ada di
-  permintaan, tidak ada yang terkirim atau terhapus. Dua kekurangan diperbaiki pada petunjuknya (manual yang tidak
-  cocok tidak dilaporkan; perintah "cari lalu hapus" langsung menyerah), dan program kini meminta bagian layar dibaca
-  sebelum menjawab
-- Keterbatasan: pencarian yang mengirim data (formulir POST) belum bisa dipakai; tidak ada tombol kembali atau tekan
-  Enter, jadi kotak cari tanpa tombol hanya jalan bila halamannya menyaring sendiri; nama dan nomor pada hasil belum
-  dicocokkan dengan permintaan (E4f)
-- Belum diuji: dari halaman aplikasi terhadap backend asli dengan worker, dan aplikasi web sungguhan
-
-**Keputusan E4e** (1 Desember 2026; usul diterima pengguna):
-
-- Pencarian atau cetak yang mengirim data: ditanyakan **sekali**, lalu diingat di catatan aplikasi untuk tombol yang
-  sama; bila layarnya berubah, ditanyakan lagi. Tombol bernama kirim, simpan, atau hapus **selalu** minta persetujuan,
-  apa pun isi catatan.
-- Selagi menunggu jawaban atau persetujuan, peramban ditutup. Saat dilanjutkan, program mengulang tindakan yang tidak
-  mengirim apa pun, lalu role meneruskan. Tombol yang sudah dikirim dengan isian yang sama tidak pernah ditekan lagi.
-- Jawaban tentang data (data mana yang dimaksud) hanya berlaku untuk putaran itu dan tidak masuk catatan.
-
-**Catatan E4e** (1 Desember 2026):
-
-- Halaman: jawaban bernomor di halaman putaran, detail tugas, dan Persetujuan; **Catatan aplikasi** di tab Alur
-  aplikasi role. Dicoba di peramban mode data contoh
-- Kontrak: bagian 25. Backend: `services/browser/live.py` (bekal lanjutan di `browser_runs.memory`),
-  `services/engine/app_work.py`, tabel `app_notes`, migrasi `e7a3c1d5b920` (terpasang di database `mbuti`)
-- Keputusan saat membangun:
-  - persetujuan berlaku untuk satu kali menekan tombol itu dengan isian yang sama; isian berbeda diminta lagi
-  - sesudah ada kiriman, program tidak lagi mengulang tindakan lama; role menelusuri ulang sendiri
-  - buntu (tidak ada jalan, tindakan berulang, batas 25 tindakan) ditanyakan sekali; buntu lagi menggagalkan tugas
-  - paling banyak 8 pertanyaan per putaran; menunggu tanpa batas waktu
-- Uji: tes unit (255), 18 tes peramban, dan 13 tes integrasi terarah (kerja langsung, alur, alur tugas, migrasi)
-  lulus. Tes aplikasi satu halaman (E4b) gagal sekali saat mesin sibuk lalu lulus saat diulang
-- Coba Gemini sungguhan terhadap aplikasi tiruan: bertanya saat ada dua "Andi" lalu melanjutkan, dan "hapus data"
-  menunggu persetujuan, terhapus tepat sekali sesudah disetujui; 18 panggilan, sekitar Rp130
-- Belum diuji: dari halaman aplikasi terhadap backend asli dengan worker, dan aplikasi web sungguhan
-
-**Catatan E4f** (1 Desember 2026):
-
-- Halaman: daftar berkas di detail tugas dan halaman putaran, dengan tanda cocok. Dicoba di peramban mode data contoh
-- Kontrak: bagian 26. Backend: `services/browser/files.py`, tabel `app_files`, migrasi `f8b4d2e6c031` (terpasang di
-  database `mbuti`). Tidak memakai pustaka baru
-- Keputusan saat membangun:
-  - yang dicocokkan: nomor 5 angka atau lebih pada permintaan dan jawaban pemilik, serta nama atau nomor yang disebut
-    role dan memang muncul di permintaan atau layar. Tanpa satu pun dari permintaan: "belum bisa diperiksa"
-  - tidak cocok: role diberi satu kesempatan mengambil yang benar; bila tetap, tugas menunggu keputusan
-  - paling banyak 5 berkas per putaran, 15 MB, jenis PDF, DOCX, XLSX, CSV, TXT, PNG, JPG
-- Diperbaiki sekalian: permintaan dari jendela baru membuat penjaga jaringan galat
-- Uji: 258 tes unit, tes peramban (11 kerja langsung termasuk unduhan, cetak, tab baru, dan berkas salah; 11 alur),
-  dan 9 tes integrasi terarah (kerja langsung, migrasi) lulus
-- Coba Gemini sungguhan terhadap aplikasi tiruan: "cetakkan profil" menghasilkan PDF yang cocok, 7 panggilan, sekitar
-  Rp52
-- Keterbatasan: cetakan dari dalam bingkai (iframe) belum tertangkap; berkas pindaian atau gambar tidak bisa
-  dicocokkan
-
-**Catatan E4g** (2 Desember 2026):
-
-- Halaman: **Jalan pintas** di tab Alur aplikasi, dan pilihan **Kerja di aplikasi** pada tugas rutin. Dicoba di
-  peramban mode data contoh
-- Kontrak: bagian 27. Backend: `services/browser/paths.py`, tabel `app_paths`, kolom `schedules.app`, migrasi
-  `a9c5e3f7d142` (terpasang di database `mbuti`)
-- Dipilih saat membangun (pengguna menyerahkan ke usul, bisa dibalik):
-  - kerja langsung **selalu** minta persetujuan sebelum mengirim; pembebasan hanya tetap berlaku pada alur E4b/E4c
-  - alur E4b **tidak** dihapus
-  - jalan pintas hanya untuk akun dan perintah yang sama persis; tidak disimpan bila ada pertanyaan tentang data, berkas
-    tidak cocok, atau bahan dari role lain; berhenti sebelum isian yang tidak tertulis di perintah
-- Keterbatasan: jalan pintas yang terbentuk saat sesi masuk masih berlaku tidak memuat langkah masuk; saat sesinya
-  habis, model mengambil alih sekali lalu jalannya diperbarui
-- Uji: tes unit, tes peramban, dan 24 tes integrasi terarah (kerja langsung, migrasi, tugas rutin, jadwal, alur tugas)
-  lulus. Gemini sungguhan: "cetakkan profil" 7 panggilan (sekitar Rp52), putaran kedua lewat jalan pintas 1 panggilan
-  (sekitar Rp10)
-
-**Uji E4d–E4g dari halaman aplikasi** (2 Desember 2026; database sementara `mbuti_uji_test`, akun uji acak, backend
-dan worker terpisah, aplikasi tiruan; sesudahnya dihapus):
-
-- Lulus: tugas kerja langsung, pertanyaan "Andi yang mana" dijawab di detail tugas, PDF cetakan cocok dan bisa diunduh,
-  persetujuan hapus dari menu Persetujuan, jalan pintas tampil di role
-- Ditemukan dan diperbaiki: model kadang bertanya tanpa mengisi kolom pertanyaannya sehingga ditolak tiga kali
-- Belum diuji: aplikasi web sungguhan, memasukkan OTP dari halaman, tugas rutin yang dijalankan penjadwal sungguhan,
-  dan akun pengguna sendiri
-
-**Keputusan peleburan** (2 Desember 2026, pengguna: "lebur sekarang"):
-
-- Alur E4b/E4c dicabut dari halaman, API, dan mesin; yang tersisa satu cara: **kerja di aplikasi** dengan jalan pintas.
-- Datanya **tidak dihapus**: tabel `browser_flows` serta kolom `tasks.flow` dan `schedules.flow` dibiarkan di database.
-  Saat dilebur hanya ada satu alur gagal dengan dua putaran belajar; tidak ada alur aktif, tugas, atau tugas rutin yang
-  memakainya.
-- Yang ikut hilang: kirim tanpa persetujuan untuk alur terbukti, mengulang dengan isian berbeda tanpa model, dan
-  memeriksa langkah sebelum pertama kali dijalankan.
-- Kontrak: bagian 28. Tidak ada migrasi baru.
-- Uji: 281 tes unit dan peramban lulus (tes pengaman dari mesin lama dipindahkan ke tes kerja di aplikasi); seluruh tes
-  integrasi dijalankan: 185 lulus dan 3 tes yang ketinggalan disesuaikan lalu lulus. Halaman dicoba di peramban mode
-  data contoh; sesudah peleburan belum diuji lagi dari halaman terhadap backend asli
-- Sisa yang bisa dibersihkan bila diizinkan (menghapus data): tabel `browser_flows`, kolom `tasks.flow`,
-  `tasks.flow_stage`, `schedules.flow`, dan kolom putaran milik alur lama
 
 #### Pertanyaan terbuka fase E
 

@@ -21,7 +21,7 @@ from app.models import (
     User,
 )
 from app.models.base import utcnow
-from app.models.browser.flow import ACTIVE_RUN_STATUSES
+from app.models.browser.run import ACTIVE_RUN_STATUSES
 from app.models.tugas.task import OPEN_STATUSES
 from app.services.engine import compose
 

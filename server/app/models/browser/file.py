@@ -9,7 +9,7 @@ FILE_CHECKS = ("matched", "mismatch", "unchecked")
 
 
 class AppFile(Base):
-    """Berkas yang diterima dari aplikasi selama kerja langsung (E4f)."""
+    """Berkas yang diterima dari aplikasi selama kerja di aplikasi."""
 
     __tablename__ = "app_files"
     __table_args__ = (

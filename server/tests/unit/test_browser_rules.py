@@ -1,4 +1,4 @@
-"""Penggolongan tombol dan pengaman alamat (E4b)."""
+"""Penggolongan tombol dan pengaman alamat."""
 
 import asyncio
 

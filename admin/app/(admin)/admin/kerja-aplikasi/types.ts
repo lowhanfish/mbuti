@@ -1,4 +1,4 @@
-/** Kerja langsung di aplikasi luar: putaran, bukti, catatan, dan jalan pintas (kontrak API bagian 24–28). */
+/** Kerja di aplikasi luar: putaran, bukti, catatan, dan jalan pintas (kontrak API bagian 22). */
 export type RunStatus = "queued" | "running" | "waiting_approval" | "waiting_otp" | "waiting_answer" | "succeeded" | "failed" | "stopped";
 
 export interface NamedValue {

@@ -268,7 +268,7 @@ async def _apply(
     if agent.status != "active":
         raise UnprocessableEntityException(f"{agent.name} belum aktif.")
     inputs = {spec["key"]: body.inputs.get(spec["key"], "").strip() for spec in agent.input_spec}
-    # Kerja langsung cukup dari judul dan arahannya
+    # Kerja di aplikasi cukup dari judul dan arahannya
     required = (
         not body.app_account_id
         and compose.effective(body.compose_mode, agent.compose_mode) != compose.FREE

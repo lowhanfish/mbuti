@@ -28,13 +28,13 @@ class NamedValue(BaseModel):
     value: str
 
 
-class ApprovalFlow(BaseModel):
+class ApprovalApp(BaseModel):
     """Persetujuan atau pertanyaan dari kerja di aplikasi, beserta keadaan halamannya."""
 
     run_id: str
     values: list[NamedValue]
     screenshot_url: str | None
-    # Pertanyaan kerja langsung (E4e)
+    # Pertanyaan kerja di aplikasi
     question_kind: str | None = None
     choices: list[dict] = []
 
@@ -55,7 +55,7 @@ class ApprovalItem(BaseModel):
     created_at: datetime.datetime
     last_output: str
     last_agent: AgentRef | None
-    flow: ApprovalFlow | None = None
+    app: ApprovalApp | None = None
 
 
 async def agent_refs(
@@ -86,17 +86,17 @@ def can_decide(membership: Membership, approval: Approval) -> bool:
     return membership.access_role != "viewer" and approval.requested_from_member_id == membership.id
 
 
-def _approval_flow(approval: Approval) -> ApprovalFlow | None:
+def _approval_app(approval: Approval) -> ApprovalApp | None:
     follow = approval.follow_up or {}
     if follow.get("type") != "browser_run":
         return None
     shot = follow.get("shot")
-    return ApprovalFlow(
+    return ApprovalApp(
         question_kind=follow.get("question_kind"),
         choices=follow.get("choices", []),
         run_id=follow["run_id"],
         values=follow.get("values", []),
-        screenshot_url=f"/api/v1/admin/alur-jalan/{follow['run_id']}/bukti/{shot}"
+        screenshot_url=f"/api/v1/admin/kerja-aplikasi/{follow['run_id']}/bukti/{shot}"
         if shot
         else None,
     )
@@ -148,7 +148,7 @@ async def approval_items(session: AsyncSession, *filters) -> list[tuple[Approval
                     created_at=approval.created_at,
                     last_output=row.output or "",
                     last_agent=refs.get(row.agent_id),
-                    flow=_approval_flow(approval),
+                    app=_approval_app(approval),
                 ),
             )
         )

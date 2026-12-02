@@ -107,20 +107,20 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
     ("POST", "/role/{role_id}/brankas/{account_id}/kode"): Action(
         "brankas.kode", "Melihat kode authenticator"
     ),
-    ("POST", "/alur-jalan/{browser_run_id}/putuskan"): Action(
-        "alur.putuskan", "Memutuskan kerja di aplikasi"
+    ("POST", "/kerja-aplikasi/{run_id}/putuskan"): Action(
+        "aplikasi.putuskan", "Memutuskan kerja di aplikasi"
     ),
-    ("POST", "/alur-jalan/{browser_run_id}/otp"): Action("alur.otp", "Mengirim kode OTP"),
-    ("POST", "/alur-jalan/{browser_run_id}/jawab"): Action(
-        "alur.jawab", "Menjawab pertanyaan role"
+    ("POST", "/kerja-aplikasi/{run_id}/otp"): Action("aplikasi.otp", "Mengirim kode OTP"),
+    ("POST", "/kerja-aplikasi/{run_id}/jawab"): Action(
+        "aplikasi.jawab", "Menjawab pertanyaan role"
     ),
     ("PUT", "/catatan-aplikasi/{note_id}"): Action("catatan.ubah", "Mengubah catatan aplikasi"),
     ("POST", "/jalan-pintas/{path_id}/hapus"): Action("jalan.hapus", "Menghapus jalan pintas"),
     ("POST", "/catatan-aplikasi/{note_id}/hapus"): Action(
         "catatan.hapus", "Menghapus catatan aplikasi"
     ),
-    ("POST", "/alur-jalan/{browser_run_id}/hentikan"): Action(
-        "alur.hentikan", "Menghentikan kerja di aplikasi"
+    ("POST", "/kerja-aplikasi/{run_id}/hentikan"): Action(
+        "aplikasi.hentikan", "Menghentikan kerja di aplikasi"
     ),
     ("POST", "/relasi/create"): Action("relasi.buat", "Membuat relasi"),
     ("PUT", "/relasi/update/{relation_id}"): Action("relasi.ubah", "Mengubah relasi"),
@@ -252,7 +252,7 @@ async def _name_of(
             .join(Membership, Membership.user_id == User.id)
             .where(Membership.id == wanted, Membership.organization_id == organization_id)
         )
-    elif key == "browser_run_id":
+    elif key == "run_id":
         query = (
             select(Task.title)
             .join(BrowserRun, BrowserRun.task_id == Task.id)
@@ -330,7 +330,7 @@ async def _describe(session: AsyncSession, member: CurrentMember, request: Reque
         return " · ".join(part for part in (account, role) if part)
     # Parameter pertama menyebut benda utamanya, mis. dokumen sebelum versinya
     for key in (
-        "browser_run_id",
+        "run_id",
         "approval_id",
         "task_id",
         "document_id",
@@ -347,7 +347,7 @@ async def _describe(session: AsyncSession, member: CurrentMember, request: Reque
     ):
         if key in params:
             name = await _name_of(session, organization_id, key, params[key])
-            if key == "browser_run_id":
+            if key == "run_id":
                 decision = DECISIONS.get((await _payload(request)).get("decision", ""), "")
                 return f"{name} ({decision})" if decision else name
             if key == "approval_id":

@@ -1,5 +1,5 @@
 """
-Kerja langsung (E4d, E4e): model membaca manual dan layar, lalu memilih satu tindakan per
+Kerja di aplikasi : model membaca manual dan layar, lalu memilih satu tindakan per
 giliran. Mencari dan membaca berjalan sendiri; tombol yang mengubah data menunggu
 persetujuan, dan role bertanya bila ragu.
 
@@ -93,7 +93,7 @@ SCHEMA = {
     "required": ["action"],
 }
 
-SYSTEM = """Anda bekerja langsung di aplikasi web untuk memenuhi satu perintah.
+SYSTEM = """Anda bekerja di aplikasi web untuk memenuhi satu perintah.
 Pilih TEPAT SATU tindakan per jawaban, memakai nomor elemen pada halaman sekarang.
 
 Tindakan:
@@ -190,7 +190,7 @@ def new_memory() -> dict:
         # [{id, name, text, mark}] berkas yang sudah diterima
         "files": [],
         "file_warned": False,
-        # Jalan pintas yang sedang diikuti dan posisinya (E4g)
+        # Jalan pintas yang sedang diikuti dan posisinya
         "path": None,
         "path_pos": 0,
         # Semua tindakan yang berhasil, bahan jalan pintas; tidak disimpan bila `savable` salah

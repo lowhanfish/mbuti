@@ -4,9 +4,9 @@ import Link from "next/link";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle, Skeleton } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
-import AppNotes from "../../../alur/components/AppNotes";
-import AppPaths from "../../../alur/components/AppPaths";
-import { useResponseAppAccounts } from "../../../alur/hooks/crud";
+import AppNotes from "../../../kerja-aplikasi/components/AppNotes";
+import AppPaths from "../../../kerja-aplikasi/components/AppPaths";
+import { useResponseAppAccounts } from "../../../kerja-aplikasi/hooks/crud";
 import type { ResponseInterface } from "../../types";
 
 /** Kerja di aplikasi luar: cukup beri tugas; yang dipelajari role terkumpul di sini. */

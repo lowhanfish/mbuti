@@ -62,7 +62,7 @@ const toItem = (db: MockDatabase, t: MockTask): ResponseInterface => {
   };
 };
 
-const toApprovalFlow = (db: MockDatabase, a: MockApproval): ApprovalInterface["flow"] => {
+const toApprovalApp = (db: MockDatabase, a: MockApproval): ApprovalInterface["app"] => {
   if (a.follow_up.type !== "browser_run") return null;
   const runId = a.follow_up.run_id;
   const run = db.browser_runs.find((r) => r.id === runId);
@@ -98,7 +98,7 @@ const toApproval = (db: MockDatabase, a: MockApproval): ApprovalInterface => {
     created_at: a.created_at,
     last_output: step?.output ?? "",
     last_agent: step ? agentRef(db, step.agent_id) : null,
-    flow: toApprovalFlow(db, a),
+    app: toApprovalApp(db, a),
   };
 };
 
@@ -114,7 +114,7 @@ const hideApproval = (a: ApprovalInterface): ApprovalInterface => ({
   question: a.reason === "app" || a.reason === "app_question" ? APP_HIDDEN : a.question,
   comment: a.reason === "app_question" ? "" : a.comment,
   last_output: a.last_output ? APP_HIDDEN : "",
-  flow: a.flow && { ...a.flow, values: [], screenshot_url: null, choices: [] },
+  app: a.app && { ...a.app, values: [], screenshot_url: null, choices: [] },
 });
 
 const toTaskApp = (db: MockDatabase, self: MockMembership, t: MockTask): DetailInterface["app"] => {
@@ -318,7 +318,7 @@ export const tugasRoutes: MockRoute[] = [
       const raw = (b.inputs ?? {}) as Record<string, unknown>;
       for (const f of agent.input_spec) inputs[f.key] = text(raw[f.key], 2000);
       const choice = composeChoice(b.compose_mode);
-      // Kerja langsung di aplikasi cukup dari perintahnya
+      // Kerja di aplikasi cukup dari perintahnya
       const missing = b.app_account_id || effectiveMode(choice, agent.compose_mode) === "free" ? [] : agent.input_spec.filter((f) => f.required && !inputs[f.key]).map((f) => f.label);
       if (missing.length) return fail(422, `Lengkapi isian wajib: ${missing.join(", ")}.`);
       const budget = Math.round(Number(b.budget_limit));

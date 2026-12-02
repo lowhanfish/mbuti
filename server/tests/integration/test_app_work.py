@@ -1,4 +1,4 @@
-"""Kerja di aplikasi dalam tugas dan tugas rutin (kontrak API bagian 24–28)."""
+"""Kerja di aplikasi dalam tugas dan tugas rutin (kontrak API bagian 22)."""
 
 import uuid
 
@@ -137,7 +137,7 @@ async def test_task_reads_the_app_and_hides_it_from_others(
 
     shot = await owner.get(task["app"]["screenshot_url"])
     assert shot.status_code == 200 and shot.headers["content-type"] == "image/webp"
-    run_page = (await owner.get(f"{ADMIN}/alur-jalan/{task['app']['run_id']}")).json()["data"]
+    run_page = (await owner.get(f"{ADMIN}/kerja-aplikasi/{task['app']['run_id']}")).json()["data"]
     assert run_page["app_name"] == "Aplikasi Tiruan" and run_page["status"] == "succeeded"
     assert run_page["task_id"] == task_id and run_page["inputs"][0]["label"] == "Perintah"
 
@@ -160,7 +160,7 @@ async def test_choice_is_checked_and_failures_end_the_task(
     assert question["reason"] == "app_question" and task["status"] == "waiting_approval"
     assert (await decide(owner, question["id"], "approved")).status_code == 422
     answered = await owner.post(
-        f"{ADMIN}/alur-jalan/{task['app']['run_id']}/jawab", json={"text": "Coba menu lain."}
+        f"{ADMIN}/kerja-aplikasi/{task['app']['run_id']}/jawab", json={"text": "Coba menu lain."}
     )
     assert answered.status_code == 200, answered.text
     await browse(world, queued_runs, BrowserLlm(("fail", "Menu cetak tidak ada.")))
@@ -199,7 +199,7 @@ async def test_budget_and_stop_end_the_run(
     second = await create_task(owner, agent, title="Profil kedua", app_account_id=account)
     await run(database, second, ScriptedLlm())
     run_id = (await detail(owner, second))["app"]["run_id"]
-    stopped = await owner.post(f"{ADMIN}/alur-jalan/{run_id}/hentikan")
+    stopped = await owner.post(f"{ADMIN}/kerja-aplikasi/{run_id}/hentikan")
     assert stopped.status_code == 200, stopped.text
     assert (await detail(owner, second))["status"] == "failed"
 
@@ -214,13 +214,13 @@ async def test_questions_notes_and_approval_before_a_delete(
     await browse(world, queued_runs, BrowserLlm(*script, ("click", "Perbarui")))
     task = await detail(owner, task_id)
     [question] = pending(task)
-    assert question["flow"]["question_kind"] == "button" and app.drafts == 0, task["events"]
+    assert question["app"]["question_kind"] == "button" and app.drafts == 0, task["events"]
     hidden = await detail(viewer, task_id)
     [shown] = pending(hidden)
-    assert shown["question"] == app_work.HIDDEN and shown["flow"]["choices"] == []
+    assert shown["question"] == app_work.HIDDEN and shown["app"]["choices"] == []
     assert "Perbarui" not in str(hidden)
 
-    run_url = f"{ADMIN}/alur-jalan/{task['app']['run_id']}"
+    run_url = f"{ADMIN}/kerja-aplikasi/{task['app']['run_id']}"
     assert (await viewer.post(f"{run_url}/jawab", json={"choice": 1})).status_code == 403
     assert (await owner.post(f"{run_url}/jawab", json={"text": "cari"})).status_code == 422
     assert (await owner.post(f"{run_url}/jawab", json={"choice": 1})).status_code == 200
@@ -261,7 +261,7 @@ async def test_rejecting_presses_nothing_and_data_answers_are_not_kept(
     script = (*LOGIN, ("click", "Data Pegawai"), ("ask", "Andi yang mana?", names))
     await browse(world, queued_runs, BrowserLlm(*script))
     run_id = (await detail(owner, task_id))["app"]["run_id"]
-    answered = await owner.post(f"{ADMIN}/alur-jalan/{run_id}/jawab", json={"choice": 2})
+    answered = await owner.post(f"{ADMIN}/kerja-aplikasi/{run_id}/jawab", json={"choice": 2})
     assert answered.status_code == 200, answered.text
     assert (await owner.get(f"{ADMIN}/role/{agent}/catatan-aplikasi")).json()["data"] == []
 
@@ -292,7 +292,7 @@ async def test_printed_file_is_attached_and_a_wrong_one_waits_for_a_human(
     downloaded = await owner.get(found["url"])
     assert downloaded.status_code == 200 and "10001" in downloaded.text
     assert "attachment" in downloaded.headers["content-disposition"]
-    run_page = (await owner.get(f"{ADMIN}/alur-jalan/{task['app']['run_id']}")).json()["data"]
+    run_page = (await owner.get(f"{ADMIN}/kerja-aplikasi/{task['app']['run_id']}")).json()["data"]
     assert run_page["files"][0]["id"] == found["id"]
 
     viewer = await sign_in("a_viewer")
@@ -390,7 +390,7 @@ async def test_routine_is_not_retried_after_a_button_was_pressed(
     # Sesudah tombol ditekan, role buntu: putaran gagal
     await browse(world, queued_runs, BrowserLlm(("fail", "Buntu."), ("fail", "Buntu.")))
     run_id = (await detail(owner, task_id))["app"]["run_id"]
-    await owner.post(f"{ADMIN}/alur-jalan/{run_id}/hentikan")
+    await owner.post(f"{ADMIN}/kerja-aplikasi/{run_id}/hentikan")
     task = await detail(owner, task_id)
     assert task["status"] == "failed" and app.deleted == ["3"], task["events"]
     async with world.sessions() as session:
@@ -402,7 +402,7 @@ async def test_routine_is_not_retried_after_a_button_was_pressed(
     assert first["status"] == "failed" and "Mungkin sudah terkirim" in first["reason"]
 
 
-async def test_account_list_is_for_choosing_and_old_flow_routes_are_gone(world, sign_in, app):
+async def test_account_list_is_for_choosing(world, sign_in, app):
     agent, account = await prepare(world, app)
     owner, viewer = await sign_in("a_member"), await sign_in("a_viewer")
     listed = (await owner.get(f"{ADMIN}/role/{agent}/akun-aplikasi")).json()["data"]
@@ -414,4 +414,3 @@ async def test_account_list_is_for_choosing_and_old_flow_routes_are_gone(world, 
     assert seen["can_manage"] is False
     outsider = await sign_in("b_owner")
     assert (await outsider.get(f"{ADMIN}/role/{agent}/akun-aplikasi")).status_code == 404
-    assert (await owner.get(f"{ADMIN}/role/{agent}/alur")).status_code == 404

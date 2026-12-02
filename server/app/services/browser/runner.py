@@ -67,7 +67,6 @@ WORK_DONE = "Selesai dikerjakan di aplikasi."
 MANUAL_PARTS = 6
 MANUAL_LIMIT = 1200
 OVER_BUDGET = "Biaya mencapai batas tugas. Tugas dihentikan otomatis."
-RETIRED = "Putaran alur lama tidak dijalankan lagi. Buat tugas dengan Kerja di aplikasi."
 
 
 async def notice(session: AsyncSession, run: BrowserRun, message: str) -> mailer.Email | None:
@@ -225,10 +224,6 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
         task, run = await lock_run_and_task(session, run_id)
         if run is None or run.status != "queued":
             return None
-        if run.mode != "live":
-            close(run, "stopped", RETIRED)
-            await session.commit()
-            return None
         run.status = "running"
         run.pending = None
         run.claimed_at = utcnow()
@@ -302,7 +297,7 @@ class OverBudget(Stop):
 
 @dataclass
 class Usage:
-    """Pemakaian model kerja langsung, untuk dicatat pada langkahnya."""
+    """Pemakaian model kerja di aplikasi, untuk dicatat pada langkahnya."""
 
     model: str = ""
     tokens: int = 0

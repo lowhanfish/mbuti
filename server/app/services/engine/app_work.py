@@ -1,5 +1,5 @@
 """
-Kerja di aplikasi di dalam tugas (kontrak API bagian 24–28).
+Kerja di aplikasi di dalam tugas (kontrak API bagian 22).
 
 Langkah kerja role pertama tidak memanggil model dari dokumen, melainkan membuat satu putaran
 peramban. Hasil putaran itu menjadi hasil langkahnya.
@@ -24,7 +24,7 @@ from app.models import (
     VaultAccount,
 )
 from app.models.base import utcnow
-from app.models.browser.flow import ACTIVE_RUN_STATUSES
+from app.models.browser.run import ACTIVE_RUN_STATUSES
 from app.models.tugas.task import OPEN_STATUSES
 from app.services.browser import accounts, live, records
 from app.services.engine import flow as engine
@@ -80,14 +80,11 @@ def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) ->
     return BrowserRun(
         id=uuid.uuid4(),
         organization_id=task.organization_id,
-        flow_id=None,
         agent_id=step.agent_id,
         account_id=account.id,
         task_id=task.id,
         step_id=step.id,
-        mode="live",
         status="queued",
-        flow_version=0,
         inputs={"perintah": command[:MAX_COMMAND], "bahan": material[:MAX_MATERIAL]},
         outputs=[],
         created_by_member_id=task.created_by_member_id,
@@ -325,7 +322,7 @@ async def hidden_from(
 ) -> bool:
     """
     Isi akun aplikasi hanya untuk penanggung jawab role pertama (bukan pemantau), pemilik,
-    atau admin (kontrak 22.3 dan 24.2).
+    atau admin (kontrak 22.3).
     """
     if not task.app or access_role in ("owner", "admin"):
         return False
@@ -346,5 +343,5 @@ async def hide_approvals(
         if approval.reason in ("app", "app_question"):
             item.question = HIDDEN
             item.comment = "" if approval.reason == "app_question" else item.comment
-            if item.flow:
-                item.flow.values, item.flow.choices, item.flow.screenshot_url = [], [], None
+            if item.app:
+                item.app.values, item.app.choices, item.app.screenshot_url = [], [], None

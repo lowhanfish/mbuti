@@ -3,7 +3,6 @@ Aplikasi web tiruan untuk menguji kerja di aplikasi luar. Semua datanya di memor
 
     python -m scripts.aplikasi_tiruan                 # http://127.0.0.1:8765/masuk
     python -m scripts.aplikasi_tiruan --kode sms      # minta kode SMS sesudah masuk
-    python -m scripts.aplikasi_tiruan --berubah       # tampilan formulir berubah
     python -m scripts.aplikasi_tiruan --satu-halaman  # formulir dikirim skrip, server lambat
 
 Akun uji ada di `USERNAME` dan `PASSWORD` di bawah; nilai itu hanya berlaku di aplikasi ini.
@@ -41,7 +40,6 @@ class MockApp:
     def __init__(self, port: int = 0, host: str = "127.0.0.1"):
         # "", "totp", atau "sms"
         self.second_step = ""
-        self.changed = False
         self.captcha = False
         self.reject = False
         # Tombol biasa yang diam-diam mengirim data
@@ -267,11 +265,7 @@ class _Handler(BaseHTTPRequestHandler):
         )
 
     def _new_page(self) -> str:
-        label, field, button = (
-            ("Catatan pekerjaan", "catatan", "Ajukan sekarang")
-            if self.app.changed
-            else ("Uraian kegiatan", "uraian", "Kirim laporan")
-        )
+        label, field, button = "Uraian kegiatan", "uraian", "Kirim laporan"
         extra = (
             "<button type=\"button\" onclick=\"fetch('/laporan/draf',{method:'POST'})\">"
             "Perbarui</button>"
@@ -320,7 +314,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.app.reports.append(
                 {
                     "tanggal": form.get("tanggal", ""),
-                    "uraian": form.get("uraian") or form.get("catatan", ""),
+                    "uraian": form.get("uraian", ""),
                     "jenis": form.get("jenis", ""),
                 }
             )
@@ -338,13 +332,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--kode", choices=["totp", "sms"], default="")
-    parser.add_argument("--berubah", action="store_true")
     parser.add_argument("--captcha", action="store_true")
     parser.add_argument("--satu-halaman", action="store_true")
     options = parser.parse_args()
     app = MockApp(options.port)
     app.second_step = options.kode
-    app.changed, app.captcha = options.berubah, options.captcha
+    app.captcha = options.captcha
     app.single_page = options.satu_halaman
     print(f"Aplikasi tiruan di {app.url}/masuk (akun uji ada di berkas ini).")
     print("Tekan Ctrl+C untuk berhenti.")

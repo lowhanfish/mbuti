@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Select } from "../../../_components/ui";
-import { useResponseAppAccounts } from "../../alur/hooks/crud";
+import { useResponseAppAccounts } from "../../kerja-aplikasi/hooks/crud";
 
 /** Kerja di aplikasi: cukup pilih akunnya, perintahnya adalah judul dan arahan tugas. */
 export default function AppSelect({ roleId, roleName, value, onChange }: { roleId: string; roleName: string; value: string; onChange: (id: string) => void }) {
@@ -20,7 +20,7 @@ export default function AppSelect({ roleId, roleName, value, onChange }: { roleI
         helperText={
           value
             ? `${roleName} membaca manual dan layar, lalu mengerjakan judul dan arahan di atas. Mencari dan membaca berjalan sendiri; bila ragu ia bertanya, dan sebelum mengirim, menyimpan, atau menghapus ia meminta persetujuan. Cetakan dan unduhan dilampirkan ke tugas.`
-            : "Opsional. Pilih akun agar role mengerjakan arahan langsung di aplikasinya."
+            : "Opsional. Pilih akun agar role mengerjakan arahan ini di aplikasinya."
         }
       >
         <option value="">Tidak membuka aplikasi</option>

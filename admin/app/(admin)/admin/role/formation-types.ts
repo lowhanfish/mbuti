@@ -151,11 +151,6 @@ export interface VersionDetailInterface extends VersionInterface {
   card: SkillCard | null;
 }
 
-export interface StartRequest {
-  /** Kosong = dari versi aktif */
-  from_version_id?: string;
-}
-
 export interface MaterialsRequest {
   description: string;
   tools: string[];
@@ -234,16 +229,6 @@ export const FINDING_KIND_LABEL: Record<FindingKind, string> = {
   conflict: "Bertentangan",
   missing_tool: "Alat kurang",
   missing_material: "Bahan kurang",
-};
-
-export const TOOL_GROUP_LABEL: Record<ToolGroup, string> = {
-  dokumen: "Dokumen",
-  data: "Data",
-  media: "Media",
-  pembacaan: "Pembacaan",
-  browser: "Browser",
-  pencarian: "Pencarian",
-  integrasi: "Integrasi",
 };
 
 /** Revisi yang masih disusun (belum Final, belum dibuang). */

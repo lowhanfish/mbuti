@@ -5,7 +5,7 @@ import { Button, Textarea } from "../../../_components/ui";
 import { useAnswerRun } from "../hooks/crud";
 import type { RunChoice } from "../types";
 
-/** Jawaban atas pertanyaan role: pilih nomor, "bukan semuanya", atau tulis arahan (E4e). */
+/** Jawaban atas pertanyaan role: pilih nomor, "bukan semuanya", atau tulis arahan. */
 export default function AnswerForm({ runId, kind, choices }: { runId: string; kind: "question" | "button"; choices: RunChoice[] }) {
   const answer = useAnswerRun(runId);
   const [text, setText] = useState("");

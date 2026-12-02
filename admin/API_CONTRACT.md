@@ -31,8 +31,7 @@ Dokumen ini menjelaskan perilaku **backend**. Hal yang belum ditiru data contoh 
 19. [Spreadsheet (E3b)](#19-spreadsheet-e3b)
 20. [Mode penyusunan dan laporan (E3c)](#20-mode-penyusunan-dan-laporan-e3c)
 21. [Verifikasi dua langkah dan brankas role (E4a)](#21-verifikasi-dua-langkah-dan-brankas-role-e4a)
-22. [Alur aplikasi luar (E4b)](#22-alur-aplikasi-luar-e4b)
-23. [Alur dalam tugas dan tugas rutin (E4c)](#23-alur-dalam-tugas-dan-tugas-rutin-e4c)
+22. [Kerja di aplikasi](#22-kerja-di-aplikasi)
 
 ---
 
@@ -2902,7 +2901,7 @@ export interface VaultAccount {
   has_password: boolean;
   has_totp: boolean;
   locked: boolean;       // penanggung jawab berganti
-  login_failed: boolean; // gagal masuk 2 kali; ganti password atau konfirmasi (E4b)
+  login_failed: boolean; // gagal masuk 2 kali; ganti password atau konfirmasi
   password_changed_at: string;
   last_used_at: string | null;
   created_at: string;
@@ -2956,103 +2955,23 @@ bukan pemantau, memakai verifikasi dua langkahnya sendiri. Selain itu `403`; kod
 
 ---
 
-## 22. Alur aplikasi luar (E4b)
+---
 
-Rancangannya ada di `PLANNING.md` (E4). Role mempelajari satu pekerjaan di aplikasi web menjadi **alur**, lalu program
-mengulangnya. Belajar dan putaran berjalan di worker antrean `browser`.
+## 22. Kerja di aplikasi
+
+Role mengerjakan perintah langsung di aplikasi web milik organisasi, memakai akun di brankas (21). Perintahnya adalah
+judul dan arahan tugas. Role membaca manual dan layar, bertanya bila ragu, meminta persetujuan sebelum mengubah data,
+dan melampirkan cetakan atau unduhan. Jalannya berjalan di worker antrean `browser`, satu putaran pada satu waktu.
 
 ### 22.1 Bentuk data
 
 ```ts
-export type FlowStatus = "learning" | "review" | "approved" | "needs_repair" | "failed";
-export type RunMode = "learn" | "replay" | "repair";
-export type RunStatus = "queued" | "running" | "waiting_approval" | "waiting_otp" | "succeeded" | "failed" | "stopped" | "needs_repair";
-export type StepAction = "open" | "login" | "fill" | "select" | "check" | "click" | "read";
-export type StepRisk = "none" | "submit" | "delete";
+export type RunStatus =
+  | "queued" | "running" | "waiting_approval" | "waiting_otp" | "waiting_answer"
+  | "succeeded" | "failed" | "stopped";
 
-export interface FlowInput {
-  key: string;
-  label: string;
-  /** Nilai contoh yang dipakai saat belajar */
-  sample: string;
-}
-
-export interface FlowStep {
-  no: number;
-  action: StepAction;
-  description: string;
-  /** Asal nilai yang diisikan, mis. "Isian: Uraian" atau "Password (brankas)"; "" bila tidak mengisi */
-  value_label: string;
-  risk: StepRisk;
-  screenshot_url: string | null;
-}
-
-export interface RunSummary {
-  id: string;
-  mode: RunMode;
-  status: RunStatus;
-  /** Alasan berhenti atau keterangan hasil */
-  message: string;
-  flow_version: number;
-  created_by_name: string;
-  created_at: string;
-  finished_at: string | null;
-}
-
-export interface FlowAccess {
-  /** Mengajari, menyetujui, menjalankan, dan menghapus: penanggung jawab role, pemilik, atau admin */
-  can_manage: boolean;
-  /** Membebaskan persetujuan kirim: hanya penanggung jawab role dengan verifikasi dua langkah */
-  can_trust: boolean;
-}
-
-export interface FlowListItem {
-  id: string;
-  name: string;
-  account_id: string | null;
-  account_name: string;
-  status: FlowStatus;
-  version: number;
-  steps_count: number;
-  trusted_submit: boolean;
-  successful_runs: number;
-  last_run: RunSummary | null;
-  updated_at: string;
-}
-
-export interface VaultAccountOption {
-  id: string;
-  name: string;
-  locked: boolean;
-}
-
-export interface FlowListResponse {
-  flows: FlowListItem[];
-  accounts: VaultAccountOption[];
-  can_manage: boolean;
-}
-
-export interface FlowDetail extends Omit<FlowListItem, "steps_count" | "last_run"> {
-  role_id: string;
-  role_name: string;
-  goal: string;
-  inputs: FlowInput[];
-  steps: FlowStep[];
-  /** Penjelasan saat gagal dipelajari atau perlu diperbaiki */
-  note: string;
-  approved_at: string | null;
-  approved_by_name: string | null;
-  /** Putaran yang belum selesai, bila ada */
-  active_run_id: string | null;
-  access: FlowAccess;
-  runs: RunSummary[];
-  created_at: string;
-}
-
-export interface NamedValue {
-  label: string;
-  value: string;
-}
+export interface NamedValue { label: string; value: string }
+export interface RunChoice { no: number; label: string } // nomor sama dengan penanda pada tangkapan layar
 
 export interface RunEvent {
   no: number;
@@ -3064,354 +2983,14 @@ export interface RunEvent {
 }
 
 export interface RunPending {
-  kind: "approval" | "otp";
-  question: string;
-  values: NamedValue[];
-  screenshot_url: string | null;
-  /** Batas waktu memasukkan kode OTP */
-  expires_at: string | null;
-}
-
-export interface RunDetail extends RunSummary {
-  flow_id: string;
-  flow_name: string;
-  role_id: string;
-  role_name: string;
-  inputs: NamedValue[];
-  events: RunEvent[];
-  /** Data yang dibaca dari halaman */
-  outputs: NamedValue[];
-  pending: RunPending | null;
-  can_decide: boolean;
-}
-
-export interface LearnRequest {
-  account_id: string;
-  name: string;
-  goal: string;
-  inputs: FlowInput[];
-}
-```
-
-### 22.2 Alamat
-
-| Method dan alamat | Isian | `data` |
-|---|---|---|
-| `GET /admin/role/{role_id}/alur` | | `FlowListResponse` |
-| `POST /admin/role/{role_id}/alur` | `LearnRequest` | `FlowDetail` (201) |
-| `GET /admin/alur/{id}` | | `FlowDetail` |
-| `POST /admin/alur/{id}/pelajari` | `{ name, goal, inputs }` | `FlowDetail` |
-| `POST /admin/alur/{id}/setujui` | `{ version }` | `FlowDetail` |
-| `POST /admin/alur/{id}/jalankan` | `{ inputs: { [key]: string } }` | `RunDetail` (201) |
-| `POST /admin/alur/{id}/tanpa-persetujuan` | `{ enabled, code }` | `FlowDetail` |
-| `POST /admin/alur/{id}/hapus` | | `null` |
-| `GET /admin/alur-jalan/{run_id}` | | `RunDetail` |
-| `POST /admin/alur-jalan/{run_id}/putuskan` | `{ decision: "approved" \| "rejected" }` | `RunDetail` |
-| `POST /admin/alur-jalan/{run_id}/otp` | `{ code }` | `RunDetail` |
-| `POST /admin/alur-jalan/{run_id}/hentikan` | | `RunDetail` |
-| `GET /admin/alur-jalan/{run_id}/bukti/{nomor}` | | gambar WebP |
-
-Data organisasi lain dijawab `404`. `screenshot_url` menunjuk alamat bukti di atas.
-
-### 22.3 Hak akses
-
-- Melihat daftar, alur, status, dan catatan putaran: semua anggota.
-- Tangkapan layar, isian putaran, data yang dibaca, dan pertanyaan persetujuan memuat isi akun orang lain, jadi hanya
-  untuk yang boleh mengelola. Yang lain menerima `screenshot_url: null`, `inputs: []`, `outputs: []`, `pending: null`,
-  dan `sample: ""`; alamat bukti menjawab `403`.
-- Mengajari, menyetujui, menjalankan, memutuskan, mengirim OTP, menghentikan, menghapus: **penanggung jawab role**
-  (bukan pemantau), pemilik, atau admin. Selain itu `403`.
-- `tanpa-persetujuan`: hanya penanggung jawab role dengan kode verifikasi dua langkahnya.
-
-### 22.4 Isian dan keadaan
-
-- `name` 2–100, `goal` 10–1000, `inputs` maks 10 (`key` `[a-z0-9_]{1,30}` unik, `label` 1–60, `sample` 1–500).
-- Isian putaran: semua `inputs` wajib, maks 2000 karakter.
-- Akun brankas harus milik role itu dan tidak terkunci (`409`).
-- Satu alur hanya punya satu putaran belum selesai (`409`). Pengecualian: putaran milik tugas (23) boleh menumpuk,
-  tetapi selama ada yang belum selesai, alurnya tidak bisa diubah, dijalankan manual, atau dihapus.
-- `FlowListItem` memuat `inputs` (nilai contoh kosong bagi yang tidak boleh mengelola).
-- `jalankan` hanya untuk alur `approved`. `setujui` hanya untuk `review` dengan `version` yang sama (`409`).
-- `pelajari` menaikkan `version`, mengembalikan alur ke `learning`, dan menghapus persetujuan, pembebasan, serta
-  hitungan putaran berhasil. Pada alur `needs_repair` putarannya bermode `repair`.
-- Bila putaran menemukan tampilan berubah, server **otomatis** menaikkan versi dan memulai satu putaran `repair`
-  (`created_by_name: "Sistem"`). Berhasil: alur `review` dan perlu disetujui lagi. Gagal: alur tetap `needs_repair`,
-  dan tidak dicoba lagi sampai pengguna menekan "Perbaiki alur".
-- Langkah baru menggantikan langkah lama hanya bila belajar berhasil.
-- Satu alur paling banyak punya **satu langkah berisiko**, sebagai langkah terakhir: belajar berhenti di sana.
-- `tanpa-persetujuan` dengan `enabled: true` perlu `approved` dan 3 putaran berhasil (`409`).
-
-### 22.5 Pengaman
-
-- **Belajar** tidak menekan kirim, simpan, atau hapus. Program juga memblokir setiap permintaan yang mengubah data
-  selain pengiriman formulir masuk; tombol yang memicunya dicatat sebagai langkah berisiko.
-- **Putaran:** sebelum langkah `submit` atau `delete`, putaran berhenti pada `waiting_approval`. `submit` dilewatkan
-  persetujuannya hanya bila `trusted_submit`; `delete` selalu menunggu. Setelah disetujui, program mengulang dari awal
-  sampai langkah itu, lalu melanjutkan.
-- Putaran yang terputus sesudah tombol berisiko ditekan **tidak diulang otomatis**; pesannya meminta pengguna memeriksa
-  aplikasinya.
-- Bila tombol ditekan tetapi tidak ada yang terkirim, atau aplikasi menolak, putaran `failed`.
-- Pembayaran dan transfer tidak didukung: putaran berhenti `failed`.
-- CAPTCHA tidak dilewati: putaran berhenti `failed` dengan penjelasan.
-- Gagal masuk berhenti setelah 2 kali percobaan. Akun brankas yang gagal masuk tidak dipakai lagi sampai passwordnya
-  diganti atau dikonfirmasi.
-- OTP lewat SMS atau email: `waiting_otp` selama paling lama 5 menit, lalu `failed`.
-- Username, password, dan kode authenticator diisi program, hanya pada asal yang terdaftar di brankas; tidak dikirim ke
-  model, tidak masuk catatan putaran, dan kolomnya ditutup pada tangkapan layar.
-- Halaman di luar asal yang terdaftar tidak dibuka. Di produksi alamat jaringan internal diblokir.
-- Langkah yang tidak ditemukan saat putaran, atau tombol biasa yang kini mengirim data: `needs_repair`.
-- Sesi masuk disimpan terenkripsi per akun brankas, dan langkah masuk dilewati selama sesinya berlaku. Sesi dihapus
-  saat alamat, username, atau password diganti.
-- Akun yang gagal masuk: `VaultAccount.login_failed: true`, dan putaran baru ditolak (`409`).
-- Mengonfirmasi akun atau mengganti alamat situsnya mencabut `trusted_submit` semua alurnya; alamat situs baru juga
-  membuat alurnya `needs_repair`.
-- **Pemberitahuan** lewat email ke penanggung jawab role: menunggu persetujuan, menunggu OTP, CAPTCHA, gagal masuk,
-  tampilan berubah, dan putaran gagal.
-- Jejak audit: `alur.belajar`, `alur.setujui`, `alur.jalankan`, `alur.persetujuan`, `alur.hapus`, `alur.putuskan`,
-  `alur.otp`, `alur.hentikan`. Kode OTP dan isian tidak dicatat.
-
----
-
-## 23. Alur dalam tugas dan tugas rutin (E4c)
-
-Alur milik **role pertama** tugas dijalankan sesudah semua pekerjaan dan persetujuan tugas selesai.
-
-### 23.1 Isian
-
-| Tempat | Isian |
-|---|---|
-| `POST /admin/tugas/create` | `flow_id?: string \| null`, `flow_values?: { [key]: string }` |
-| Tugas rutin (buat, ubah) | `flow_id`, `flow_values`; daftar dan detail menambah `flow_name` |
-
-- Alur harus milik `entry_agent_id`, berstatus `approved`, dengan akun brankas yang bisa dipakai. Selain itu `422`.
-- Memakai alur: **penanggung jawab role** (bukan pemantau), pemilik, atau admin (`403`). Berlaku juga untuk mengubah,
-  menjalankan sekarang, dan menyusulkan tugas rutin yang memakai alur.
-- `flow_values` hanya menerima nama isian alur itu, maksimal 2000 karakter per nilai; yang kosong diisi role.
-
-### 23.2 Detail tugas
-
-```ts
-export type TaskFlowStage = "waiting" | "prepare" | "running" | "done";
-
-export interface TaskFlow {
-  flow_id: string;
-  name: string;
-  stage: TaskFlowStage;
-  run_id: string | null;
-  run_status: RunStatus | null; // lihat 22.1
-  run_message: string;
-  values: NamedValue[];  // kosong bagi yang tidak boleh mengelola alur
-  outputs: NamedValue[]; // sama
-}
-```
-
-`DetailInterface.flow: TaskFlow | null`. Jenis peristiwa linimasa bertambah `flow_started`, `flow_waiting`, `flow_done`.
-
-### 23.3 Perilaku
-
-- Isian kosong disusun satu kali panggilan model (profil seimbang) dari arahan, isian tugas, dan hasil kerja terakhir,
-  hanya dari bahan itu. Yang tidak bisa diisi membuat tugas **gagal** dengan nama isiannya.
-- Tugas tetap `running` selama aplikasi dibuka. Putaran menunggu persetujuan menjadi persetujuan tugas dan tugas
-  `waiting_approval`.
-- Putaran berhasil: tugas `completed`. Gagal, tampilan berubah, atau dihentikan: tugas `failed`. Menghentikan tugas
-  menghentikan putarannya.
-- Alur yang dibebaskan (`trusted_submit`) tetap meminta persetujuan bila ada hasil tugas yang berisi buatan role.
-- Tugas rutin: alur yang tidak bisa dipakai membuat putaran gagal seperti kegagalan lain (coba ulang dan
-  pemberitahuan). Putaran yang gagal **sesudah tombol sempat ditekan** tidak diulang dan tidak disusulkan otomatis.
-
-### 23.4 Persetujuan
-
-- `ApprovalReason` bertambah `flow`. `ApprovalInterface.flow`:
-
-```ts
-export interface ApprovalFlow {
-  run_id: string;
-  values: NamedValue[]; // yang akan dikirim
-  screenshot_url: string | null;
-}
-```
-
-  `null` untuk persetujuan lain.
-- Diminta kepada penanggung jawab role. Keputusan `approved` atau `rejected` (`revise` dijawab `422`). Menolak
-  menghentikan tugas tanpa mengirim apa pun.
-- `POST /admin/alur-jalan/{run_id}/putuskan` pada putaran milik tugas sama dengan memutuskan persetujuannya.
-- Persetujuan alur `approved` yang akunnya tidak bisa dipakai lagi dijawab `409` dan tetap menunggu.
-
-
----
-
-## 24. Kerja langsung di aplikasi, hanya baca (E4d)
-
-Tugas boleh memakai satu akun brankas milik **role pertama**. Pekerjaan role itu dilakukan langsung di aplikasinya:
-perintahnya adalah judul dan arahan tugas, role membaca manual dan layar, lalu menjawab dengan teks dan tangkapan
-layar. Tahap ini **tidak bisa mengirim apa pun**. Tidak ada alamat baru.
-
-### 24.1 Isian
-
-`POST /admin/tugas/create` menambah `app_account_id?: string | null`.
-
-- Akun harus milik `entry_agent_id`, tidak terkunci, dan tidak sedang gagal masuk (`422`).
-- Memakainya: **penanggung jawab role** (bukan pemantau), pemilik, atau admin (`403`).
-- Tidak bisa digabung dengan `flow_id` (`422`).
-- Isian wajib role tidak diminta.
-- Daftar akun diambil dari `GET /admin/role/{role_id}/alur` (`accounts`, bila `can_manage`).
-- Tugas rutin belum menerimanya (E4g).
-
-### 24.2 Detail tugas
-
-```ts
-export interface TaskApp {
-  account_id: string;
-  account_name: string;
-  run_id: string | null;          // putaran terakhir
-  run_status: RunStatus | null;   // lihat 22.1
-  run_message: string;
-  outputs: NamedValue[];          // tulisan yang dibaca program dari halaman, apa adanya
-  screenshot_url: string | null;  // tangkapan layar terakhir
-  can_view: boolean;
-}
-```
-
-`DetailInterface.app: TaskApp | null`. Jenis peristiwa linimasa bertambah `app_started`, `app_waiting`, `app_done`.
-
-Bagi yang tidak boleh mengelola alur role pertama (`can_view: false`): `outputs: []`, `screenshot_url: null`,
-`steps[].output` semua langkah dan `last_output` persetujuan (di detail dan di daftar persetujuan) diganti kalimat
-penjelas, serta `steps[].input_notes` dan `findings` dikosongkan. Hasil role berikutnya ikut disembunyikan karena bisa
-mengutip isi aplikasi, dan alamat berkas hasil tugasnya (`/admin/tugas/{id}/berkas…`) menjawab `403`.
-
-### 24.3 Putaran
-
-`RunMode` bertambah `live`. `RunDetail.flow_id: string | null` (null untuk `live`) dan bertambah
-`task_id: string | null`. Untuk `live`: `flow_name` berisi `Aplikasi <nama akun>`, `flow_version` 0, dan `inputs` berisi
-satu butir `Perintah`. Melihat, memasukkan OTP, menghentikan, dan membuka bukti memakai alamat 22.2 dengan hak akses
-22.3 atas role pemilik akun.
-
-### 24.4 Perilaku
-
-- Pekerjaan role pertama, termasuk pengerjaan ulang sesudah diminta revisi, dilakukan di aplikasi. Konsultasi,
-  pemeriksaan, dan role penerima bekerja seperti biasa dengan hasilnya sebagai bahan.
-- Tugas tetap `running` selama aplikasi dibuka. Hasil langkah: jawaban role, bagian **Dibaca dari aplikasi**, dan bila
-  ada, **Catatan manual** (bagian manual yang tidak cocok dengan layar). Potongan manual yang diberikan kepada role
-  menjadi rujukan langkah (maksimal 6, dari dokumen dalam lingkup role).
-- Satu panggilan model per tindakan (profil seimbang), paling banyak 25 tindakan. Biayanya masuk biaya tugas; melewati
-  batas tugas atau anggaran bulanan menghentikan tugas `stopped_budget`.
-- Role tidak menemukan jalan, batas tindakan habis, gagal masuk, CAPTCHA, OTP tidak diisi, atau putaran dihentikan:
-  langkah gagal. Tugas `failed`, kecuali role punya relasi untuk hasil gagal. Layar terakhir ada di putaran.
-- Hasil kerja langsung tidak menjadi berkas surat, laporan, atau spreadsheet (berkas cetakan: E4f).
-
-### 24.5 Pengaman
-
-Semua pengaman 22.5 tentang akun, alamat, rahasia, CAPTCHA, dan OTP berlaku. Tambahan:
-
-- Tombol yang mengirim, menyimpan, menghapus, atau membayar **tidak ditekan**; role diberi tahu dan boleh memilih lain.
-- Di luar formulir masuk, setiap permintaan yang mengubah data ditahan penjaga jaringan, juga yang dipicu tombol
-  biasa. Pencarian yang mengirim data karena itu belum bisa dipakai (keputusannya sebelum E4e).
-- Teks yang diketik role hanya untuk mencari atau menyaring, dan tidak pernah berisi rahasia.
-- Isi halaman dan manual diperlakukan sebagai data, bukan perintah.
-
----
-
-## 25. Bertanya saat ragu, persetujuan di tengah jalan, dan catatan aplikasi (E4e)
-
-Memperluas bagian 24. Kerja langsung kini bisa berhenti menunggu manusia lalu dilanjutkan, dan bisa mengirim data
-**sesudah disetujui**.
-
-### 25.1 Bentuk data
-
-```ts
-export type RunStatus = /* 22.1 */ | "waiting_answer";
-
-export interface RunChoice { no: number; label: string } // nomor sama dengan penanda pada tangkapan layar
-
-export interface RunPending {
   kind: "approval" | "otp" | "question" | "button";
   question: string;
   values: NamedValue[];   // approval: yang diisikan sebelum tombol ditekan
   choices: RunChoice[];   // question dan button
   screenshot_url: string | null;
-  expires_at: string | null;
+  expires_at: string | null; // batas waktu kode OTP
 }
 
-export interface ApprovalFlow /* 23.4 */ {
-  run_id: string;
-  values: NamedValue[];
-  screenshot_url: string | null;
-  question_kind: "question" | "button" | null;
-  choices: RunChoice[];
-}
-
-export interface AppNote {
-  id: string;
-  account_id: string;
-  account_name: string;
-  kind: "how" | "button";
-  text: string;
-  answered_by_name: string;
-  updated_at: string;
-}
-```
-
-`ApprovalReason` bertambah `app` (menekan tombol yang mengubah data) dan `app_question`.
-
-### 25.2 Alamat
-
-| Method dan alamat | Isian | `data` |
-|---|---|---|
-| `POST /admin/alur-jalan/{run_id}/jawab` | `{ choice: number \| null, text: string }` | `RunDetail` |
-| `GET /admin/role/{role_id}/catatan-aplikasi` | | `AppNote[]` |
-| `PUT /admin/catatan-aplikasi/{id}` | `{ text }` | `AppNote` |
-| `POST /admin/catatan-aplikasi/{id}/hapus` | | `null` |
-
-- Semuanya hanya untuk penanggung jawab role (bukan pemantau), pemilik, atau admin (`403`).
-- `jawab`: putaran harus `waiting_answer` (`409`). `choice` harus salah satu `choices` (`422`). `button` wajib
-  `choice`. `question`: `choice`, atau `text` (maks 500), atau keduanya kosong yang berarti "bukan semuanya" (hanya
-  bila ada pilihan, selain itu `422`).
-- `PUT` hanya untuk `kind: "how"` (`409` untuk `button`), `text` 5–1000.
-
-### 25.3 Perilaku
-
-- Selagi menunggu persetujuan atau jawaban, peramban ditutup dan tugas `waiting_approval`; tidak ada batas waktu.
-  Sesudah diputuskan, program membuka aplikasi lagi, mengulang tindakan yang tidak mengirim apa pun, lalu role
-  meneruskan.
-- **Persetujuan** (`app`): diminta kepada penanggung jawab role lewat persetujuan tugas; hanya `approved` atau
-  `rejected` (`revise` dijawab `422`). Menolak menghentikan tugas. `putuskan` pada putaran sama hasilnya.
-  Persetujuan berlaku untuk **satu kali** menekan tombol itu dengan isian yang sama; bila isian atau tombolnya
-  berbeda, diminta lagi.
-- **Pertanyaan** (`app_question`): dijawab lewat `jawab`; lewat `decide` hanya bisa `rejected` (menghentikan tugas),
-  `approved` dijawab `422`.
-- Role bertanya bila: ada beberapa data atau tombol yang mirip, manual tidak cocok dengan layar sehingga jalannya tidak
-  jelas, atau tidak menemukan jalan. Bila sesudah dijawab masih buntu, langkah gagal. Paling banyak 8 pertanyaan per
-  putaran.
-- **Catatan aplikasi** disimpan per akun brankas. Jawaban pertanyaan tentang cara pakai menjadi `how`; jawaban tentang
-  data tidak disimpan. Catatan ikut dibaca role pada putaran berikutnya.
-
-### 25.4 Tombol yang mengubah data
-
-| Tombol | Yang terjadi |
-|---|---|
-| Membayar atau mentransfer | Tidak pernah ditekan |
-| Bernama kirim, simpan, hapus, dan sejenisnya | Selalu minta persetujuan, apa pun isi catatan |
-| Mengirim formulir atau data tanpa nama seperti itu | Ditanyakan sekali: pencarian atau cetak, mengubah data, atau jangan ditekan. Jawabannya diingat sebagai catatan `button` |
-
-- Jawaban "pencarian atau cetak" berlaku selama tombol dan formulirnya sama; bila layarnya berubah, ditanyakan lagi.
-- Tombol yang sudah ditekan sesudah disetujui, dengan isian yang sama, tidak ditekan lagi dalam putaran itu.
-- Putaran yang terputus **saat** tombol sedang ditekan tidak dilanjutkan; pesannya meminta memeriksa aplikasinya.
-- Aplikasi yang menolak kiriman, atau tidak mengirim apa pun sesudah disetujui, menggagalkan langkah.
-- Pemberitahuan email ke penanggung jawab role juga untuk menunggu jawaban.
-- Pertanyaan, jawaban, pilihan, dan isian bisa memuat isi aplikasi: bagi yang `can_view: false` (24.2) diganti kalimat
-  penjelas atau dikosongkan.
-- Jejak audit bertambah `alur.jawab`, `catatan.ubah`, `catatan.hapus`. Isinya tidak dicatat.
-
----
-
-## 26. Hasil cetak dari aplikasi (E4f)
-
-Memperluas bagian 24 dan 25. Berkas yang keluar dari aplikasi selama kerja langsung diterima program dan dilampirkan ke
-tugas.
-
-### 26.1 Bentuk data
-
-```ts
 export type AppFileSource = "download" | "new_tab" | "print";
 export type AppFileCheck = "matched" | "mismatch" | "unchecked";
 
@@ -3423,132 +3002,190 @@ export interface AppFile {
   source: AppFileSource;
   check: AppFileCheck;
   check_detail: string;
-  url: string; // alamat unduh, perlu sesi
+  url: string;            // alamat unduh, perlu sesi
 }
-```
 
-`TaskApp.files: AppFile[]` (semua putaran tugas itu) dan `RunDetail.files: AppFile[]` (putaran itu). Keduanya `[]` bagi
-yang tidak boleh mengelola.
-
-### 26.2 Alamat
-
-`GET /admin/alur-jalan/{run_id}/berkas/{file_id}` — berkas sebagai lampiran unduhan. Hanya penanggung jawab role
-(bukan pemantau), pemilik, atau admin (`403`); berkas lain atau organisasi lain `404`.
-
-### 26.3 Berkas yang diterima
-
-| Asal | Cara |
-|---|---|
-| `download` | Unduhan dari aplikasi |
-| `new_tab` | Halaman yang dibuka di tab atau jendela baru, disimpan sebagai PDF |
-| `print` | Halaman yang membuka dialog cetak, disimpan sebagai PDF |
-
-- Hanya dari alamat yang terdaftar di brankas. Jenis yang diterima: PDF, DOCX, XLSX, CSV, TXT, PNG, JPG; dikenali dari
-  isinya. Yang lain ditolak dengan catatan di putaran.
-- Paling banyak 5 berkas per putaran, masing-masing 15 MB.
-- Tombol cetak atau unduh yang mengirim data mengikuti 25.4.
-
-### 26.4 Pencocokan
-
-- Yang dicari: setiap nomor 5 angka atau lebih pada perintah dan jawaban pemilik, serta nama dan nomor identitas data
-  yang diminta menurut role. Istilah dari role hanya dipakai bila memang muncul di perintah, jawaban, atau layar.
-- `matched`: semuanya ada di dalam berkas. `mismatch`: ada yang tidak ditemukan (disebut di `check_detail`).
-  `unchecked`: berkas tanpa tulisan yang bisa dibaca, atau tidak ada yang bisa dicari.
-- Sebelum menerima `mismatch`, role diberi tahu sekali dan boleh mengambil berkas yang benar.
-- Bila hasil akhirnya masih memuat berkas `mismatch`, tugas meminta keputusan (`escalate`): setujui untuk melanjutkan,
-  minta revisi untuk mengulang, atau tolak.
-- `unchecked` tidak menahan tugas; tandanya tetap tampil.
-
----
-
-## 27. Jalan pintas dan kerja langsung pada tugas rutin (E4g)
-
-### 27.1 Tugas rutin
-
-`ScheduleTemplate` menambah `app_account_id: string | null`; `ScheduleItem` menambah `app_account_name: string`
-(kosong bila tanpa akun atau akunnya sudah dihapus). Syaratnya sama dengan 24.1, termasuk tidak bersama `flow_id`
-(`422`) dan isian wajib role tidak diminta. Tiap putaran membuat tugas yang bekerja di aplikasi itu.
-
-- Akun yang tidak bisa dipakai saat putaran jatuh tempo membuat putaran gagal seperti kegagalan lain (coba ulang dan
-  pemberitahuan).
-- Putaran yang gagal sesudah tombol sempat ditekan tidak diulang dan tidak disusulkan (23.3).
-
-### 27.2 Jalan pintas
-
-```ts
-export interface AppPath {
-  id: string;
-  account_id: string;
-  account_name: string;
-  command: string;
-  steps: string[];        // keterangan tiap langkah
-  successful_runs: number;
-  updated_at: string;
-}
-```
-
-| Method dan alamat | `data` |
-|---|---|
-| `GET /admin/role/{role_id}/jalan-pintas` | `AppPath[]` |
-| `POST /admin/jalan-pintas/{id}/hapus` | `null` |
-
-Hanya penanggung jawab role (bukan pemantau), pemilik, atau admin (`403`). Jejak audit: `jalan.hapus`.
-
-### 27.3 Perilaku
-
-- Sesudah kerja langsung berhasil, langkahnya disimpan sebagai jalan pintas untuk **akun dan perintah yang sama
-  persis** (judul dan arahan; huruf besar-kecil dan spasi berlebih diabaikan).
-- Putaran berikutnya dengan perintah yang sama diikuti program tanpa model. Model dipanggil untuk menyusun jawaban, dan
-  mengambil alih bila ada langkah yang tidak cocok dengan layar; jalan pintasnya lalu diperbarui sesudah berhasil, dan
-  linimasa tugas memberi tahu.
-- Mengirim, menyimpan, dan menghapus pada jalan pintas **tetap meminta persetujuan** tiap kali. Pembebasan persetujuan
-  (22.5) tidak berlaku pada kerja langsung.
-- Tidak disimpan: putaran yang bertanya tentang data atau karena buntu, yang berkasnya tidak cocok, yang bahannya dari
-  role lain atau pengerjaan ulang, dan yang ditelusuri ulang sesudah mengirim.
-- Isian yang tidak tertulis persis di perintah (disusun role atau dari jawaban) tidak ikut: jalan pintas berhenti
-  sebelum isian itu dan model meneruskan.
-- Alur tersimpan (bagian 22 dan 23) tetap ada dan tidak berubah.
-
----
-
-## 28. Peleburan alur ke kerja di aplikasi
-
-Alur tersimpan (bagian 22 dan 23) **dicabut**; yang berlaku adalah bagian 24–27. Bagian 22 tinggal berlaku untuk
-alamat putaran, bukti, OTP, hak akses 22.3, dan pengaman 22.5 yang tidak menyangkut alur.
-
-### 28.1 Dicabut
-
-- `GET` dan `POST /admin/role/{role_id}/alur`, semua `/admin/alur/{id}…`.
-- `flow_id`, `flow_values`, `flow_name` pada tugas dan tugas rutin; `DetailInterface.flow`; `TaskFlow`.
-- `ApprovalReason` `flow`; peristiwa linimasa `flow_started`, `flow_waiting`, `flow_done`; status putaran
-  `needs_repair`.
-
-### 28.2 Baru
-
-`GET /admin/role/{role_id}/akun-aplikasi` → `{ accounts: { id, name, locked }[], can_manage }`. Terlihat semua anggota.
-
-### 28.3 Berubah
-
-```ts
 export interface RunDetail {
   id: string;
   status: RunStatus;
-  message: string;
+  message: string;        // alasan berhenti atau keterangan hasil
   task_id: string;
-  app_name: string;
+  app_name: string;       // nama akun brankas
   role_id: string;
   role_name: string;
   created_by_name: string;
   created_at: string;
   finished_at: string | null;
-  inputs: NamedValue[];
+  inputs: NamedValue[];   // satu butir: Perintah
   events: RunEvent[];
-  outputs: NamedValue[];
+  outputs: NamedValue[];  // tulisan yang dibaca dari halaman, apa adanya
   pending: RunPending | null;
   files: AppFile[];
   can_decide: boolean;
 }
+
+export interface TaskApp {      // DetailInterface.app: TaskApp | null
+  account_id: string;
+  account_name: string;
+  run_id: string | null;        // putaran terakhir
+  run_status: RunStatus | null;
+  run_message: string;
+  outputs: NamedValue[];
+  screenshot_url: string | null;
+  files: AppFile[];             // semua putaran tugas itu
+  can_view: boolean;
+}
+
+export interface ApprovalApp {  // ApprovalInterface.app: ApprovalApp | null
+  run_id: string;
+  values: NamedValue[];
+  screenshot_url: string | null;
+  question_kind: "question" | "button" | null;
+  choices: RunChoice[];
+}
+
+export interface AppNote {
+  id: string;
+  account_id: string;
+  account_name: string;
+  kind: "how" | "button";       // cara pakai, atau fungsi sebuah tombol
+  text: string;
+  answered_by_name: string;
+  updated_at: string;
+}
+
+export interface AppPath {
+  id: string;
+  account_id: string;
+  account_name: string;
+  command: string;
+  steps: string[];
+  successful_runs: number;
+  updated_at: string;
+}
 ```
 
-- Alamat putaran tetap `/admin/alur-jalan/{run_id}…`. Putaran alur lama dijawab `404`.
-- Persetujuan kerja di aplikasi tetap memakai kolom `ApprovalInterface.flow` (bentuk 25.1).
+`ApprovalReason` bertambah `app` (menekan tombol yang mengubah data) dan `app_question` (pertanyaan dari role).
+Peristiwa linimasa tugas: `app_started`, `app_waiting`, `app_done`.
+
+### 22.2 Alamat
+
+| Method dan alamat | Isian | `data` |
+|---|---|---|
+| `GET /admin/role/{role_id}/akun-aplikasi` | | `{ accounts: { id, name, locked }[], can_manage }` |
+| `GET /admin/kerja-aplikasi/{run_id}` | | `RunDetail` |
+| `POST /admin/kerja-aplikasi/{run_id}/putuskan` | `{ decision: "approved" \| "rejected" }` | `RunDetail` |
+| `POST /admin/kerja-aplikasi/{run_id}/jawab` | `{ choice: number \| null, text: string }` | `RunDetail` |
+| `POST /admin/kerja-aplikasi/{run_id}/otp` | `{ code }` | `RunDetail` |
+| `POST /admin/kerja-aplikasi/{run_id}/hentikan` | | `RunDetail` |
+| `GET /admin/kerja-aplikasi/{run_id}/bukti/{nomor}` | | gambar WebP |
+| `GET /admin/kerja-aplikasi/{run_id}/berkas/{file_id}` | | berkas sebagai lampiran unduhan |
+| `GET /admin/role/{role_id}/catatan-aplikasi` | | `AppNote[]` |
+| `PUT /admin/catatan-aplikasi/{id}` | `{ text }` (5–1000) | `AppNote` |
+| `POST /admin/catatan-aplikasi/{id}/hapus` | | `null` |
+| `GET /admin/role/{role_id}/jalan-pintas` | | `AppPath[]` |
+| `POST /admin/jalan-pintas/{id}/hapus` | | `null` |
+
+`POST /admin/tugas/create` dan `POST|PUT /admin/tugas-rutin` menerima `app_account_id?: string | null`. Daftar dan
+detail tugas rutin memuat `app_account_id` dan `app_account_name` (kosong bila akunnya sudah dihapus). Data organisasi
+lain dijawab `404`.
+
+### 22.3 Hak akses dan isi yang disembunyikan
+
+- Melihat putaran, mengunduh berkas, membaca catatan dan jalan pintas, menjawab, memutuskan, memasukkan OTP,
+  menghentikan, mengubah dan menghapus catatan atau jalan pintas, serta memakai akun pada tugas: **penanggung jawab
+  role** (bukan pemantau), pemilik, atau admin. Selain itu `403`. Daftar akun terlihat semua anggota.
+- Isi aplikasi hanya untuk mereka. Bagi yang lain (`can_view: false`): `outputs`, `files`, `screenshot_url`, `inputs`,
+  dan `pending` kosong; `steps[].output` dan `last_output` persetujuan diganti kalimat penjelas; `input_notes` dan
+  `findings` dikosongkan; `question`, `comment`, dan isi `app` persetujuan disembunyikan; alamat berkas tugasnya
+  (`/admin/tugas/{id}/berkas…`) menjawab `403`. Hasil role berikutnya ikut disembunyikan karena bisa mengutip isi
+  aplikasi.
+
+### 22.4 Memakai di tugas dan tugas rutin
+
+- Akun harus milik `entry_agent_id`, tidak terkunci, dan tidak sedang gagal masuk (`422`). Isian wajib role tidak
+  diminta.
+- Pekerjaan role pertama, termasuk pengerjaan ulang sesudah diminta revisi, dilakukan di aplikasi. Konsultasi,
+  pemeriksaan, dan role penerima bekerja seperti biasa dengan hasilnya sebagai bahan.
+- Tugas tetap `running` selama aplikasi dibuka. Hasil langkah: jawaban role, bagian **Dibaca dari aplikasi**,
+  **Berkas terlampir**, dan bila ada, **Catatan manual** (bagian manual yang tidak cocok dengan layar). Potongan manual
+  yang dibaca role (maksimal 6, dari dokumen dalam lingkup role) menjadi rujukan langkah. Hasilnya tidak menjadi surat,
+  laporan, atau spreadsheet.
+- Satu panggilan model per tindakan (profil seimbang), paling banyak 25 tindakan; buntu pertama menambah jatah dan
+  ditanyakan. Biayanya masuk biaya tugas; melewati batas tugas atau anggaran bulanan menghentikan tugas
+  `stopped_budget`.
+- Gagal masuk, CAPTCHA, kode OTP tidak diisi, buntu kedua, atau putaran dihentikan: langkah gagal dan tugas `failed`,
+  kecuali role punya relasi untuk hasil gagal.
+- Tugas rutin yang gagal sesudah tombol sempat ditekan tidak diulang dan tidak disusulkan; akun yang tidak bisa dipakai
+  saat jatuh tempo membuat putaran gagal seperti kegagalan lain.
+
+### 22.5 Menunggu manusia
+
+Selagi menunggu jawaban atau persetujuan, peramban ditutup dan tugas `waiting_approval`; tidak ada batas waktu.
+Sesudah diputuskan, program membuka aplikasi lagi, mengulang tindakan yang tidak mengirim apa pun, lalu role meneruskan.
+
+- **Persetujuan** (`app`): diminta kepada penanggung jawab role lewat persetujuan tugas; hanya `approved` atau
+  `rejected` (`revise` dijawab `422`). Menolak menghentikan tugas. Berlaku untuk **satu kali** menekan tombol itu dengan
+  isian yang sama; isian atau tombol berbeda diminta lagi. `putuskan` pada putaran sama dengan memutuskan
+  persetujuannya.
+- **Pertanyaan** (`app_question`): dijawab lewat `jawab` (satu pilihan, `text` maks 500, atau keduanya kosong untuk
+  "bukan semuanya" bila ada pilihan). Lewat `decide` hanya `rejected` yang dibolehkan.
+- Role bertanya bila ada beberapa data atau tombol yang mirip, manual tidak cocok dengan layar, atau ia tidak menemukan
+  jalan. Paling banyak 8 pertanyaan per putaran.
+- **Catatan aplikasi**, per akun brankas: jawaban tentang cara pakai menjadi `how` (bisa diubah), fungsi tombol menjadi
+  `button` (hanya bisa dihapus). Jawaban tentang data (mis. pegawai yang mana) tidak disimpan. Catatan dibaca role pada
+  putaran berikutnya dan **bukan izin**.
+- **OTP** lewat SMS atau email dimasukkan pemilik selagi putaran `waiting_otp`, paling lama 5 menit.
+
+### 22.6 Tombol yang mengubah data
+
+| Tombol | Yang terjadi |
+|---|---|
+| Membayar atau mentransfer | Tidak pernah ditekan |
+| Bernama kirim, simpan, hapus, dan sejenisnya | Selalu minta persetujuan, apa pun isi catatan |
+| Mengirim formulir atau data tanpa nama seperti itu | Ditanyakan sekali: pencarian atau cetak, mengubah data, atau jangan ditekan. Jawabannya diingat sebagai catatan `button`; bila layar atau formulirnya berubah, ditanyakan lagi |
+
+- Di luar formulir masuk, penjaga jaringan menahan setiap permintaan yang mengubah data, juga yang dipicu tombol biasa,
+  kecuali pada tombol yang disetujui atau dijawab "pencarian atau cetak".
+- Tombol yang sudah ditekan dengan isian yang sama tidak ditekan lagi dalam putaran itu. Putaran yang terputus **saat**
+  tombol ditekan tidak dilanjutkan; pesannya meminta memeriksa aplikasinya. Aplikasi yang menolak kiriman, atau tidak
+  mengirim apa pun sesudah disetujui, menggagalkan langkah.
+- Username, password, dan kode authenticator diisi program, hanya pada asal yang terdaftar di brankas, dan hanya untuk
+  masuk; tidak dikirim ke model, tidak masuk catatan, dan kolomnya ditutup pada tangkapan layar. Gagal masuk berhenti
+  setelah 2 kali, dan akun itu tidak dipakai lagi sampai passwordnya diganti atau dikonfirmasi.
+- CAPTCHA tidak dilewati. Halaman di luar asal yang terdaftar tidak dibuka; di produksi alamat jaringan internal
+  diblokir. Isi halaman dan manual diperlakukan sebagai data, bukan perintah.
+- Email ke penanggung jawab role: menunggu persetujuan, jawaban, atau OTP, dan putaran yang gagal.
+- Jejak audit: `aplikasi.putuskan`, `aplikasi.jawab`, `aplikasi.otp`, `aplikasi.hentikan`, `catatan.ubah`,
+  `catatan.hapus`, `jalan.hapus`. Kode OTP, isian, dan jawaban tidak dicatat.
+
+### 22.7 Berkas
+
+Berkas yang keluar dari aplikasi selama bekerja diterima program dan dilampirkan ke tugas.
+
+| Asal | Cara |
+|---|---|
+| `download` | Unduhan dari aplikasi |
+| `new_tab` | Halaman di tab atau jendela baru, disimpan sebagai PDF |
+| `print` | Halaman yang membuka dialog cetak, disimpan sebagai PDF |
+
+- Hanya dari alamat yang terdaftar. Jenis yang diterima, dikenali dari isinya: PDF, DOCX, XLSX, CSV, TXT, PNG, JPG.
+  Paling banyak 5 berkas per putaran, masing-masing 15 MB. Cetakan dari dalam bingkai (iframe) belum tertangkap.
+- **Pencocokan** dilakukan program: setiap nomor 5 angka atau lebih pada perintah dan jawaban pemilik, serta nama dan
+  nomor yang disebut role dan memang muncul di perintah atau layar, harus ada di dalam berkas. `matched`: semuanya ada.
+  `mismatch`: ada yang tidak ditemukan (disebut di `check_detail`). `unchecked`: berkas tanpa tulisan yang bisa dibaca,
+  atau tidak ada istilah dari permintaan yang bisa dicocokkan.
+- Sebelum menerima `mismatch`, role diberi satu kesempatan mengambil berkas yang benar. Bila hasil akhirnya masih
+  memuat `mismatch`, tugas meminta keputusan (`escalate`): setujui untuk melanjutkan, minta revisi untuk mengulang, atau
+  tolak. `unchecked` tidak menahan tugas.
+
+### 22.8 Jalan pintas
+
+- Sesudah bekerja berhasil, langkahnya disimpan untuk **akun dan perintah yang sama persis** (judul dan arahan; huruf
+  besar-kecil dan spasi berlebih diabaikan), paling banyak 50 per akun.
+- Perintah yang sama diikuti program tanpa model. Model dipanggil untuk menyusun jawaban, dan mengambil alih bila ada
+  langkah yang tidak cocok dengan layar; jalan pintasnya lalu diperbarui sesudah berhasil, dan linimasa tugas memberi
+  tahu. Mengirim tetap meminta persetujuan setiap kali.
+- Tidak disimpan: putaran yang bertanya tentang data atau karena buntu, yang berkasnya tidak cocok, yang bahannya dari
+  role lain atau pengerjaan ulang, dan yang ditelusuri ulang sesudah mengirim. Isian yang tidak tertulis persis di
+  perintah (disusun role atau berasal dari jawaban) tidak ikut: jalan pintas berhenti sebelum isian itu.

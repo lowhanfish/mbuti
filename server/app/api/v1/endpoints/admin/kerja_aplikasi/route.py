@@ -1,4 +1,4 @@
-"""/api/v1/admin: akun aplikasi, putaran, catatan, dan jalan pintas (kontrak 24–28)."""
+"""/api/v1/admin: akun aplikasi, putaran, catatan, dan jalan pintas (kontrak API bagian 22)."""
 
 import logging
 
@@ -8,10 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentMember, get_current_member, get_db
 from app.api.v1.common import ApiResponse
-from app.api.v1.endpoints.admin.alur import schema, service
+from app.api.v1.endpoints.admin.kerja_aplikasi import schema, service
 from app.workers.browser import execute_browser_run
 
-logger = logging.getLogger("mbuti.alur")
+logger = logging.getLogger("mbuti.kerja_aplikasi")
 
 router = APIRouter(tags=["Kerja di aplikasi"])
 
@@ -36,36 +36,36 @@ async def read_accounts(
 
 
 # Hak akses diperiksa service: penanggung jawab role, pemilik, atau admin
-@router.get("/alur-jalan/{browser_run_id}", response_model=ApiResponse[schema.RunDetail])
+@router.get("/kerja-aplikasi/{run_id}", response_model=ApiResponse[schema.RunDetail])
 async def read_run(
-    browser_run_id: str,
+    run_id: str,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[schema.RunDetail]:
-    return ApiResponse(data=await service.read_run(session, member, browser_run_id))
+    return ApiResponse(data=await service.read_run(session, member, run_id))
 
 
-@router.post("/alur-jalan/{browser_run_id}/putuskan", response_model=ApiResponse[schema.RunDetail])
+@router.post("/kerja-aplikasi/{run_id}/putuskan", response_model=ApiResponse[schema.RunDetail])
 async def decide(
-    browser_run_id: str,
+    run_id: str,
     body: schema.DecisionRequest,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[schema.RunDetail]:
-    data, run_id = await service.decide(session, member, browser_run_id, body.decision)
+    data, run_id = await service.decide(session, member, run_id, body.decision)
     enqueue(run_id)
     message = "Disetujui." if body.decision == "approved" else "Ditolak."
     return ApiResponse(message=message, data=data)
 
 
-@router.post("/alur-jalan/{browser_run_id}/jawab", response_model=ApiResponse[schema.RunDetail])
+@router.post("/kerja-aplikasi/{run_id}/jawab", response_model=ApiResponse[schema.RunDetail])
 async def answer(
-    browser_run_id: str,
+    run_id: str,
     body: schema.AnswerRequest,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[schema.RunDetail]:
-    data, run_id = await service.answer(session, member, browser_run_id, body.choice, body.text)
+    data, run_id = await service.answer(session, member, run_id, body.choice, body.text)
     enqueue(run_id)
     return ApiResponse(message="Jawaban dikirim.", data=data)
 
@@ -119,35 +119,35 @@ async def delete_path(
     return ApiResponse(message="Jalan pintas dihapus.", data=None)
 
 
-@router.post("/alur-jalan/{browser_run_id}/otp", response_model=ApiResponse[schema.RunDetail])
+@router.post("/kerja-aplikasi/{run_id}/otp", response_model=ApiResponse[schema.RunDetail])
 async def send_otp(
-    browser_run_id: str,
+    run_id: str,
     body: schema.OtpRequest,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[schema.RunDetail]:
-    data = await service.send_otp(session, member, browser_run_id, body.code.get_secret_value())
+    data = await service.send_otp(session, member, run_id, body.code.get_secret_value())
     return ApiResponse(message="Kode dikirim.", data=data)
 
 
-@router.post("/alur-jalan/{browser_run_id}/hentikan", response_model=ApiResponse[schema.RunDetail])
+@router.post("/kerja-aplikasi/{run_id}/hentikan", response_model=ApiResponse[schema.RunDetail])
 async def stop(
-    browser_run_id: str,
+    run_id: str,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
 ) -> ApiResponse[schema.RunDetail]:
-    data = await service.stop(session, member, browser_run_id)
+    data = await service.stop(session, member, run_id)
     return ApiResponse(message="Putaran dihentikan.", data=data)
 
 
-@router.get("/alur-jalan/{browser_run_id}/berkas/{file_id}", response_class=FileResponse)
+@router.get("/kerja-aplikasi/{run_id}/berkas/{file_id}", response_class=FileResponse)
 async def run_file(
-    browser_run_id: str,
+    run_id: str,
     file_id: str,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
 ) -> FileResponse:
-    path, name, media = await service.run_file(session, member, browser_run_id, file_id)
+    path, name, media = await service.run_file(session, member, run_id, file_id)
     # Selalu diunduh, tidak pernah ditampilkan sebagai halaman
     return FileResponse(
         path,
@@ -157,14 +157,14 @@ async def run_file(
     )
 
 
-@router.get("/alur-jalan/{browser_run_id}/bukti/{number}", response_class=FileResponse)
+@router.get("/kerja-aplikasi/{run_id}/bukti/{number}", response_class=FileResponse)
 async def evidence(
-    browser_run_id: str,
+    run_id: str,
     number: int,
     member: CurrentMember = Depends(get_current_member),
     session: AsyncSession = Depends(get_db),
 ) -> FileResponse:
-    path = await service.evidence_file(session, member, browser_run_id, number)
+    path = await service.evidence_file(session, member, run_id, number)
     return FileResponse(
         path,
         media_type="image/webp",

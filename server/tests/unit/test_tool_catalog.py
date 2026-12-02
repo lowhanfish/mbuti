@@ -8,8 +8,8 @@ from app.services.tools.catalog import CATALOG, map_tool, weakest_support
 @pytest.mark.parametrize(
     ("requested", "name", "support"),
     [
-        ("Ms Word", "Dokumen: DOCX", "upcoming"),
-        ("pdf", "Dokumen: PDF", "upcoming"),
+        ("Ms Word", "Dokumen: DOCX", "supported"),
+        ("pdf", "Dokumen: PDF", "supported"),
         ("  Canva  ", "Media: gambar dan poster", "upcoming"),
         ("foto lapangan", "Baca gambar", "supported"),
         ("AutoCAD", "Baca gambar", "substitute"),

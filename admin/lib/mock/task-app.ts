@@ -2,7 +2,7 @@
 import type { MockTask } from "./engine";
 import type { MockDatabase, MockMembership } from "./seed";
 
-/** Akun untuk kerja langsung di aplikasi (E4d). */
+/** Akun untuk kerja di aplikasi. */
 export const readTaskApp = (db: MockDatabase, self: MockMembership, agentId: string, accountId: unknown): MockTask["app"] | string => {
   if (!accountId) return null;
   const agent = db.agents.find((a) => a.id === agentId);

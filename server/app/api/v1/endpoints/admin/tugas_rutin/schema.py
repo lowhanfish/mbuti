@@ -21,7 +21,7 @@ class ScheduleRequest(RequestModel):
     budget_limit: int = Field(strict=True)
     web_search: Literal["role", "off"] = "role"
     compose_mode: Literal["role", "data", "complete", "free"] = "role"
-    # Kerja langsung di aplikasi tiap putaran (E4g)
+    # Kerja di aplikasi tiap putaran
     app_account_id: str | None = None
     rule: ScheduleRule
     source_text: str = Field(default="", max_length=500)

@@ -1,4 +1,4 @@
-"""Kerja di aplikasi luar: putaran, berkas, catatan, dan jalan pintas (kontrak bagian 24–28)."""
+"""Kerja di aplikasi luar: putaran, berkas, catatan, dan jalan pintas (kontrak API bagian 22)."""
 
 import datetime
 import re

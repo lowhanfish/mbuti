@@ -39,7 +39,7 @@ export interface MockTask {
   attachment_ids: string[];
   web_search: WebSearchMode;
   compose_mode?: ComposeChoice;
-  /** Role pertama mengerjakan arahan langsung di aplikasi (E4d) */
+  /** Role pertama mengerjakan arahan di aplikasi */
   app?: { account_id: string; account_name: string } | null;
 }
 
@@ -741,7 +741,7 @@ export const cancelTask = (db: MockDatabase, task: MockTask, memberId: string, a
   log(db, task, "cancelled", `Tugas dihentikan oleh ${memberName(db, memberId)}.`, at);
 };
 
-/** Jawaban pemilik atas pertanyaan kerja langsung (E4e) */
+/** Jawaban pemilik atas pertanyaan kerja di aplikasi */
 export const answerLive = (db: MockDatabase, runId: string, answer: string, memberId: string, at: number) => {
   const run = db.browser_runs.find((r) => r.id === runId);
   const task = db.tasks.find((t) => t.id === run?.task_id);

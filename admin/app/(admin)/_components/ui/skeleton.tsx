@@ -4,19 +4,6 @@ export function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`motion-safe:animate-pulse bg-surface/55 border border-rim rounded-xl ${className}`} />;
 }
 
-export function SkeletonText({ lines = 3, className = "" }: { lines?: number; className?: string }) {
-  return (
-    <div className={`space-y-2 motion-safe:animate-pulse ${className}`}>
-      {Array.from({ length: lines }).map((_, i) => (
-        <div
-          key={i}
-          className={`h-4 bg-surface/55 border border-rim rounded-lg ${i === lines - 1 ? "w-2/3" : "w-full"}`}
-        />
-      ))}
-    </div>
-  );
-}
-
 export function SkeletonCard({ className = "" }: { className?: string }) {
   return (
     <div className={`p-5 glass rounded-3xl motion-safe:animate-pulse flex items-center justify-between ${className}`}>

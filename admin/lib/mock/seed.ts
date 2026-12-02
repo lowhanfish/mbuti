@@ -163,15 +163,15 @@ export interface MockDatabase {
   /** Email yang "terkirim"; di mode data contoh ditampilkan di panel Kotak keluar */
   outbox: MockEmail[];
   session: { user_id: string } | null;
-  /** Verifikasi dua langkah per pengguna (E4a) */
+  /** Verifikasi dua langkah per pengguna */
   two_factors: MockTwoFactor[];
-  /** Brankas akun aplikasi luar per role (E4a) */
+  /** Brankas akun aplikasi luar per role */
   vault_accounts: MockVaultAccount[];
   /** Putaran kerja di aplikasi */
   browser_runs: MockBrowserRun[];
-  /** Catatan aplikasi (E4e) */
+  /** Catatan aplikasi */
   app_notes: MockAppNote[];
-  /** Jalan pintas kerja langsung (E4g) */
+  /** Jalan pintas kerja di aplikasi */
   app_paths: MockAppPath[];
 }
 

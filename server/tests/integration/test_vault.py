@@ -1,4 +1,4 @@
-"""Verifikasi dua langkah dan brankas role (E4a, kontrak API bagian 21)."""
+"""Verifikasi dua langkah dan brankas role (kontrak API bagian 21)."""
 
 import uuid
 

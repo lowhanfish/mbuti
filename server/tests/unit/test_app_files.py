@@ -1,4 +1,4 @@
-"""Mengenali berkas dari aplikasi dan mencocokkan nama serta nomornya (E4f)."""
+"""Mengenali berkas dari aplikasi dan mencocokkan nama serta nomornya."""
 
 from app.services.browser import files
 

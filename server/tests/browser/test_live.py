@@ -1,4 +1,4 @@
-"""Kerja langsung (E4d) dengan Chromium sungguhan terhadap aplikasi tiruan lokal."""
+"""Kerja di aplikasi dengan Chromium sungguhan terhadap aplikasi tiruan lokal."""
 
 import asyncio
 

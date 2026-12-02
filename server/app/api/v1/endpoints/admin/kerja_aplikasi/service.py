@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import MANAGERS, CurrentMember
 from app.api.v1.common import parse_id
-from app.api.v1.endpoints.admin.alur import schema
-from app.api.v1.endpoints.admin.alur.files import file_items
+from app.api.v1.endpoints.admin.kerja_aplikasi import schema
+from app.api.v1.endpoints.admin.kerja_aplikasi.files import file_items
 from app.core import encryption
 from app.core.exceptions import ConflictException, ForbiddenException, NotFoundException
 from app.models import (
@@ -26,7 +26,7 @@ from app.models import (
     VaultAccount,
 )
 from app.models.base import utcnow
-from app.models.browser.flow import ACTIVE_RUN_STATUSES
+from app.models.browser.run import ACTIVE_RUN_STATUSES
 from app.services.browser import accounts, evidence, records
 from app.services.browser.steps import describe
 from app.services.engine import app_work, decisions
@@ -113,19 +113,16 @@ async def read_accounts(
 
 
 def _shot_url(run_id: object, no: int) -> str:
-    return f"/api/v1/admin/alur-jalan/{run_id}/bukti/{no}"
+    return f"/api/v1/admin/kerja-aplikasi/{run_id}/bukti/{no}"
 
 
 async def _run(
     session: AsyncSession, member: CurrentMember, run_id: str, *, lock: bool = False
 ) -> tuple[Scope, BrowserRun]:
     wanted = parse_id(run_id, RUN_NOT_FOUND)
-    # Putaran alur lama (sebelum dilebur) tidak dibuka lagi
     run = await session.scalar(
         select(BrowserRun).where(
-            BrowserRun.id == wanted,
-            BrowserRun.organization_id == member.organization_id,
-            BrowserRun.mode == "live",
+            BrowserRun.id == wanted, BrowserRun.organization_id == member.organization_id
         )
     )
     if run is None:

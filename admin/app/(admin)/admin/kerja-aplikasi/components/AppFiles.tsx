@@ -16,7 +16,7 @@ const CHECK: Record<AppFileCheck, { label: string; variant: "success" | "danger"
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-/** Berkas hasil dari aplikasi beserta hasil pencocokannya (E4f). */
+/** Berkas hasil dari aplikasi beserta hasil pencocokannya. */
 export default function AppFiles({ files }: { files: AppFile[] }) {
   const apiBase = useUrlStore((state) => state.URL.APP);
 

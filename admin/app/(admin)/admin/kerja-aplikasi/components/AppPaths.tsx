@@ -6,7 +6,7 @@ import { Button, Card, CardHeader, CardTitle } from "../../../_components/ui";
 import { useDeletePath, useResponsePaths } from "../hooks/crud";
 import { formatDateTime } from "./RunParts";
 
-/** Jalan pintas: langkah yang pernah berhasil, diikuti program lebih dulu (E4g). */
+/** Jalan pintas: langkah yang pernah berhasil, diikuti program lebih dulu. */
 export default function AppPaths({ roleId, roleName, enabled }: { roleId: string; roleName: string; enabled: boolean }) {
   const { Paths } = useResponsePaths(roleId, enabled);
   const remove = useDeletePath();

@@ -51,7 +51,7 @@ async def _task(session: AsyncSession, actor: CurrentMember, task_id: str) -> Ta
     )
     if task is None:
         raise NotFoundException(TASK_NOT_FOUND)
-    # Berkas dari tugas yang bekerja di aplikasi bisa memuat isinya (kontrak 24.2)
+    # Berkas dari tugas yang bekerja di aplikasi bisa memuat isinya (kontrak 22.3)
     if await app_work.hidden_from(session, task, actor.access_role, actor.membership.id):
         raise ForbiddenException(app_work.HIDDEN)
     return task

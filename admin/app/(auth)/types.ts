@@ -18,10 +18,6 @@ export interface RegisterInterface {
   accept_terms: boolean;
 }
 
-export interface TokenInterface {
-  token: string;
-}
-
 export interface EmailInterface {
   email: string;
 }
@@ -44,7 +40,7 @@ export interface AcceptInviteInterface {
   token: string;
   full_name: string;
   password: string;
-  /** Hanya bila akun sudah memakai verifikasi dua langkah (E4a) */
+  /** Hanya bila akun sudah memakai verifikasi dua langkah */
   code?: string;
 }
 

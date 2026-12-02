@@ -1,4 +1,4 @@
-"""Langkah mana yang boleh menjadi jalan pintas (E4g)."""
+"""Langkah mana yang boleh menjadi jalan pintas."""
 
 from app.services.browser.live import _question, shortcut
 from app.services.browser.steps import new_step

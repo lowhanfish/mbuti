@@ -11,7 +11,6 @@ import type {
   FinalRequest,
   FormationInterface,
   MaterialsRequest,
-  ToolCatalogItem,
   ToolRequestInterface,
   VersionDetailInterface,
   VersionInterface,
@@ -54,16 +53,6 @@ export const useVersionDetail = (id: string, versionId: string) => {
     enabled: Boolean(id && versionId),
   });
   return { Version: data?.data, isLoading };
-};
-
-export const useToolCatalog = () => {
-  const url = useUrlStore((state) => state.URL.APP);
-  const { data } = useQuery({
-    queryFn: () => fetchData<ApiResponse<ToolCatalogItem[]>>(`${url}/api/v1/admin/alat/katalog`),
-    queryKey: ["alat", "katalog"],
-    staleTime: 10 * 60 * 1000,
-  });
-  return { Catalog: data?.data ?? [] };
 };
 
 export const useToolRequests = () => {

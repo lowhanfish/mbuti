@@ -1,4 +1,4 @@
-"""Jalan pintas: dicari sebelum kerja langsung, disimpan sesudah berhasil (E4g)."""
+"""Jalan pintas: dicari sebelum kerja di aplikasi, disimpan sesudah berhasil."""
 
 import hashlib
 

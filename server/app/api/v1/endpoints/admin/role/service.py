@@ -22,7 +22,6 @@ from app.models import (
     Agent,
     AgentRelation,
     AgentRevision,
-    BrowserFlow,
     Document,
     FlowPosition,
     Membership,
@@ -39,7 +38,6 @@ from app.models.agent.formation import OPEN_REVISION_STATUSES
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services.appearance import UNIT_COLOR_HEX, avatar_from_seed
-from app.services.browser import evidence
 from app.services.engine.images import attachment_images
 from app.services.engine.runner import Caller, run_agent
 from app.services.formation.versions import (
@@ -374,15 +372,9 @@ async def delete_role(session: AsyncSession, organization_id: uuid.UUID, role_id
         .values(deleted_at=now)
     )
     await session.execute(delete(FlowPosition).where(FlowPosition.node_id == agent.id))
-    # Rahasia, serta alur lama dan buktinya, tidak disimpan setelah role dihapus
-    flow_ids = list(
-        await session.scalars(select(BrowserFlow.id).where(BrowserFlow.agent_id == agent.id))
-    )
-    await session.execute(delete(BrowserFlow).where(BrowserFlow.agent_id == agent.id))
+    # Rahasia tidak disimpan setelah role dihapus; catatan dan jalan pintas ikut terhapus
     await session.execute(delete(VaultAccount).where(VaultAccount.agent_id == agent.id))
     await session.commit()
-    for flow_id in flow_ids:
-        evidence.delete(organization_id, flow_id)
 
 
 async def run_trial(

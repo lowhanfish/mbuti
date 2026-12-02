@@ -1,4 +1,4 @@
-"""TOTP, enkripsi, dan alamat brankas (E4a)."""
+"""TOTP, enkripsi, dan alamat brankas."""
 
 import base64
 

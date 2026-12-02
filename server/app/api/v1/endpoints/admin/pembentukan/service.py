@@ -264,13 +264,6 @@ async def start(
     return await view(session, member, agent, revision)
 
 
-async def start_first(session: AsyncSession, member: CurrentMember, agent: Agent) -> None:
-    """Revisi 1 untuk role yang dibuat lewat jalan "Bentuk dengan analisis". Tidak commit."""
-    await new_revision(
-        session, agent, source="formation", status="draft", base=None, user_id=member.user.id
-    )
-
-
 async def save_materials(
     session: AsyncSession, member: CurrentMember, role_id: str, body: MaterialsRequest
 ) -> Formation:

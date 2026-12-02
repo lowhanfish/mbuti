@@ -1,9 +1,9 @@
-"""Berkas yang diterima dari aplikasi (kontrak 26)."""
+"""Berkas yang diterima dari aplikasi (kontrak 22.7)."""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.endpoints.admin.alur.schema import AppFileItem
+from app.api.v1.endpoints.admin.kerja_aplikasi.schema import AppFileItem
 from app.models import AppFile
 
 
@@ -20,7 +20,7 @@ async def file_items(session: AsyncSession, *filters) -> list[AppFileItem]:
             source=item.source,
             check=item.check_status,
             check_detail=item.check_detail,
-            url=f"/api/v1/admin/alur-jalan/{item.run_id}/berkas/{item.id}",
+            url=f"/api/v1/admin/kerja-aplikasi/{item.run_id}/berkas/{item.id}",
         )
         for item in found
     ]
