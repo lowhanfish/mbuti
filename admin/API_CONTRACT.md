@@ -3235,6 +3235,12 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   teks; penerimaannya dicatat. **Unduhan berkas** (hasil tugas, berkas pengetahuan, berkas dari aplikasi) dicatat:
   siapa, apa, kapan.
 
+- **Kode OTP aplikasi** (brankas tidak berubah): saat putaran kerja di aplikasi `waiting_otp`, penanggung jawab role
+  menerima pesan "Kode OTP diperlukan O1A2B3" (kode `O` + 6 hex dari ID putaran). Jawaban: `#OTP-O1A2B3 123456`,
+  atau balasan (reply) berisi angka saja. Hanya penanggung jawab role, pemilik, atau admin; putaran harus sedang
+  menunggu; kode kedua ditolak selama yang pertama belum dipakai. Angka kode dienkripsi seperti jalur aplikasi dan
+  **tidak disimpan** pada `wa_messages` (diganti `******`).
+
 ### 23.2 Endpoint WhatsApp
 
 | Method | Path | Hak akses | Isi |

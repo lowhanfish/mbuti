@@ -165,7 +165,7 @@ export default function Features() {
         <Card title="Rujukan sampai halaman" text="Hasil kerja menunjuk dokumen, versi, dan halaman yang dipakai, sehingga bisa dicek sebelum digunakan.">
           <CitationArt />
         </Card>
-        <Card title="Persetujuan manusia" text="Pasang titik keputusan di mana pun. Tugas menunggu sampai orang yang ditunjuk menjawab.">
+        <Card title="Pemilik role yang menyetujui" text="Tiap role punya satu pemilik. Hasilnya dilaporkan dulu kepadanya, lewat aplikasi atau WhatsApp dengan kode per pekerjaan, dan baru diteruskan ke role berikutnya setelah ia setuju. Pesan yang tidak jelas tidak pernah dianggap setuju.">
           <ApprovalArt />
         </Card>
         <Card title="Pengaman biaya dan langkah" text="Batas per tugas, per bulan, jumlah langkah, dan putaran revisi menghentikan tugas sebelum kelewatan.">

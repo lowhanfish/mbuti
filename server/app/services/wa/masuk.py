@@ -16,9 +16,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.exceptions import AppException
-from app.models import Approval, Task, WaDelegation, WaMessage, WaRequest
+from app.models import Agent, Approval, Task, WaDelegation, WaMessage, WaRequest
 from app.services.engine import approvals
-from app.services.wa import outbox, parse, permintaan
+from app.services.wa import otp, outbox, parse, permintaan
 from app.services.wa.channel import Inbound
 
 logger = logging.getLogger("mbuti.wa")
@@ -125,7 +125,7 @@ async def handle(
             organization_id=found[1].organization_id if found else None,
             direction="in",
             phone=inbound.phone,
-            body=inbound.text[:2000],
+            body=otp.mask(inbound.text)[:2000],
             channel=channel,
             status="received",
             provider_ref=inbound.provider_ref or None,
@@ -150,7 +150,43 @@ async def handle(
     return reply
 
 
+async def _otp(session: AsyncSession, member, inbound: Inbound) -> tuple[str, str] | None:
+    """Jawaban kode OTP untuk putaran aplikasi yang menunggu; None bila pesannya bukan itu."""
+    tag = otp.TAG.search(inbound.text)
+    code = digits = None
+    if tag:
+        code, digits = tag.group(1).upper(), tag.group(2)
+    elif inbound.reply_to_ref and (found := otp.DIGITS.match(inbound.text)):
+        replied = await session.scalar(
+            select(WaMessage.body).where(
+                WaMessage.provider_ref == inbound.reply_to_ref, WaMessage.direction == "out"
+            )
+        )
+        match = (
+            otp.CODE_IN_TEXT.search(replied or "")
+            if "Kode OTP diperlukan" in (replied or "")
+            else None
+        )
+        if match:
+            code, digits = match.group(1), found.group(1)
+    if not code:
+        return None
+    run = await otp.waiting_run(session, code)
+    agent = await session.get(Agent, run.agent_id) if run else None
+    if run is None or agent is None or agent.organization_id != member.organization_id:
+        return f"Tidak ada permintaan kode {code} yang sedang menunggu.", "refused"
+    if not otp.can_answer(member, agent.owner_member_id):
+        return f"Kode {code} bukan untuk Anda.", "refused"
+    if run.otp_encrypted:
+        return f"Kode untuk {code} sudah diterima. Tunggu sebentar.", "refused"
+    run.otp_encrypted = otp.sealed(run, digits)
+    return f"Kode OTP diterima untuk {code}. Role melanjutkan masuk ke aplikasi.", "otp"
+
+
 async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:
+    answered = await _otp(session, member, inbound)
+    if answered:
+        return answered
     intent = parse.read(inbound.text)
     member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
     request, problem = await _target(session, member_id, inbound, intent)

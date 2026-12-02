@@ -1,0 +1,12 @@
+{
+  "SPJ-01": "TIDAK ADA TEMUAN",
+  "SPJ-02": "1. TIDAK_LENGKAP | Kuitansi KW-002 | Kuitansi dengan nominal di bawah Rp5.000.000 tidak wajib bermeterai dan telah lengkap bertanda tangan | Pasal 5",
+  "SPJ-03": "1. GANDA | Rincian Biaya (G8) dan Nota NT-0455 | Nomor bukti NT-0455 muncul dua kali dan dibebankan pada dua baris rincian yang berbeda | Pasal 4",
+  "SPJ-04": "1. TANGGAL | Nota Nomor NT-0512 | Tanggal nota 27 Mei 2026 berada di luar periode kegiatan 8 Juni 2026 s.d. 9 Juni 2026 | Pasal 3",
+  "SPJ-05": "1. TIDAK_LENGKAP | Kuitansi KW-005 | Kuitansi dengan nominal di atas Rp5.000.000 wajib bermeterai | Pasal 5",
+  "SPJ-06": "1. SELISIH | Rincian Biaya dan Kuitansi KW-006 | Total kuitansi Rp3.020.000 tidak sesuai dengan jumlah total rincian biaya Rp3.200.000 | Pasal 1 dan 2",
+  "SPJ-07": "1. TIDAK ADA TEMUAN",
+  "SPJ-08": "1. TANGGAL | Nota NT-0904 | Tanggal nota 1 Juli 2026 berada di luar periode kegiatan 6 Juli 2026 s.d. 8 Juli 2026 | Pasal 3",
+  "SPJ-09": "1. GANDA | nota NT-1001 | nomor bukti NT-1001 digunakan lebih dari satu kali pada rincian biaya | Pasal 4",
+  "SPJ-10": "1. TIDAK_LENGKAP | Kuitansi KW-010 | Kolom tanda tangan penerima kosong | Pasal 5 d.\n2. TIDAK_LENGKAP | Daftar Hadir | Kolom tanda tangan peserta untuk tanggal 21 Juli 2026 kosong | Pasal 5 a."
+}

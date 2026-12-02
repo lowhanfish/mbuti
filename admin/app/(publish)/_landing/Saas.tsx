@@ -54,6 +54,7 @@ export function Comparison() {
 const CONTROLS = [
   { icon: "✋", title: "Berhenti kapan Anda mau", text: "Persetujuan manusia bisa dipasang di relasi mana pun, dan tugas bisa dihentikan di tengah jalan." },
   { icon: "⛽", title: "Biaya punya pagar", text: "Batas per tugas dan per bulan, ditambah batas langkah dan putaran revisi." },
+  { icon: "🧾", title: "Siapa menyetujui apa, tercatat", text: "Setiap persetujuan dicatat: siapa, versi berapa, kapan, dan apa yang ditampilkan kepadanya. Unduhan berkas juga dicatat." },
   { icon: "🏢", title: "Data tiap organisasi terpisah", text: "Role, dokumen, dan tugas terikat pada satu organisasi, dengan empat tingkat hak akses." },
   { icon: "🔑", title: "Kunci tidak sampai ke peramban", text: "Kunci model hanya ada di server. Kata sandi disimpan dalam bentuk hash." },
 ];
@@ -90,13 +91,15 @@ const ROADMAP = [
       "Tugas lintas role, persetujuan, dan tugas rutin",
       "Surat, laporan, dan spreadsheet",
       "Kantor 3D, dasbor, dan batas biaya",
+      "Bekerja di aplikasi web lewat brankas akun",
+      "Persetujuan pemilik role lewat WhatsApp (diuji dengan kanal tiruan)",
       "Audit log, cadangan database, dan pemantauan galat",
     ],
   },
   {
     phase: "Berikutnya",
     tone: "#ffb81c",
-    items: ["Bekerja di aplikasi luar", "Pemasangan di server", "Pengiriman email", "Gambar dan video"],
+    items: ["Sambungan WhatsApp ke akun sungguhan", "Model sendiri di server sendiri", "Pemasangan di server", "Pengiriman email"],
   },
   {
     phase: "Menuju SaaS",

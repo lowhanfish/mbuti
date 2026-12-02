@@ -63,7 +63,7 @@ const STEPS = [
   {
     tag: "Keputusan",
     title: "Anda yang mengetuk palu",
-    text: "Tugas berhenti di meja Anda pada titik yang Anda tentukan: setujui, minta revisi, atau tolak.",
+    text: "Tugas berhenti di meja pemilik role pada titik yang ditentukan: setujui, minta revisi, atau tolak. Tiap keputusan tercatat beserta versinya.",
     note: "Role tidak mengirim apa pun ke luar sistem.",
     color: "#ec4899",
   },

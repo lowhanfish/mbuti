@@ -47,6 +47,7 @@ from app.services.knowledge.scope import visible_to
 from app.services.knowledge.search import Hit, rank_chunks, reference_order, to_hit, tokenize
 from app.services.llm.embedding import EmbeddingProvider, get_embedding_provider
 from app.services.llm.generation import LlmProvider
+from app.services.wa import otp as wa_otp
 
 logger = logging.getLogger("mbuti.browser")
 
@@ -176,6 +177,8 @@ class DbHooks:
             }
             await app_work.sync(session, task, run)
             email = await notice(session, run, question)
+            # Penanggung jawab juga diminta kodenya lewat WhatsApp bila punya nomor terverifikasi
+            await wa_otp.request(session, run, task)
             await session.commit()
         if email:
             mailer.queue(email)

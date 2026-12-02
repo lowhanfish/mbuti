@@ -530,3 +530,55 @@ async def test_web_decisions_are_recorded_too(world, sign_in, database, office):
     ]
     assert records[0]["shown"]["question"] == 'Boleh lanjut "Teruskan" ke Tegar?'
     assert records[0]["shown"]["output_sha256"]
+
+
+async def test_app_otp_is_asked_and_answered_over_whatsapp(world, sign_in, database, office):
+    from app.core import encryption
+    from app.models import BrowserRun, Task, TaskStep
+    from app.services.browser.records import otp_context
+    from app.services.wa import otp
+
+    member = await sign_in("a_member")
+    await verified(member, database)
+    await set_agent(world, office["rani"], owner_member_id=world.members["a_member"].id)
+    task_id = await create_task(office["client"], office["rani"])
+    async with database() as session:
+        task = await session.get(Task, uuid.UUID(task_id))
+        step_id = await session.scalar(select(TaskStep.id).where(TaskStep.task_id == task.id))
+        run = BrowserRun(
+            step_id=step_id,
+            organization_id=task.organization_id,
+            agent_id=uuid.UUID(office["rani"]),
+            task_id=task.id,
+            status="waiting_otp",
+        )
+        session.add(run)
+        await session.flush()
+        await otp.request(session, run, task)
+        await session.commit()
+        run_id, code = run.id, otp.code_for(run.id)
+    (asked,) = [m for m in await outbound(database) if "Kode OTP diperlukan" in m.body]
+    assert code in asked.body and "Jangan bagikan" in asked.body
+
+    # Hanya pengelola atau penanggung jawab role yang boleh menjawab
+    plain = type("Anggota", (), {"access_role": "member", "id": uuid.uuid4()})()
+    assert otp.can_answer(plain, None) is False and otp.can_answer(plain, plain.id) is True
+    assert "Tidak ada permintaan" in await say(database, "#OTP-O000000 123456")
+
+    reply = await say(database, f"#OTP-{code} 482913")
+    assert "Kode OTP diterima" in reply
+    async with database() as session:
+        saved = await session.get(BrowserRun, run_id)
+        assert encryption.decrypt(saved.otp_encrypted, otp_context(run_id)) == "482913"
+        bodies = [m.body for m in (await session.scalars(select(WaMessage))).all()]
+    # Angka kode tidak tersimpan di catatan pesan
+    assert not any("482913" in b or "111111" in b for b in bodies)
+    # Kode kedua ditolak selama yang pertama belum dipakai
+    assert "sudah diterima" in await say(database, f"#OTP-{code} 999999")
+
+    # Hanya angka sebagai balasan pada pesan permintaan juga dikenali
+    async with database() as session:
+        saved = await session.get(BrowserRun, run_id)
+        saved.otp_encrypted = None
+        await session.commit()
+    assert "Kode OTP diterima" in await say(database, "731456", reply_to=asked.provider_ref)

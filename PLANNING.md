@@ -270,7 +270,7 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 
 - [ ] Status "ditahan, tanpa fitur baru selama eksperimen" belum dikonfirmasi pengguna. Yang sudah dikonfirmasi:
       tidak dirilis, satu pengguna Diskominfo, tidak diklaim.
-- [ ] Halaman depan masih menampilkan paket dan harga rencana (D2). Sesuai keputusan "tidak diklaim", perlu
+- [x] Halaman depan masih menampilkan paket dan harga rencana (D2). **Diputuskan dan dikerjakan 2 Desember 2026:** tetap tampil berlabel rencana, belum berlaku, belum dirilis, dengan tangga harga bagian 0.12 (bagian 0.13). Sesuai keputusan "tidak diklaim", perlu
       diputuskan: dibiarkan berlabel rencana, disembunyikan, atau diubah.
 - [ ] Kasus uji pertama (SPJ atau lainnya) dan siapa narasumber di Diskominfo.
 - [ ] Siapa pemilik role pertama yang diajak, dan dua role mana yang paling sering saling menyerahkan pekerjaan.
@@ -884,6 +884,67 @@ dikalibrasi pada Gemini dan perlu diukur ulang untuk embedding lokal. Ini rencan
 
 Yang sengaja belum dikerjakan: deploy, email sungguhan, integrasi Toto-L, brankas (tidak diubah), perbaikan eksperimen
 SPJ, perubahan halaman depan, dan paket harga D2.
+
+### 0.14 Lanjutan: halaman depan, brankas, dan eksperimen SPJ putaran 2 (2 Desember 2026)
+
+Permintaan pengguna: ubah halaman depan beserta paket harganya, lalu perbaiki brankas dan eksperimen SPJ, memakai Gemini.
+Keputusan saya sendiri dan alasannya:
+
+**Halaman depan dan harga.** Label "rencana, belum berlaku, belum dirilis" dipertahankan, sesuai keputusan "tidak
+dirilis dan tidak diklaim". Tangga harga diganti mengikuti bagian 0.12: Uji coba (gratis, 3 role), **Mulai** Rp399.000
+(5 role), Unit Rp599.000 (10 role), Instansi Rp1.490.000 (25 role), dengan kredit model AI Rp50.000, Rp100.000,
+Rp300.000 dan pendampingan 30 menit, 1 jam, 2 jam; harga tahunan tampil sebagai total per tahun (Rp3.970.000,
+Rp5.960.000, Rp14.880.000). **Biaya pasang dihapus** karena tangga 0.12 tidak memuatnya. Teks mengikuti posisi
+bagian 0.11: persetujuan oleh pemilik role (aplikasi dan WhatsApp), catatan siapa menyetujui apa, alur antar-role;
+peta jalan menyebut WhatsApp dan kerja di aplikasi web; kaki halaman menyebut "Belum dirilis". Tidak ada klaim
+pemakaian atau pelanggan. Pembayaran dan paket di aplikasi tetap belum ada.
+
+**Brankas.** Rancangan E4 (enkripsi, password tidak bisa dilihat lagi, verifikasi dua langkah untuk mengubah) **tidak
+diubah**. Yang diperbaiki adalah yang dulu ditunda karena WhatsApp belum ada: saat role yang masuk ke aplikasi
+diminta kode OTP (SMS atau email), penanggung jawab role diminta kodenya lewat WhatsApp dan cukup membalas angkanya
+(`#OTP-O1A2B3 123456`, atau balasan berisi angka saja). Pengaman: hanya penanggung jawab, pemilik, atau admin;
+hanya putaran yang sedang menunggu kode; satu kode sekali; angka kode **tidak disimpan** di catatan pesan; yang lewat
+WhatsApp hanya kode sekali pakai, tidak pernah password atau kunci authenticator. Diuji (`test_whatsapp.py`).
+Karena pesan melewati server Meta, kode OTP ikut lewat sana; itu sejalan dengan keputusan 27 November 2026
+(WhatsApp untuk meminta dan menerima kode).
+
+**Eksperimen SPJ putaran 2** (definisi, kunci, penilai, dan ambang sama; dikunci di `DEFINISI.md` sebelum jalan):
+tanda tangan digambar sebagai goresan, uraian jabatan memerintahkan pemeriksaan Pasal 1 sampai 6 berurutan dengan
+pemetaan pasal ke jenis, perintah tugas menyebut seluruh pasal, model `gemini-3.8-flash`. Perubahan ini langsung
+menjawab kelemahan 1 sampai 3 putaran 1. Dilaporkan berdampingan dengan putaran 1.
+
+**Hasil tiga putaran (Gemini `gemini-3.5-flash-lite`, definisi dan ambang sama, tiap putaran dikunci sebelum jalan)**
+
+| Indikator | Ambang | Putaran 1 | Putaran 2 | Putaran 3 |
+|---|---|---|---|---|
+| False positive per temuan | paling banyak 10% | 81,8% (9 dari 11) | 60,0% (6 dari 10) | 33,3% (3 dari 9) |
+| SPJ dinilai membantu | minimal 8 dari 10 | 1 | 2 | 6 |
+| Kesalahan kritis terlewat | 0 | 5 dari 6 | 3 dari 6 | 2 dari 6 |
+| Lolos ambang | | Tidak | Tidak | Tidak |
+
+Berkas: `eksperimen/spj/hasil/gemini*.json` (keluaran), `*.nilai.json` (penilaian), `*.catatan.json` (token dan waktu).
+
+**Yang membaik dan penyebabnya.** Putaran 2 (tanda tangan berupa goresan, urutan pasal dan pemetaan jenis, perintah
+yang menyebut seluruh pasal) menurunkan temuan "paraf" palsu dan memperbaiki label jenis. Putaran 3 menaikkan
+`MAX_IMAGES_PER_STEP` dari 6 ke 12 dan memberi lompatan terbesar. Temuan penting: **mesin membuang halaman lampiran ke-7
+dan seterusnya tanpa pemberitahuan**, sehingga role memeriksa SPJ yang daftar hadir, SPPD, atau rincian biayanya
+terpotong. Ini kelemahan produk (bukan hanya eksperimen): perlu pemberitahuan di linimasa dan di layar saat lampiran
+terpotong, atau batas yang mengikuti jumlah halaman.
+
+**Yang masih gagal pada putaran 3.** (1) Kesalahan hitung pada baris rincian (SPJ 02: 15 x 45.000 ditulis 765.000)
+tidak terlihat. (2) SPJ 06: selisih kuitansi 3.020.000 lawan 3.200.000 **ditemukan**, tetapi jenisnya ditulis
+`SELISIH` (bukan salah satu jenis yang diminta), jadi menurut definisi yang dikunci tidak dihitung dan
+muncul sebagai false positive; isinya benar. (3) SPJ 05: SPPD yang tidak ada tidak dilaporkan; sebagai gantinya
+muncul temuan meterai yang salah (kuitansi Rp4.650.000 tidak wajib bermeterai). (4) SPJ 08: meterai pada
+kuitansi di atas Rp5.000.000 terlewat. (5) SPJ 02 mendapat temuan meterai yang salah, walau nominalnya di bawah
+batas. Pola: model kecil (flash-lite, tier gratis) lemah pada hitungan dan pada syarat berambang angka.
+
+**Pembacaan jujur.** Dalam tiga putaran angka bergerak ke arah yang benar, tetapi tidak satu pun lolos, dan tiap
+putaran berikutnya dirancang setelah melihat hasil sebelumnya; karena itu putaran 2 dan 3 bukan bukti independen,
+melainkan diagnosis yang dikunci per putaran. Perbaikan yang tersisa memerlukan keputusan pengguna: model lebih besar
+(tier berbayar atau model lokal di server Ollama), pemeriksaan angka oleh kode (bukan model) sebelum role menulis
+temuan, dan jenis temuan yang dipaksa lewat skema. Saya berhenti di putaran 3 agar tidak menyetel mengejar ambang.
+Keputusan lanjut atau berhenti tetap milik pengguna.
 
 ---
 
@@ -2027,7 +2088,7 @@ Selagi menunggu manusia, peramban ditutup dan dilanjutkan kemudian; tindakan yan
 - Tombol yang mengirim data tanpa nama seperti itu ditanyakan sekali (pencarian atau cetak, mengubah data, atau jangan
   ditekan) dan jawabannya diingat; bila layarnya berubah, ditanyakan lagi.
 - Penjaga jaringan menahan setiap permintaan yang mengubah data di luar formulir masuk dan tombol yang disetujui.
-- CAPTCHA tidak dilewati. OTP lewat SMS atau email dimasukkan pemilik di MBUTI (WhatsApp tetap ditunda). Gagal masuk
+- CAPTCHA tidak dilewati. OTP lewat SMS atau email dimasukkan pemilik di MBUTI, atau dibalas lewat WhatsApp (sejak 2 Desember 2026, bagian 0.13). Gagal masuk
   berhenti setelah 2 kali.
 - Isi halaman dan manual diperlakukan sebagai data, bukan perintah. Alamat jaringan internal diblokir di server.
 - Isi aplikasi hanya terlihat oleh penanggung jawab role, pemilik, atau admin.

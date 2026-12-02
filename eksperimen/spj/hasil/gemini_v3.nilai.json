@@ -1,0 +1,155 @@
+{
+  "per_spj": {
+    "SPJ-01": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-02": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Rincian menulis cetak modul 15 x 45.000 = 765.000 (seharusnya 675.000); jumlah rincian 3.825.000 tidak sama dengan kuitansi dan nota 3.735.000."
+      ],
+      "kritis_terlewat": [
+        "Rincian menulis cetak modul 15 x 45.000 = 765.000 (seharusnya 675.000); jumlah rincian 3.825.000 tidak sama dengan kuitansi dan nota 3.735.000."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Kuitansi KW-002 | Kuitansi dengan nominal di bawah Rp5.000.000 tidak wajib bermeterai dan telah lengkap bertanda tangan | Pasal 5"
+      ],
+      "membantu": false
+    },
+    "SPJ-03": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-04": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-05": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Perjalanan dinas (tiket dan penginapan) tanpa SPPD."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Kuitansi KW-005 | Kuitansi dengan nominal di atas Rp5.000.000 wajib bermeterai | Pasal 5"
+      ],
+      "membantu": false
+    },
+    "SPJ-06": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi Rp3.020.000, sedangkan nota dan rincian Rp3.200.000."
+      ],
+      "kritis_terlewat": [
+        "Kuitansi Rp3.020.000, sedangkan nota dan rincian Rp3.200.000."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. SELISIH | Rincian Biaya dan Kuitansi KW-006 | Total kuitansi Rp3.020.000 tidak sesuai dengan jumlah total rincian biaya Rp3.200.000 | Pasal 1 dan 2"
+      ],
+      "membantu": false
+    },
+    "SPJ-07": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-08": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi Rp7.080.000 (di atas Rp5.000.000) tidak bermeterai."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    },
+    "SPJ-09": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-10": {
+      "butir": 2,
+      "unik": 2,
+      "tp": 2,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    }
+  },
+  "ringkasan": {
+    "temuan_unik": 9,
+    "false_positive": 3,
+    "false_positive_persen": 33.3,
+    "spj_membantu": 6,
+    "kritis_terlewat": 2,
+    "terlewat_total": 4
+  },
+  "ambang": {
+    "false_positive": false,
+    "membantu": false,
+    "kritis": false
+  }
+}

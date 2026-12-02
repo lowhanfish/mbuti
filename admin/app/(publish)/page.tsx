@@ -70,7 +70,7 @@ export default function HomePage() {
               <BrandMark size={34} />
               MBUTI<span className="text-accent">.</span>
             </span>
-            <p className="max-w-xs text-xs leading-relaxed">Multi-agent Business &amp; Unified Task Intelligence: kantor virtual berisi role AI yang bekerja dari dokumen organisasi Anda.</p>
+            <p className="max-w-xs text-xs leading-relaxed">Multi-agent Business &amp; Unified Task Intelligence: role AI yang dibentuk dari SOP Anda, dipegang pejabat nyata, dan hasilnya disetujui pemiliknya sebelum berlanjut. Belum dirilis.</p>
           </div>
           <nav aria-label="Produk" className="space-y-2.5">
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-white/40">Produk</p>

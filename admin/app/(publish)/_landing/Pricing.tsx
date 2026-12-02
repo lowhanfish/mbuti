@@ -7,17 +7,16 @@ import Heading from "./Heading";
 import Spotlight from "./Spotlight";
 
 /*
- * HARGA RENCANA: mengikuti rancangan D2 di PLANNING.md. Batas paket dan pembayaran belum ada di aplikasi,
- * jadi hapus label "harga rencana" hanya setelah paket benar-benar berlaku. Harga belum termasuk PPN.
+ * HARGA RENCANA: tangga harga di PLANNING.md bagian 0.12 (usulan analis, belum diuji dengan calon pengguna dan
+ * belum berlaku). MBUTI belum dirilis; hapus label "rencana" hanya setelah paket benar-benar berlaku. Harga
+ * belum termasuk PPN. Harga tahunan = sekitar 17 persen di bawah dua belas kali harga bulanan.
  */
 const PLANS: {
   name: string;
   pitch: string;
   monthly: number;
-  /** Per bulan bila dibayar tahunan; null berarti belum ada harga tahunan */
+  /** Total per tahun bila dibayar tahunan */
   yearly: number | null;
-  /** Biaya pasang sekali bayar */
-  setup: number;
   featured: boolean;
   features: string[];
 }[] = [
@@ -26,27 +25,32 @@ const PLANS: {
     pitch: "Untuk mencoba satu alur kerja.",
     monthly: 0,
     yearly: 0,
-    setup: 0,
     featured: false,
-    features: ["3 role AI", "30 tugas", "Rujukan halaman dan persetujuan", "Kantor 3D"],
+    features: ["3 role AI", "30 tugas", "Persetujuan pemilik role di aplikasi", "Tanpa pendampingan"],
+  },
+  {
+    name: "Mulai",
+    pitch: "Untuk satu pejabat atau satu bagian kecil.",
+    monthly: 399_000,
+    yearly: 3_970_000,
+    featured: false,
+    features: ["5 role AI (1 bisa bekerja di aplikasi web)", "Kredit model AI Rp50.000 per bulan", "Pendampingan 30 menit saat pasang", "Persetujuan lewat WhatsApp dan catatannya"],
   },
   {
     name: "Unit",
-    pitch: "Untuk satu tim, cabang, atau kecamatan.",
+    pitch: "Untuk satu tim, bidang, atau cabang.",
     monthly: 599_000,
-    yearly: null,
-    setup: 750_000,
+    yearly: 5_960_000,
     featured: true,
-    features: ["10 role AI", "Kredit model AI Rp100.000 per bulan", "Pendampingan 1 jam per bulan", "Surat, laporan, dan spreadsheet", "Tugas rutin dan persetujuan"],
+    features: ["10 role AI (3 bisa bekerja di aplikasi web)", "Kredit model AI Rp100.000 per bulan", "Pendampingan 1 jam", "Surat, laporan, spreadsheet, dan tugas rutin", "Alur antar-role dengan pemilik di tiap simpul"],
   },
   {
     name: "Instansi",
     pitch: "Untuk satu instansi, dinas, atau perusahaan.",
     monthly: 1_490_000,
-    yearly: 1_240_000,
-    setup: 2_500_000,
+    yearly: 14_880_000,
     featured: false,
-    features: ["25 role AI", "Kredit model AI Rp300.000 per bulan", "Pendampingan 2 jam per bulan", "Semua kemampuan paket Unit"],
+    features: ["25 role AI (10 bisa bekerja di aplikasi web)", "Kredit model AI Rp300.000 per bulan", "Pendampingan 2 jam", "Semua kemampuan paket Unit"],
   },
 ];
 
@@ -60,12 +64,12 @@ export default function Pricing() {
         center
         tag="Harga"
         title="Mulai kecil, tambah role saat perlu"
-        text="Paket berbayar sudah memuat kredit model AI. Pemakaiannya selalu terlihat di dasbor, lengkap dengan batas yang Anda tentukan."
+        text="Satu langganan untuk satu platform; jumlah jabatan yang memakai bebas (1, 3, 5, atau 10). Paket sudah memuat kredit model AI, dan pemakaiannya terlihat di dasbor."
       />
 
       <div className="lp-reveal flex flex-col items-center gap-4">
         <p className="rounded-full border border-accent/40 bg-accent/15 px-4 py-2 text-xs font-semibold text-[#ffd98a] text-center">
-          Harga rencana, belum berlaku. Pembayaran belum tersedia.
+          Harga rencana, belum berlaku, belum diuji dengan calon pengguna. MBUTI belum dirilis; pembayaran belum tersedia.
         </p>
         <div className="inline-flex rounded-full border border-white/15 bg-white/5 p-1 text-sm font-semibold" role="group" aria-label="Periode pembayaran">
           {[false, true].map((value) => (
@@ -82,13 +86,13 @@ export default function Pricing() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3 lg:items-stretch">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 lg:items-stretch">
         {PLANS.map((plan) => {
-          const annual = yearly && plan.yearly !== null;
+          const annual = yearly && plan.yearly !== null && plan.yearly > 0;
           const price = annual ? (plan.yearly as number) : plan.monthly;
-          const period = price === 0 ? "selama 14 hari" : annual ? "per bulan, dibayar tahunan" : "per bulan";
+          const period = price === 0 ? "selama 14 hari" : annual ? "per tahun, dibayar tahunan" : "per bulan";
           return (
-            <div key={plan.name} className={`lp-reveal flex ${plan.featured ? "lg:-my-4" : ""}`}>
+            <div key={plan.name} className={`lp-reveal flex ${plan.featured ? "xl:-my-4" : ""}`}>
               <Spotlight className={`flex-1 flex flex-col gap-6 p-7 sm:p-8 ${plan.featured ? "lp-featured" : ""}`}>
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="text-xl font-extrabold text-white">{plan.name}</h3>
@@ -101,9 +105,7 @@ export default function Pricing() {
                   </p>
                   <p className="mt-1 text-xs text-white/50">
                     {period}
-                    {yearly && plan.yearly === null && " · harga tahunan belum ada"}
                   </p>
-                  <p className="mt-1 text-xs text-white/50">{plan.setup ? `Biaya pasang sekali ${rupiah(plan.setup)}` : "Tanpa biaya pasang"}</p>
                 </div>
                 <ul className="flex-1 space-y-2.5 border-t border-white/10 pt-5">
                   {plan.features.map((feature) => (
@@ -132,7 +134,7 @@ export default function Pricing() {
       </div>
 
       <p className="lp-reveal mx-auto max-w-2xl text-center text-xs leading-relaxed text-white/55">
-        Satu langganan untuk satu unit kerja. Tambah 10 role Rp400.000 per bulan, termasuk kredit model AI Rp100.000. Harga belum termasuk PPN.
+        Tambah 10 role Rp400.000 per bulan, termasuk kredit model AI Rp100.000. Kredit tambahan dijual dengan harga biaya ditambah sekitar 30 persen. Harga belum termasuk PPN. Instansi yang datanya harus diproses di Indonesia atau memakai model sendiri dihitung terpisah.
       </p>
     </section>
   );
