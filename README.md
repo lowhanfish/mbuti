@@ -2,6 +2,8 @@
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform organisasi virtual berbasis AI. Organisasi menyusun **role AI** yang bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu mengatur hubungan antar-role: siapa menyerahkan ke siapa, siapa memeriksa, dan kapan manusia harus memutuskan.
 
+Status: belum dirilis, hanya versi lokal untuk Diskominfo. Arah dan strategi terbaru ada di bagian 0 [PLANNING.md](PLANNING.md).
+
 Rencana lengkap: [PLANNING.md](PLANNING.md). Kontrak API (disetujui): [admin/API_CONTRACT.md](admin/API_CONTRACT.md).
 
 ## Struktur

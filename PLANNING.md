@@ -1,6 +1,6 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 2 Desember 2026. Status:
+Diperbarui: 2 Desember 2026 (disusun ulang setelah diskusi arah; lihat bagian 0). Status:
 
 - **Fase A (frontend dengan data contoh)** dan **Fase B (backend)** selesai; frontend tersambung ke backend.
 - **Fase C (pengerasan dan rilis):** pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan.
@@ -12,7 +12,215 @@ Diperbarui: 2 Desember 2026. Status:
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
 
-Berkas ini satu-satunya rencana aktif. Centang butir setelah hasilnya diverifikasi. Bagian 13 berisi keputusan yang masih terbuka.
+Berkas ini satu-satunya rencana aktif. Centang butir setelah hasilnya diverifikasi. **Bagian 0 adalah arah dan strategi
+terbaru dan didahulukan bila bertentangan dengan label status di fase D dan E.** Bagian 13 berisi keputusan yang masih terbuka.
+
+---
+
+## 0. Arah dan strategi (disusun ulang 2 Desember 2026)
+
+Hasil diskusi panjang tentang apakah MBUTI diteruskan, setelah GPT menyarankan membatalkannya. Bagian ini
+menggantikan label status di fase D dan E bila bertentangan; isi teknis fase A sampai E tidak berubah.
+Yang bertanda **(usulan)** belum diputuskan pengguna.
+
+### 0.1 Pemicu: saran GPT
+
+GPT menyarankan membatalkan MBUTI dalam konsep awal ("kantor virtual berisi pegawai AI"): (1) fiturnya sudah bisa
+dibangun dengan Claude atau Codex, (2) berisiko menjadi pembungkus layanan AI pihak lain, (3) biaya bangun dan rawat
+besar, (4) keunggulan bersaing lemah, (5) belum terbukti ada yang membutuhkan, dan (6) lebih baik membangun SaaS
+kecil yang menyelesaikan masalah nyata.
+
+### 0.2 Hasil diskusi (Claude, GPT, pengguna)
+
+**Diterima semua pihak**
+
+- Risiko menjadi pembungkus itu nyata; orang membeli hasil kerja, bukan jumlah agen.
+- Keunggulan MBUTI masih klaim, belum bukti. Pesaingnya bukan hanya Claude dan Codex, tetapi juga vendor aplikasi
+  pemerintahan, platform alur kerja, dan pengembang khusus. "Pengguna tidak akan merakit sendiri" bukan keunggulan.
+- Model yang dipakai MBUTI sama dengan Claude; yang berbeda hanya lapisan di sekelilingnya. Skill dan peran di Claude
+  sudah menutup SOP, peran, dan otomasi. Yang **tidak** ditutup skill: hak akses yang dikunci, persetujuan berjenjang
+  yang mengikat, jejak audit resmi, dan data bersama banyak pengguna.
+- Angka "hemat waktu 30%" bukan dari Claude dan tidak punya dasar; belum ada baseline.
+- Uji awal pengguna: SPJ diunggah ke Claude, dianalisis, dan hasilnya dinilai layak oleh pemeriksa. Artinya lapisan
+  analisis tidak butuh MBUTI. Rinciannya (jumlah SPJ, siapa penilai, kesalahan yang ada) belum dicatat.
+
+**Kesepakatan GPT dan Claude:** status ditahan, bukan dihentikan; ambang keberhasilan dikunci sebelum uji; keputusan
+dari bukti, bukan dari preferensi. GPT menegaskan hasil "MBUTI sebagai platform" tidak otomatis diharapkan.
+
+**Pandangan pengguna:** gagasan lahir sebelum ada bukti, dan itu wajar; konsep dinilai dulu, bukti menyusul. Tidak
+ada beban bila pelanggan memilih memakai Claude langsung.
+
+### 0.3 Keputusan pengguna
+
+1. **Tidak dirilis dan tidak diklaim.** Hanya versi lokal atau belum rilis, satu pengguna: Diskominfo. Tidak boleh
+   mengklaim akan banyak dipakai.
+2. **Sistem tetap dinamis**, tidak dikunci pada satu organisasi atau satu akun. Tetapi tidak dibuka untuk umum
+   (tidak dirilis).
+3. **Jalur SaaS hanya bila ada bukti.** Bila bukti tidak mendukung, MBUTI dipakai sebagai **alat kantor Diskominfo**.
+4. **Poin utama adalah akuntabilitas pemilik role atas kerja AI.** Integrasi hanya salah satu kelebihan.
+5. **Satu role, satu penanggung jawab manusia.** Contoh: Kasubag Kepegawaian punya akun virtual role kepegawaian.
+   Bukan satu orang mengelola satu kantor, melainkan satu orang mengelola satu role yang saling terhubung. Bila ada
+   masalah, penanggung jawabnya jelas.
+6. **Model sewa dan pemakaian:** organisasi menyewa satu platform; jumlah jabatan yang dipakai bebas (1, 2, 3, 5,
+   dan seterusnya). Setiap pejabat sukarela membuat akun, memasukkan datanya sendiri, dan menyetujui ketentuan.
+7. **Hasil akhir dilaporkan dulu ke pemilik role asli.** Setelah pemilik menyatakan setuju, baru dilanjut ke role
+   berikutnya. Pemilik boleh berpesan "kerjakan semuanya, saya lihat hasilnya di akhir". Menunggu pemilik bukan
+   hambatan; itu fungsinya.
+8. **WhatsApp sebagai kanal konfirmasi dan persetujuan.** Setiap role punya nomor. Satu nomor boleh dipakai beberapa
+   role (pejabatnya bisa orang yang sama). Pesan hanya sah bila masuk dari nomor yang diverifikasi sistem.
+   Persetujuan berupa kalimat ("oke, saya setuju"), bukan klik tombol.
+9. **Bila pesan tidak jelas** (lupa menambahkan kode, lupa membalas pesan yang dimaksud, atau dua pekerjaan
+   berbarengan), agen **bertanya sampai jelas** ("pekerjaan mana yang Bapak maksud?"), boleh berkali-kali. Dua cara
+   mengenali pekerjaan: (a) fitur balas (*reply*) WhatsApp, (b) kode kunci atau tagar per pertanyaan, mis.
+   "oke perencanaan disetujui" atau tagar untuk menyetujui atau meminta perbaikan. Setiap pertanyaan membawa kode.
+10. **Agen bertanya ke pemilik role bila data yang dibutuhkan tidak ada di role atau dokumennya.**
+11. **Tanggung jawab data lewat ketentuan layanan:** data memang disimpan di sistem, tetapi keamanan akun dan
+    penyebaran data di luar sistem (mis. diunduh lalu dibagikan) menjadi tanggung jawab pemilik data atau pemegang
+    akun.
+12. **Dua jalur WhatsApp:** tidak resmi untuk uji coba, resmi untuk nanti; keduanya disediakan, seperti Toto-L.
+    (Pengguna menyebut "tutorial", yang saya baca sebagai **Toto-L**; kode Toto-L belum diperiksa.)
+
+### 0.4 Usulan Claude yang belum diputuskan pengguna
+
+- **(usulan)** Pemicu bertanya tambahan: data bertentangan, tindakan berdampak besar atau tidak bisa dibatalkan,
+  dan keyakinan rendah. Aturan "hanya bertanya bila data tidak ada" meloloskan data yang ada tetapi ambigu.
+- **(usulan)** Aturan bawaan: ambigu tidak pernah dianggap setuju; pekerjaan ditahan dan tidak diteruskan.
+- **(usulan)** Kode persetujuan memuat dokumen dan versinya; revisi membatalkan persetujuan versi lama. Sistem
+  membalas dengan konfirmasi ("Anda menyetujui X versi N") dan menyimpan catatan audit sendiri, tidak bergantung
+  pada riwayat WhatsApp.
+- **(usulan)** Pengingat ke pemilik jarang saja; pertanyaan balik ringkas dan menyebut pilihan.
+- **(usulan)** Catat siapa mengunduh apa dan kapan, agar pembuktian bila terjadi kebocoran jelas.
+- **(usulan)** Selama hanya Diskominfo, ketentuan layanan cukup berupa aturan internal (SK atau SOP) yang menetapkan
+  pemilik role dan tanggung jawabnya. Syarat dan ketentuan penuh baru perlu bila ada pihak luar, beserta cek aturan
+  pelindungan data pribadi dan lokasi data pemerintah.
+- **(usulan)** Izin atasan dan aturan data sebelum dokumen instansi sungguhan dimasukkan.
+- **(usulan)** Nomor WhatsApp tidak resmi hanya untuk uji dengan data tidak sensitif; dokumen instansi sungguhan
+  menunggu jalur resmi (yang juga mendukung tombol, dengan kode kata sebagai cadangan).
+- **(usulan)** Nilai integrasi antar-role baru terasa bila minimal dua role terhubung; uji dengan dua role yang
+  benar-benar punya serah terima pekerjaan.
+
+### 0.5 Eksperimen validasi
+
+Tujuan: menjawab empat lapis secara terpisah: (1) masalahnya nyata, (2) AI benar-benar membantu, (3) ada yang mau
+memakai atau membayar, (4) lapisan MBUTI memberi nilai yang tidak cukup dipenuhi alternatif sederhana (Claude biasa,
+Claude dengan skill, aplikasi kecil, vendor aplikasi pemerintahan).
+
+**Sudah:** satu uji awal oleh pengguna (SPJ lewat Claude, hasil dinilai layak oleh pemeriksa).
+
+**Belum:**
+
+- Mencatat rincian uji awal tadi (jumlah SPJ, penilai, temuan, kesalahan).
+- Baseline: berapa lama pemeriksaan SPJ sekarang.
+- Uji 10 SPJ nyata yang disamarkan, dengan beberapa kesalahan yang disengaja agar terukur.
+- Definisi sebelum uji: cara menghitung false positive (per temuan atau per dokumen) dan siapa penilainya;
+  daftar skenario "kesalahan kritis"; batas minimum "pilot berbayar".
+- Wawancara 3 sampai 5 calon pengguna: bagian pemeriksaan yang paling menyakitkan, dan apakah pemilik role mau
+  menanggung hasil kerja AI di rolenya.
+- Uji dua role nyata dengan alur serah terima pendek.
+- Batas waktu eksperimen: 3 sampai 4 minggu **(usulan)**.
+
+**Ambang awal (usulan GPT; belum dikunci; bukan standar industri):**
+
+| Indikator | Ambang awal |
+|---|---|
+| False positive | Paling banyak 10% |
+| SPJ yang hasilnya dinilai membantu | Minimal 8 dari 10 |
+| Kesalahan kritis yang terlewat | 0 pada skenario yang ditetapkan |
+| Validasi pasar | Minimal 1 calon pelanggan mau pilot berbayar (hanya relevan bila jalur SaaS) |
+| Kebutuhan organisasi | Terbukti butuh alur lintas unit bila ingin membangun platform |
+
+Sepuluh SPJ hanyalah uji awal, belum cukup membuktikan akurasi secara statistik. Ambang tidak boleh diubah karena
+menyukai hasilnya.
+
+**Empat kemungkinan hasil:**
+
+1. Solusi tidak bekerja: hentikan ide SPJ.
+2. Solusi bekerja tetapi kebutuhannya sederhana: bangun aplikasi kecil atau cukup Claude dengan skill; MBUTI dihentikan.
+3. Solusi bekerja dan kebutuhannya lintas unit dengan kontrol dan audit: pertimbangkan MBUTI sebagai platform,
+   dengan validasi tambahan.
+4. Bukti tidak mendukung SaaS: MBUTI menjadi alat kantor Diskominfo.
+
+Kasus uji pertama: **pemeriksaan SPJ kegiatan** (dipilih karena hasilnya terukur, alurnya berjenjang PPTK, bendahara,
+PPK, verifikator, dan aturannya tertulis). Kasus bisa diganti (mis. persuratan atau disposisi) bila akses ke data
+dan narasumber lebih mudah, tanpa mengubah metodenya.
+
+### 0.6 Status pekerjaan
+
+**Sudah dibangun**
+
+| Bagian | Isi | Catatan |
+|---|---|---|
+| Fase A | Seluruh layar dengan data contoh, termasuk kantor 3D | Selesai |
+| Fase B | Backend B0 sampai B6, tersambung ke frontend | Selesai |
+| Fase C | Uji alur contoh, batas laju, audit log, cadangan, pemantauan galat dan email peringatan, README | Selesai kecuali deploy |
+| Fase D1 | Daftar mandiri, verifikasi email, undangan, lupa kata sandi | Selesai; email masih `console` |
+| Fase E1 | Pembentukan role, kebijakan, PDF kompleks dan gambar, pencarian internet | Selesai; pencarian internet belum berhasil dicoba (kuota) |
+| Fase E2 | Tugas rutin, kalender kerja, shift, cuti | Selesai |
+| Fase E3 | Surat DOCX dan PDF, spreadsheet, mode penyusunan, laporan | Selesai; presentasi belum |
+| Fase E4 | Brankas akun, verifikasi dua langkah, kerja di aplikasi web luar, bertanya saat ragu, persetujuan sebelum mengubah data, catatan aplikasi, jalan pintas | Selesai, diuji dengan aplikasi tiruan |
+| Pembersihan | Alur tersimpan lama dihapus seluruhnya (2 Desember 2026) | Selesai |
+
+**Sudah dirancang, belum dibangun:** D2 (paket dan harga; hanya ditampilkan di halaman depan sebagai rancangan).
+
+**Belum diuji sama sekali:** aplikasi web sungguhan, akun pengguna sendiri, memasukkan OTP dari halaman, tugas rutin
+yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
+
+### 0.7 Daftar yang belum dikerjakan
+
+**A. Dari diskusi arah (bagian 0.3 sampai 0.5)**
+
+- [ ] Eksperimen validasi SPJ (bagian 0.5), termasuk mengunci definisi dan ambang sebelum uji.
+- [ ] Merancang persetujuan lewat WhatsApp: kode per pekerjaan dan versi, balasan atau tagar, tanya ulang bila
+      ambigu, nomor terverifikasi per role, catatan audit sendiri. Ini **memperluas cakupan E6**, yang semula hanya
+      konfirmasi kode OTP.
+- [ ] Nomor WhatsApp per role (menjawab pertanyaan terbuka fase E nomor 4: satu nomor boleh banyak role).
+- [ ] Jalur WhatsApp resmi, di samping yang tidak resmi.
+- [ ] Alur "pemilik menyetujui hasil akhir sebelum ke role berikutnya" dan delegasi "kerjakan semuanya, saya lihat di
+      akhir" (sebagian sudah ada lewat persetujuan di MBUTI; kanal WhatsApp belum).
+- [ ] Ketentuan layanan atau aturan internal tentang tanggung jawab data dan akun (bagian 0.3 butir 11).
+- [ ] Catatan unduhan: siapa mengunduh apa dan kapan **(usulan)**.
+- [ ] Izin atasan dan aturan data sebelum dokumen instansi sungguhan **(usulan)**.
+- [ ] Memeriksa bagaimana Toto-L menyediakan dua jalur WhatsApp.
+
+**B. Dari rencana lama**
+
+- [ ] Deploy tanpa Docker (berkas ada di `deploy/`, belum dipasang; menunggu server tujuan). Ditunda sampai diminta.
+- [ ] Pengirim email sungguhan (SMTP). Ditunda sampai diminta.
+- [ ] Fase D2 dan seterusnya: satu pengguna di beberapa organisasi, paket dan kuota dan pembayaran, panel pengelola,
+      kunci model berbayar dan kuota antar-organisasi, penyimpanan berkas di luar disk, ekspor dan hapus data,
+      ketentuan layanan dan kebijakan privasi final. **Ditahan** sampai ada bukti untuk jalur SaaS.
+- [ ] E5: video dan gambar dari alat open source, ruang kerja terisolasi.
+- [ ] E6: WhatsApp (ditunda sampai diminta; cakupan baru di atas).
+- [ ] Paket industri.
+- [ ] Integrasi dengan Toto-L (ditunda sampai pekerjaan sekarang selesai; opsi A belum disetujui).
+- [ ] Sesi perbaikan: coba halaman E2, E3a, E3b, E3c terhadap backend asli; E3a dengan aturan asli, contoh Word, dan
+      kop gambar; E3b dengan CSV, berkas asli, dan banyak lembar.
+- [ ] Temuan lama belum diputuskan: surat tanpa aturan bisa selesai tanpa pemeriksaan manusia; jejak audit dengan
+      kode bersama menampilkan label terakhir.
+- [ ] Pertanyaan terbuka fase E nomor 1 sampai 7 dan keputusan terbuka bagian 13 (nomor 3, 4, 5).
+- [ ] Gemini masih tier gratis dan data dikirim ke Google: dokumen instansi sungguhan menunggu tier berbayar.
+
+**C. Perlu keputusan pengguna**
+
+- [ ] Status "ditahan, tanpa fitur baru selama eksperimen" belum dikonfirmasi pengguna. Yang sudah dikonfirmasi:
+      tidak dirilis, satu pengguna Diskominfo, tidak diklaim.
+- [ ] Halaman depan masih menampilkan paket dan harga rencana (D2). Sesuai keputusan "tidak diklaim", perlu
+      diputuskan: dibiarkan berlabel rencana, disembunyikan, atau diubah.
+- [ ] Kasus uji pertama (SPJ atau lainnya) dan siapa narasumber di Diskominfo.
+- [ ] Siapa pemilik role pertama yang diajak, dan dua role mana yang paling sering saling menyerahkan pekerjaan.
+
+### 0.8 Risiko tambahan
+
+| Risiko | Penanganan |
+|---|---|
+| Pemilik role tidak mau menanggung hasil kerja AI | Diuji lewat wawancara dan uji dua role; sukarela per role |
+| Persetujuan "oke" dianggap sah padahal ambigu atau dari nomor lain | Kode per pekerjaan dan versi, tanya ulang, nomor terverifikasi, catatan audit sendiri |
+| Persetujuan asal setuju karena pemilik sibuk | Catatan menyimpan apa yang dilihat pemilik saat menyetujui |
+| Nilai integrasi hanya muncul bila banyak role bergabung | Mulai dari dua role dengan serah terima nyata |
+| WhatsApp tidak resmi diblokir | Jalur resmi disiapkan; Telegram dan notifikasi MBUTI sebagai cadangan |
+| Pemeliharaan bergantung pada satu orang | Dicatat; selama internal Diskominfo masih bisa ditanggung |
+| Data instansi dikirim ke layanan AI luar | Izin atasan, aturan data, dan tier berbayar sebelum dokumen sungguhan |
+| Melanjutkan karena sudah terlanjur menyukai ide | Ambang dikunci sebelum uji; keputusan dari bukti |
 
 ---
 
@@ -431,7 +639,10 @@ Pola URL per fitur: `GET /read`, `GET /option`, `GET /{id}`, `POST /create`, `PU
 
 ### Fase D — SaaS (setelah fase C)
 
-MBUTI ditujukan menjadi layanan SaaS. Versi pertama (fase A–C) dipakai satu pengguna per organisasi dengan akun yang
+> **Ditahan sejak 2 Desember 2026** (bagian 0.3): tidak dirilis, satu pengguna Diskominfo. Dilanjutkan hanya bila
+> eksperimen (bagian 0.5) mendukung jalur SaaS. D1 yang sudah jadi tetap ada.
+
+MBUTI semula ditujukan menjadi layanan SaaS. Versi pertama (fase A–C) dipakai satu pengguna per organisasi dengan akun yang
 dibuat lewat skrip; data sudah dipisah per organisasi. Fase ini dimulai setelah alur utama terbukti jalan, dan
 rinciannya disepakati dulu sebelum dikerjakan.
 
@@ -698,10 +909,11 @@ dipakai, atau dibuatkan role dalam PDF, DOCX, atau XLSX.
 
 #### 7. WhatsApp
 
-Hanya untuk **konfirmasi kode** (meminta OTP yang dikirim lewat email atau SMS dan menerima balasannya). Perintah,
-catatan, dan laporan tetap lewat MBUTI. Selama uji coba memakai pustaka tidak resmi (Baileys, MIT; nomor berisiko
-diblokir), bukan WhatsApp Business Platform berbayar. Telegram bisa menjadi saluran tambahan.
-**Pengerjaannya ditunda sampai diminta.**
+Untuk **konfirmasi kode** (meminta OTP yang dikirim lewat email atau SMS dan menerima balasannya) dan, sejak
+diskusi 2 Desember 2026, untuk **persetujuan hasil kerja oleh pemilik role** (bagian 0.3 butir 7 sampai 9).
+Perintah dan laporan lengkap tetap lewat MBUTI. Selama uji coba memakai pustaka tidak resmi (Baileys, MIT; nomor
+berisiko diblokir); jalur WhatsApp Business Platform resmi disediakan di samping itu untuk nanti. Telegram bisa
+menjadi saluran tambahan. **Pengerjaannya ditunda sampai diminta.**
 
 #### Tahapan
 
@@ -716,7 +928,9 @@ diblokir), bukan WhatsApp Business Platform berbayar. Telegram bisa menjadi salu
       langsung dari perintah, bertanya saat ragu, persetujuan sebelum mengubah data, catatan aplikasi, hasil cetak, dan
       jalan pintas.
 - [ ] **E5. Media dan ruang kerja:** video dan gambar dari alat open source, ruang kerja terisolasi.
-- [ ] **E6. WhatsApp untuk konfirmasi kode** (ditunda sampai diminta).
+- [ ] **E6. WhatsApp** (ditunda sampai diminta). Cakupan diperluas oleh diskusi 2 Desember 2026: selain konfirmasi
+      kode OTP, juga persetujuan hasil kerja oleh pemilik role dengan kode per pekerjaan, nomor terverifikasi per
+      role, jalur tidak resmi untuk uji dan jalur resmi nanti (bagian 0.3 butir 8 sampai 12).
 - [ ] Paket industri, disusun bertahap seiring E1–E5.
 
 #### E1. Pembentukan role dan pengetahuan: rancangan (disepakati 27 November 2026)
