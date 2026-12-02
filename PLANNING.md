@@ -113,6 +113,9 @@ ada beban bila pelanggan memilih memakai Claude langsung.
     gaji bulanan versus langganan.
 22. **Pelanggan swasta baru pengandaian.** Inti tetap umum; paket isi swasta hanya dibuat bila ada pesanan nyata,
     dan pesanan nyata dilayani sebagai pilot terkendali satu pelanggan.
+23. **Kredensial aplikasi seperti SIASN tetap memakai konsep awal: brankas akun per role** (E4), tanpa perubahan.
+24. **Cara kerja dengan Claude:** pengguna tidak ingin ditanya terus untuk konfirmasi; hal yang bisa dianalisis atau
+    diputuskan Claude langsung dicatat, dan pengguna menolak penambahan kekhawatiran yang spekulatif.
 
 ### 0.4 Usulan Claude yang belum diputuskan pengguna
 
@@ -147,6 +150,11 @@ pemerintahan). Pembanding paket organisasi ditambahkan 2 Desember 2026 (bagian 0
 - Mencatat rincian uji awal tadi (jumlah SPJ, penilai, temuan, kesalahan).
 - Baseline: berapa lama pemeriksaan SPJ sekarang.
 - Uji 10 SPJ nyata yang disamarkan, dengan beberapa kesalahan yang disengaja agar terukur.
+- **Sumber sampel SPJ.** Pengguna belum tahu mencari sampel di mana, dan SPJ asli berisi data instansi. Usulan
+  analis: mulai dari **SPJ fiktif (sintetis)** yang disusun Claude mengikuti aturan yang diunggah, dengan kesalahan
+  yang sengaja disisipkan dan kunci jawabannya, sehingga false positive dan kesalahan yang terlewat bisa dihitung
+  tanpa menyentuh data instansi. SPJ nyata yang disamarkan menyusul bila ada rekan yang bersedia membantu, dan contoh
+  format dari pedoman resmi yang tersedia untuk umum bisa dipakai sebagai acuan bentuk.
 - Definisi sebelum uji: cara menghitung false positive (per temuan atau per dokumen) dan siapa penilainya;
   daftar skenario "kesalahan kritis"; batas minimum "pilot berbayar".
 - Wawancara 3 sampai 5 calon pengguna: bagian pemeriksaan yang paling menyakitkan, dan apakah pemilik role mau
@@ -269,16 +277,15 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 
 - [ ] **Urutan kerja.** Status "ditahan tanpa fitur baru" bertabrakan dengan rencana membangun persetujuan WhatsApp
       dan model lokal. Perlu diputuskan: eksperimen dulu baru membangun, atau membangun sambil menguji.
-- [ ] **Harga.** Rencana D2 (Unit Rp599.000, Instansi Rp1.490.000 per bulan) berbeda dengan "beberapa ratus ribu"
-      yang disebut pengguna. Perlu diputuskan harga yang dipegang, dan nasib harga rencana di halaman depan.
+- [ ] **Harga.** Analisis dan usulan tangga harga ada di bagian 0.12 (pengguna meminta Claude yang menganalisis dan
+      mencatat langsung). Keputusan harga final dan nasib harga rencana di halaman depan menunggu hasil wawancara.
 - [ ] **WhatsApp dan aturan data.** Pesan WhatsApp melewati server Meta, jadi isi dokumen tidak boleh dikirim lewat
       sana. Usulan: hanya kode, ringkasan pendek, dan tautan ke aplikasi; perlu disepakati.
-- [ ] **Akun aplikasi pemerintah di brankas.** Apakah aturan instansi dan ketentuan aplikasi sasaran (mis. SIASN,
-      e-kinerja) mengizinkan kredensial ASN disimpan dan dipakai sistem pihak ketiga. Perlu dicek sebelum dijual.
 - [ ] **Badan usaha dan ketentuan layanan.** Menjual SaaS umum ke pemerintah dan swasta perlu badan usaha, ketentuan
       layanan penuh, kebijakan privasi, dan pelindungan data pribadi. Belum ada.
 - [ ] **Eksperimen.** Ambang dan definisinya belum dikunci. Karena produknya SaaS umum, indikator "pilot berbayar"
-      kembali relevan. Rincian uji awal pengguna (SPJ lewat Claude) belum dicatat.
+      kembali relevan. Rincian uji awal pengguna (SPJ lewat Claude) belum dicatat. Pengguna belum tahu mencari sampel
+      SPJ di mana; lihat usulan sumber sampel di bagian 0.5.
 
 ### 0.8 Risiko tambahan
 
@@ -613,6 +620,71 @@ yang kini memakai Gemini: embedding, pembacaan gambar, dan pencarian internet.
 **Yang oleh pengguna dinyatakan bukan risiko lagi:** pejabat mau atau tidak (sukarela), batas harga (diusulkan lewat
 SSH atau SBU), siklus anggaran (berlaku untuk SaaS apa pun), dan lokasi data (tinggal memilih penyedia di wilayah
 Indonesia).
+
+### 0.12 Analisis harga (usulan analis, 2 Desember 2026)
+
+Pengguna meminta Claude menjadi analis dan mencatat langsung. Semua angka di bawah **dihitung dari asumsi rancangan
+D2** (kurs Rp18.000; biaya per langkah Rp134 untuk profil ringan dan Rp446 untuk profil Teliti; server per pelanggan
+Rp70.000; pendampingan Rp100.000 per jam; pajak dan administrasi 5 persen; penjualan 10 persen) dan belum diuji dengan
+pelanggan. Harga final menunggu hasil wawancara.
+
+**Tiga patokan**
+
+1. **Lantai (biaya).** Pemakaian wajar sekitar 44 langkah per role per bulan (bersumber dari hitungan D2: 25 role
+   sekali sehari sekitar 1.100 langkah). Biaya model per role per bulan: sekitar Rp5.900 (profil ringan) sampai
+   Rp19.600 (Teliti). Pemakaian berat, misalnya lima tugas sehari dengan tiga langkah, sekitar 330 langkah: Rp44.000
+   sampai Rp147.000 per role. Karena itu biaya model harus dibatasi oleh **kredit AI** per paket, bukan ditanggung
+   penuh oleh harga langganan.
+2. **Pembanding.** Satu kursi Claude Team sekitar $20 per bulan, setara kira-kira Rp360.000 (sumber pihak ketiga,
+   bisa usang); ChatGPT Business sekitar $20 sampai $25. Itu harga per orang, bukan per role yang saling terhubung.
+3. **Nilai (langit-langit).** Contoh dari pengguna: gaji pegawai Rp3.000.000 per bulan. Bila satu role menggantikan
+   seperempat pekerjaan administrasi seorang pegawai, nilainya sekitar Rp750.000 per bulan. Aturan praktis (heuristik,
+   bukan data): pelanggan nyaman membayar sebagian kecil dari nilai yang diterima, jauh di bawah setengahnya.
+
+**Pola harga yang sudah ada di D2 ternyata mendekati linear:** kira-kira Rp150.000 dasar ditambah Rp40.000 sampai
+Rp50.000 per role (10 role Rp599.000; 25 role Rp1.490.000; tambahan 10 role Rp400.000). Biaya per role dari
+langganan (Rp40.000 sampai Rp50.000) jauh di atas biaya model pemakaian wajar (Rp6.000 sampai Rp20.000), jadi aman
+pada pemakaian wajar, dan pemakaian berat dijaga oleh kredit.
+
+**Tangga harga usulan** (tugas diperkirakan tiga langkah; kapasitas dihitung dari biaya per langkah di atas)
+
+| Paket | Per bulan | Role (pakai browser) | Kredit AI | Kapasitas tugas per bulan (profil ringan / Teliti) | Pendampingan | Sisa terburuk |
+|---|---|---|---|---|---|---|
+| Uji coba 14 hari | Gratis | 3 (0) | 30 tugas | 30 | Tidak ada | Biaya uji coba |
+| **Mulai** (baru) | Rp399.000 | 5 (1) | Rp50.000 | sekitar 120 / 37 | 30 menit saat pasang | sekitar Rp169.000 (42%) |
+| Unit | Rp599.000 | 10 (3) | Rp100.000 | sekitar 245 / 75 | 1 jam | Rp228.000 (38%, D2) |
+| Instansi | Rp1.490.000 (tahunan Rp1.240.000 per bulan) | 25 (10) | Rp300.000 | sekitar 745 / 224 | 2 jam | Rp633.500 (43%, D2) |
+| Tambah 10 role | Rp400.000 | +10 | +Rp100.000 | +245 / +75 | Tidak ada | Rp179.000 (45%, D2) |
+
+- **Mulai** dibuat agar harganya setara satu kursi Claude Team tetapi isinya lima role yang saling terhubung, dan
+  selaras dengan "beberapa ratus ribu" yang disebut pengguna. Perhitungan sisanya: Rp399.000 dikurangi server
+  Rp70.000, kredit Rp50.000, pendampingan 30 menit Rp50.000, dan 15 persen pajak serta penjualan (sekitar Rp60.000).
+- **Harga tahunan** dibuat rapi sebagai jumlah tetap (diskon sekitar 17 persen seperti pola D2): Mulai sekitar
+  Rp3.970.000, Unit sekitar Rp5.960.000, Instansi Rp14.880.000 per tahun. Alasannya, anggaran pemerintah disusun
+  tahunan, sehingga satu angka tahunan lebih mudah diusulkan.
+- **Kredit tambahan** dijual dengan markup sekitar 30 persen di atas biaya, untuk menutup pajak dan penjualan
+  serta sedikit margin, supaya pemakaian berat tidak merugikan.
+- Pemakaian wajar 25 role (sekitar 367 tugas per bulan) tertutup oleh kredit profil ringan (sekitar 745 tugas), tetapi
+  tidak oleh profil Teliti (sekitar 224 tugas). Pelanggan yang memilih profil Teliti untuk semua role membeli kredit
+  tambahan.
+
+**Titik impas.** Dengan asumsi biaya tetap Rp25 juta per bulan (angka lama D2, belum diganti angka nyata), paket
+Mulai butuh sekitar 114 sampai 148 pelanggan. Bila dijalankan sendirian dengan biaya tetap jauh lebih kecil, misalnya
+Rp5 juta per bulan, kebutuhannya sekitar 23 sampai 30 pelanggan Mulai. Biaya tetap yang nyata harus dihitung ulang.
+
+**Bila memakai model lokal (Qwen).** Biaya model berubah dari per langkah menjadi sewa GPU tetap per bulan. Rumus
+titik impasnya: biaya sewa GPU per bulan dibagi biaya API per langkah sama dengan jumlah langkah per bulan yang
+membuat sewa lebih murah. Di bawah jumlah itu, API lebih murah; di atasnya, sewa GPU lebih murah. Angkanya menunggu
+penyedia di wilayah Indonesia dipilih. Harga paket untuk pelanggan yang datanya harus di Indonesia perlu
+dihitung terpisah.
+
+**Cara mengujinya (masuk wawancara).** Tanyakan empat harga untuk kebutuhan satu unit dengan lima atau sepuluh role:
+terlalu murah sampai tidak dipercaya, murah, mulai mahal, dan terlalu mahal. Dari jawaban beberapa orang, titik
+tengahnya menjadi harga yang dipegang. Tanyakan juga apakah harga itu masuk akal bila dibandingkan dengan gaji
+pegawai yang pekerjaannya diambil alih.
+
+**Yang tidak bisa dihitung dari sini:** kesediaan membayar sebenarnya, harga pesaing lokal, dan pos SSH atau SBU
+yang cocok. Ketiganya dijawab oleh wawancara dan pengecekan langsung.
 
 ---
 
@@ -1120,6 +1192,9 @@ Kemajuan:
       pemasangan di server.
 
 #### D2. Paket dan harga: rancangan (disepakati 29 November 2026)
+
+> Diperbarui oleh analisis di bagian 0.12 (2 Desember 2026): menambah paket **Mulai** dan memeriksa ulang angka.
+> Fase D ditahan; tabel di bawah tetap rancangan, bukan janji.
 
 Satu langganan untuk satu unit kerja. Tidak ada paket "tanpa batas": satu kabupaten bisa punya puluhan OPD,
 kecamatan, dan kelurahan. Harga per bulan, **belum termasuk PPN**.
