@@ -61,3 +61,12 @@ Yang berubah hanya bahan dan cara memberi tugas, untuk menyingkirkan kelemahan y
 
 Tiap SPJ tetap dijalankan sekali; hanya kegagalan teknis yang diulang. Hasil putaran 1 dan 2 dilaporkan berdampingan,
 dan putaran 2 tidak menggantikan putaran 1.
+
+## Putaran 3 (dikunci sebelum dijalankan, 2 Desember 2026)
+
+Hasil putaran 2 diperiksa dan ditemukan **penyebab teknis di mesin, bukan di model**: `MAX_IMAGES_PER_STEP` bawaan 6
+membuang halaman ketujuh dan seterusnya dari lampiran tanpa pemberitahuan. SPJ 02, 03, 04, 05, 07, dan 08 punya 7
+sampai 8 halaman, sehingga daftar hadir, SPPD, atau rincian biaya terpotong; itulah asal temuan "daftar hadir tidak
+dilampirkan" dan sebagian kesalahan yang terlewat. Putaran 3 **hanya** menaikkan `MAX_IMAGES_PER_STEP=12`. Bahan
+(`berkas_v2/`), uraian, perintah, model, kunci, penilai, dan ambang sama dengan putaran 2. Putaran 1 dan 2 tetap
+dilaporkan sebagai hasilnya masing-masing.
