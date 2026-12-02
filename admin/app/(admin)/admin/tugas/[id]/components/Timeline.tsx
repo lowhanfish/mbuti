@@ -20,6 +20,7 @@ const EVENT_STYLE: Partial<Record<EventType, { icon: string; tone: string }>> = 
   review_approved: { icon: "check", tone: "bg-emerald-100 text-emerald-700" },
   relation_skipped: { icon: "chevron", tone: "bg-canvas text-faint" },
   approval_delegated: { icon: "approval", tone: "bg-pink-100 text-pink-700" },
+  precheck: { icon: "check", tone: "bg-brand-soft text-brand-strong" },
   attachment_truncated: { icon: "eye", tone: "bg-amber-100 text-amber-700" },
   app_started: { icon: "flow", tone: "bg-brand-soft text-brand-strong" },
   app_waiting: { icon: "lock", tone: "bg-amber-100 text-amber-700" },

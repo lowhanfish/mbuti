@@ -70,3 +70,14 @@ sampai 8 halaman, sehingga daftar hadir, SPPD, atau rincian biaya terpotong; itu
 dilampirkan" dan sebagian kesalahan yang terlewat. Putaran 3 **hanya** menaikkan `MAX_IMAGES_PER_STEP=12`. Bahan
 (`berkas_v2/`), uraian, perintah, model, kunci, penilai, dan ambang sama dengan putaran 2. Putaran 1 dan 2 tetap
 dilaporkan sebagai hasilnya masing-masing.
+
+## Putaran 4 (dikunci sebelum dijalankan, 3 Desember 2026)
+
+Arsitektur yang diuji: **program menghitung, model menulis.** `PRECHECK_NUMBERS=true` membuat program membaca lapisan
+teks PDF (`app/services/checks/angka.py`) dan memberi role daftar selisih nominal, salah hitung, tanggal di luar
+periode, dan nomor ganda sebagai bahan "Hasil pemeriksaan program"; role tetap menulis temuan dan merujuk pasal.
+Selain itu sama dengan putaran 3 (bahan `berkas_v2/`, uraian v2, perintah, model `gemini-3.5-flash-lite`,
+`MAX_IMAGES_PER_STEP=12`, kunci, penilai, dan ambang). **Batas yang harus dicatat bersama hasilnya:** pembaca
+program ditulis untuk tata letak SPJ fiktif ini (label "Uang sejumlah", "TOTAL", "JUMLAH TOTAL"), jadi putaran ini
+menguji arsitekturnya, bukan kemampuan umum pada dokumen berformat lain. Kelemahan yang tidak ditangani program
+(tanda tangan, SPPD yang tidak ada, aturan meterai) tetap pada model.

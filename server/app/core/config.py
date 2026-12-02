@@ -210,6 +210,8 @@ class Settings(BaseSettings):
     VISION_PAGES_PER_DOCUMENT: int = 40
     # Gambar yang dikirim ke model per langkah atau uji coba
     MAX_IMAGES_PER_STEP: int = 12
+    # Pemeriksaan angka oleh program atas lampiran PDF berteks, hasilnya diberikan kepada role
+    PRECHECK_NUMBERS: bool = False
     MAX_ATTACHMENTS: int = 10
     MAX_ATTACHMENT_PAGES: int = 20
     # Pencarian internet per organisasi per hari (E1d)

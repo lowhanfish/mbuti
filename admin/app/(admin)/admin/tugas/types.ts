@@ -20,6 +20,7 @@ export type EventType =
   | "relation_skipped"
   | "approval_delegated"
   | "attachment_truncated"
+  | "precheck"
   | "approval_requested"
   | "approval_decided"
   | "app_started"

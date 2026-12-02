@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import settings
 from app.core.exceptions import AppException, ConflictException
 from app.models import (
     Agent,
@@ -25,6 +26,8 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget
+from app.services.checks.lampiran import TITLE as PRECHECK_TITLE
+from app.services.checks.lampiran import attachment_precheck
 from app.services.engine import app_work, compose, flow, routing
 from app.services.engine.images import (
     attachment_images,
@@ -695,6 +698,17 @@ async def _work(sessions: Sessions, task: Task, step: TaskStep, providers: Provi
                         ),
                     ]
                 tables = await sheets.data_tables(session, task.organization_id, ids)
+                if settings.PRECHECK_NUMBERS:
+                    checked = await attachment_precheck(session, task.organization_id, ids)
+                    if checked:
+                        flow.log(
+                            session,
+                            task,
+                            "precheck",
+                            "Angka, tanggal, dan nomor bukti pada lampiran dihitung program.",
+                            step.id,
+                        )
+                        materials = [*materials, (PRECHECK_TITLE, checked)]
             result = await run_agent(
                 session,
                 _caller(task, "step", step.id),

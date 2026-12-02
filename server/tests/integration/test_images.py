@@ -224,3 +224,35 @@ async def test_attachment_pages_beyond_the_limit_are_announced(
     assert not [
         e for e in (await detail(client, other))["events"] if e["type"] == "attachment_truncated"
     ]
+
+
+async def test_precheck_numbers_reach_the_role_when_enabled(
+    world, sign_in, database, monkeypatch, queued_tasks
+):
+    from pathlib import Path
+
+    class Recording(MockLlm):
+        users: list[str] = []
+
+        async def generate(self, model, system, user, schema, images=()):
+            self.users.append(user)
+            return await super().generate(model, system, user, schema, images)
+
+    spj = Path(__file__).resolve().parents[3] / "eksperimen" / "spj" / "berkas_v2" / "SPJ-06.pdf"
+    client = await sign_in("a_member")
+    [agent] = await add_agents(world, "a", "Rani")
+    response = await upload_attachment(client, spj.read_bytes(), "spj.pdf", "application/pdf")
+    ids = [response.json()["data"]["id"]]
+
+    off = Recording()
+    await run(database, await create_task(client, agent, attachment_ids=ids), off)
+    assert "Hasil pemeriksaan program" not in off.users[0]
+
+    monkeypatch.setattr(settings, "PRECHECK_NUMBERS", True)
+    response = await upload_attachment(client, spj.read_bytes(), "spj.pdf", "application/pdf")
+    on = Recording()
+    task_id = await create_task(client, agent, attachment_ids=[response.json()["data"]["id"]])
+    await run(database, task_id, on)
+    assert "Hasil pemeriksaan program" in on.users[1] and "Rp3.020.000" in on.users[1]
+    events = [e["type"] for e in (await detail(client, task_id))["events"]]
+    assert "precheck" in events
