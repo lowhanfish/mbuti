@@ -38,8 +38,10 @@ kecil yang menyelesaikan masalah nyata.
 - Keunggulan MBUTI masih klaim, belum bukti. Pesaingnya bukan hanya Claude dan Codex, tetapi juga vendor aplikasi
   pemerintahan, platform alur kerja, dan pengembang khusus. "Pengguna tidak akan merakit sendiri" bukan keunggulan.
 - Model yang dipakai MBUTI sama dengan Claude; yang berbeda hanya lapisan di sekelilingnya. Skill dan peran di Claude
-  sudah menutup SOP, peran, dan otomasi. Yang **tidak** ditutup skill: hak akses yang dikunci, persetujuan berjenjang
-  yang mengikat, jejak audit resmi, dan data bersama banyak pengguna.
+  sudah menutup SOP, peran, dan otomasi. Skill saja tidak menutup hak akses yang dikunci, persetujuan berjenjang
+  yang mengikat, jejak audit resmi, dan data bersama banyak pengguna. **Koreksi (2 Desember 2026):** paket organisasi
+  (Claude Team dan Enterprise, ChatGPT Business dan Enterprise) menutup sebagian di antaranya, terutama kontrol
+  admin dan audit di paket Enterprise; lihat bagian 0.10.
 - Angka "hemat waktu 30%" bukan dari Claude dan tidak punya dasar; belum ada baseline.
 - Uji awal pengguna: SPJ diunggah ke Claude, dianalisis, dan hasilnya dinilai layak oleh pemeriksa. Artinya lapisan
   analisis tidak butuh MBUTI. Rinciannya (jumlah SPJ, siapa penilai, kesalahan yang ada) belum dicatat.
@@ -103,7 +105,8 @@ ada beban bila pelanggan memilih memakai Claude langsung.
 
 Tujuan: menjawab empat lapis secara terpisah: (1) masalahnya nyata, (2) AI benar-benar membantu, (3) ada yang mau
 memakai atau membayar, (4) lapisan MBUTI memberi nilai yang tidak cukup dipenuhi alternatif sederhana (Claude biasa,
-Claude dengan skill, aplikasi kecil, vendor aplikasi pemerintahan).
+Claude dengan skill, **Claude Team dan Enterprise, ChatGPT Business dan Enterprise**, aplikasi kecil, vendor aplikasi
+pemerintahan). Pembanding paket organisasi ditambahkan 2 Desember 2026 (bagian 0.10).
 
 **Sudah:** satu uji awal oleh pengguna (SPJ lewat Claude, hasil dinilai layak oleh pemeriksa).
 
@@ -181,6 +184,10 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 - [ ] Catatan unduhan: siapa mengunduh apa dan kapan **(usulan)**.
 - [ ] Izin atasan dan aturan data sebelum dokumen instansi sungguhan **(usulan)**.
 - [ ] Memeriksa bagaimana Toto-L menyediakan dua jalur WhatsApp.
+- [ ] Memeriksa ulang paket organisasi Claude dan ChatGPT (bagian 0.10): isi audit log dan SSO Claude, proyek
+      bersama, minimum kursi dan harga Enterprise, residensi data untuk Asia atau Indonesia, dan apakah ada
+      persetujuan berjenjang bawaan. Pencarian pertama hanya mencakup AS.
+- [ ] Membandingkan hasil eksperimen dengan Claude Enterprise dan ChatGPT Enterprise (lapis keempat).
 
 **B. Dari rencana lama**
 
@@ -260,9 +267,13 @@ sanggahan GPT; *tersirat* = disimpulkan, belum dikonfirmasi pengguna). Jujur soa
 - Kegagalan murah, dan pengguna pertama sekaligus pembuatnya. *Claude*
 
 **6. Kenapa poin utamanya akuntabilitas, bukan integrasi atau kepintaran agen?**
-- Kepintaran sama dengan Claude. Yang **tidak** diberikan Claude dengan skill: hak akses yang benar-benar dikunci,
-  persetujuan berjenjang yang tidak bisa dilompati, jejak audit resmi, dan data bersama banyak pengguna. Skill
-  mengatur cara AI bekerja; kontrol dan audit mengatur siapa boleh berbuat apa dan bagaimana dibuktikan. *Claude*
+- Kepintaran sama dengan Claude. Skill saja tidak memberi hak akses yang benar-benar dikunci, persetujuan berjenjang
+  yang tidak bisa dilompati, jejak audit resmi, dan data bersama banyak pengguna. Skill mengatur cara AI bekerja;
+  kontrol dan audit mengatur siapa boleh berbuat apa dan bagaimana dibuktikan. *Claude*
+- **Koreksi:** paket organisasi (terutama Enterprise) sudah menutup sebagian kontrol akses dan audit. Yang belum
+  ditemukan di sumber mana pun, dan masih hipotesis: peran yang dimiliki satu pejabat dengan persetujuan mengikat
+  sebelum pekerjaan berpindah, persetujuan lewat WhatsApp, dan penyimpanan data di Indonesia (bagian 0.10). *Pengguna
+  mengingatkan, Claude memeriksa*
 - Di instansi, pertanyaan "siapa penanggung jawab saat ada kesalahan" paling menentukan. *Pengguna*
 - Integrasi hanya salah satu kelebihan, bukan alasan utama. *Pengguna*
 
@@ -379,8 +390,9 @@ sanggahan GPT; *tersirat* = disimpulkan, belum dikonfirmasi pengguna). Jujur soa
 #### C. Jawaban singkat untuk wawancara
 
 **"Kenapa tidak pakai Claude saja?"** Untuk analisis satu dokumen, Claude saja cukup, dan saya sudah mengujinya
-untuk SPJ. MBUTI hanya masuk akal bila ada kebutuhan yang tidak dipenuhi skill: hak akses yang dikunci, persetujuan
-yang mengikat, dan jejak audit yang bisa dipertanggungjawabkan. Itu yang sedang saya uji, bukan saya asumsikan.
+untuk SPJ. MBUTI hanya masuk akal bila ada kebutuhan yang tidak dipenuhi skill maupun paket organisasi Claude dan
+ChatGPT: persetujuan yang mengikat pada pemilik role, kanal WhatsApp, konteks dan data instansi di Indonesia, dan
+harga yang cocok untuk anggaran daerah. Itu yang sedang saya uji, bukan saya asumsikan.
 
 **"Apa bedanya dengan aplikasi persuratan atau workflow yang sudah ada?"** Di MBUTI, yang disetujui adalah hasil
 kerja yang dikerjakan AI di tiap role, dengan pemilik role manusia yang menanggungnya. Ini masih hipotesis: buktinya
@@ -395,6 +407,49 @@ memilih memakainya sendiri di Diskominfo dulu, dan menjadikan SaaS keputusan ter
 
 **"Apa kelemahan terbesarnya?"** Keunggulannya belum terbukti, platform AI umum terus berkembang, dan pemeliharaan
 masih bergantung pada satu orang. Karena itu ada eksperimen dengan ambang yang dikunci sebelum investasi lebih besar.
+
+### 0.10 Pembanding: paket organisasi Claude dan ChatGPT (dicari 2 Desember 2026)
+
+Pertanyaan pengguna: bukankah Anthropic dan OpenAI juga punya paket untuk organisasi yang bisa dipakai bersama?
+Jawabannya ya. Hasil pencarian (hanya mencakup AS; harga dan fitur cepat berubah, periksa ulang sebelum dipakai
+sebagai dasar keputusan):
+
+**Claude (Anthropic)**
+
+- Paket **Team** dan **Enterprise**. Enterprise kini satu jenis kursi, per pengguna per bulan, ditagih tahunan;
+  pemakaian ditagih terpisah dengan tarif API. Team diturunkan harganya Januari 2026; angka sekitar $20 per
+  pengguna per bulan hanya dari sumber pihak ketiga dan bisa usang.
+- Team dan Enterprise: batas pengeluaran, pengelolaan kursi mandiri, analitik pemakaian.
+- Khusus Enterprise: Compliance API (log aktivitas, riwayat percakapan, isi berkas, disaring per pengguna dan
+  waktu), kunci enkripsi yang dikelola pelanggan, inferensi khusus AS, konfigurasi HIPAA.
+- Audit log dan SSO baru terbaca sebagai judul halaman bantuan; isinya belum diverifikasi. Sumber pihak ketiga
+  menyebutnya fitur Enterprise. Detail proyek bersama belum ditemukan. Minimum kursi Enterprise belum pasti.
+
+**ChatGPT (OpenAI)**
+
+- **Business** (dulu Team): SSO (SAML), peran admin, konsol admin, penagihan terpusat, sekitar $20 sampai $25 per
+  kursi per bulan (sumber tidak konsisten). Menurut halaman harga resmi, **tidak termasuk**: SCIM, kontrol akses
+  berbasis peran, dan Compliance API; jadi audit log kemungkinan hanya di Enterprise.
+- **Enterprise:** harga tidak dipublikasikan; sumber pihak ketiga menyebut audit log, kontrol akses berbasis peran,
+  kunci enkripsi, dan residensi data.
+
+**Kesimpulan untuk MBUTI**
+
+1. Kontrol akses dan audit tingkat organisasi **sudah ada, terutama di paket Enterprise**, bukan di Team atau
+   Business. Klaim bahwa itu "tidak ditutup Claude" harus dikoreksi untuk instansi yang mampu membeli Enterprise.
+2. Harga Enterprise tidak transparan dan ditagih dalam dolar; itu mungkin celah untuk instansi daerah, tetapi belum
+   terbukti.
+3. **Belum ditemukan** di sumber mana pun (kosongnya hasil bukan bukti tidak ada): peran yang dimiliki satu pejabat
+   dengan persetujuan yang mengikat sebelum pekerjaan pindah, persetujuan lewat WhatsApp, dan penyimpanan data di
+   Indonesia.
+4. Pembeda MBUTI menyempit menjadi: persetujuan mengikat per pemilik role, kanal WhatsApp, konteks instansi
+   (tata naskah, SOP daerah, bahasa), residensi data, serta harga dan kontrak yang cocok untuk anggaran daerah.
+   Semuanya masih hipotesis.
+5. Lapis keempat eksperimen (bagian 0.5) dibandingkan dengan **Claude Enterprise dan ChatGPT Enterprise**, bukan
+   hanya Claude biasa. Bila paket itu sudah cukup bagi Diskominfo, itu hasil yang sah dan MBUTI berhenti.
+
+Sumber: halaman bantuan Claude (paket Enterprise, Team, dan pembaruan Team), halaman harga dan bantuan OpenAI
+(ChatGPT Business dan Enterprise), serta TechTarget (ChatGPT Enterprise).
 
 ---
 
