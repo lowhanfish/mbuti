@@ -82,6 +82,30 @@ async def attachment_images(
     return images
 
 
+async def attachment_page_total(
+    session: AsyncSession, organization_id: uuid.UUID, attachment_ids: list[uuid.UUID]
+) -> int:
+    """Jumlah seluruh halaman lampiran, termasuk yang tidak dikirim ke model karena batas gambar."""
+    if not attachment_ids:
+        return 0
+    rows = await session.scalars(
+        select(TaskAttachment.page_paths).where(
+            TaskAttachment.id.in_(attachment_ids),
+            TaskAttachment.organization_id == organization_id,
+        )
+    )
+    return sum(len(paths or []) for paths in rows)
+
+
+def truncation_notice(sent: int, total: int) -> str:
+    """Kalimat untuk linimasa dan untuk role: halaman sesudah batas tidak terlihat."""
+    return (
+        f"Hanya {sent} dari {total} halaman lampiran yang dikirim ke model (batas "
+        f"{settings.MAX_IMAGES_PER_STEP} gambar per langkah); halaman {sent + 1} sampai {total} "
+        "tidak ikut diperiksa."
+    )
+
+
 async def page_images(excerpts: list[Chunk], taken: int) -> list[ImageInput]:
     """Halaman bergambar di antara potongan, satu gambar per halaman, sisa kuota gambar."""
     images: list[ImageInput] = []

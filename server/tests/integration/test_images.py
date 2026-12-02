@@ -188,3 +188,39 @@ async def test_trial_with_attachment_and_page_readings(world, sign_in, run_queue
     async with database() as session:
         readings = (await session.scalars(select(DocumentSection.visual_text))).all()
     assert readings == ["Bacaan tiruan G1."]
+
+
+async def test_attachment_pages_beyond_the_limit_are_announced(
+    world, sign_in, database, monkeypatch, queued_tasks
+):
+    class Recording(MockLlm):
+        users: list[str] = []
+
+        async def generate(self, model, system, user, schema, images=()):
+            self.users.append(user)
+            return await super().generate(model, system, user, schema, images)
+
+    monkeypatch.setattr(settings, "MAX_IMAGES_PER_STEP", 2)
+    client = await sign_in("a_member")
+    [agent] = await add_agents(world, "a", "Rani")
+    pdf = scanned_pdf(3)
+    response = await upload_attachment(client, pdf, "spj.pdf", "application/pdf")
+    attachment = response.json()["data"]
+    task_id = await create_task(client, agent, attachment_ids=[attachment["id"]])
+    llm = Recording()
+    await run(database, task_id, llm)
+
+    task = await detail(client, task_id)
+    notices = [e["message"] for e in task["events"] if e["type"] == "attachment_truncated"]
+    assert notices and "Hanya 2 dari 3 halaman" in notices[0] and "halaman 3 sampai 3" in notices[0]
+    # Role diberi tahu agar tidak menyimpulkan dokumen itu tidak dilampirkan
+    assert "Peringatan sistem" in llm.users[0] and "tidak ikut diperiksa" in llm.users[0]
+
+    # Di bawah batas tidak ada peringatan
+    monkeypatch.setattr(settings, "MAX_IMAGES_PER_STEP", 12)
+    response = await upload_attachment(client, pdf, "spj2.pdf", "application/pdf")
+    other = await create_task(client, agent, attachment_ids=[response.json()["data"]["id"]])
+    await run(database, other, Recording())
+    assert not [
+        e for e in (await detail(client, other))["events"] if e["type"] == "attachment_truncated"
+    ]

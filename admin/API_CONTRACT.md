@@ -2003,7 +2003,7 @@ dihitung di sini.
 |---|---|---|
 | `FORMATION_ROUNDS_MAX` | 6 | Batas putaran tanya jawab |
 | `VISION_PAGES_PER_DOCUMENT` | 40 | Halaman berat per berkas yang dibuat embedding gambarnya |
-| `MAX_IMAGES_PER_STEP` | 6 | Gambar per langkah atau uji coba |
+| `MAX_IMAGES_PER_STEP` | 12 | Gambar per langkah atau uji coba |
 | `WEB_SEARCH_PER_DAY` | 50 | Pencarian internet per organisasi per hari |
 | `WEB_SEARCH_FREE` | true | Pencarian gratis lebih dulu |
 | `WEB_SEARCH_BACKENDS` | `yahoo,auto` | Urutan mesin pencarian gratis |
@@ -3323,3 +3323,10 @@ menganggapnya terkirim. Tabel baru: `wa_numbers`, `wa_role_settings`, `wa_reques
   boleh keluar.
 - **Biaya** model lokal dihitung nol rupiah; Pengaturan > Model AI menampilkan satu model lokal dan keterangannya
   (`provider: "local"`, `local: {base_url, model, vision, web_search}` pada `ModelSettings`).
+
+### Lampiran yang terpotong (2 Desember 2026)
+
+`MAX_IMAGES_PER_STEP` (bawaan naik dari 6 ke 12) membatasi gambar per langkah. Bila halaman lampiran lebih banyak,
+sisanya tidak dikirim ke model; sejak kini linimasa mendapat peristiwa `attachment_truncated` ("Hanya N dari M halaman
+lampiran yang dikirim ke model…") dan role menerima bahan "Peringatan sistem" agar tidak menyimpulkan dokumen pada
+halaman itu tidak dilampirkan. Penyebab temuan palsu pada eksperimen SPJ (PLANNING bagian 0.14).

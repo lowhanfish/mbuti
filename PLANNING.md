@@ -946,6 +946,10 @@ melainkan diagnosis yang dikunci per putaran. Perbaikan yang tersisa memerlukan 
 temuan, dan jenis temuan yang dipaksa lewat skema. Saya berhenti di putaran 3 agar tidak menyetel mengejar ambang.
 Keputusan lanjut atau berhenti tetap milik pengguna.
 
+**Perbaikan produk dari temuan eksperimen (3 Desember 2026).** Halaman lampiran di atas batas gambar kini diumumkan
+(peristiwa linimasa `attachment_truncated`, dan peringatan sistem kepada role), dan batas bawaan naik dari 6 ke 12.
+Teruji (`test_images.py`).
+
 ---
 
 ## 1. Prinsip

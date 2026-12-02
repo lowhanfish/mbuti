@@ -18,6 +18,8 @@ export type EventType =
   | "review_revise"
   | "review_approved"
   | "relation_skipped"
+  | "approval_delegated"
+  | "attachment_truncated"
   | "approval_requested"
   | "approval_decided"
   | "app_started"

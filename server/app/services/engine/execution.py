@@ -26,7 +26,11 @@ from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget
 from app.services.engine import app_work, compose, flow, routing
-from app.services.engine.images import attachment_images
+from app.services.engine.images import (
+    attachment_images,
+    attachment_page_total,
+    truncation_notice,
+)
 from app.services.engine.runner import Caller, RunResult, evaluate_condition, run_agent
 from app.services.letters import documents as letters
 from app.services.letters import report as reports
@@ -677,6 +681,19 @@ async def _work(sessions: Sessions, task: Task, step: TaskStep, providers: Provi
             if current.kind == "work":
                 ids = await _attachment_ids(session, task, current)
                 images = await attachment_images(session, task.organization_id, ids)
+                total_pages = await attachment_page_total(session, task.organization_id, ids)
+                if total_pages > len(images):
+                    # Halaman yang terpotong jangan diam-diam dianggap tidak dilampirkan
+                    notice = truncation_notice(len(images), total_pages)
+                    flow.log(session, task, "attachment_truncated", notice, step.id)
+                    materials = [
+                        *materials,
+                        (
+                            "Peringatan sistem",
+                            notice + " Jangan menyimpulkan bahwa dokumen pada halaman itu "
+                            "tidak dilampirkan; sebutkan bahwa bagian itu tidak bisa diperiksa.",
+                        ),
+                    ]
                 tables = await sheets.data_tables(session, task.organization_id, ids)
             result = await run_agent(
                 session,

@@ -209,7 +209,7 @@ class Settings(BaseSettings):
     # Halaman berat per berkas yang dibuat embedding gambarnya
     VISION_PAGES_PER_DOCUMENT: int = 40
     # Gambar yang dikirim ke model per langkah atau uji coba
-    MAX_IMAGES_PER_STEP: int = 6
+    MAX_IMAGES_PER_STEP: int = 12
     MAX_ATTACHMENTS: int = 10
     MAX_ATTACHMENT_PAGES: int = 20
     # Pencarian internet per organisasi per hari (E1d)
