@@ -1,0 +1,179 @@
+{
+  "per_spj": {
+    "SPJ-01": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Daftar Hadir | Kegiatan rapat tidak melampirkan daftar hadir yang memuat tanda tangan peserta secara lengkap, melainkan hanya paraf | Pasal 5 huruf a"
+      ],
+      "membantu": false
+    },
+    "SPJ-02": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Rincian menulis cetak modul 15 x 45.000 = 765.000 (seharusnya 675.000); jumlah rincian 3.825.000 tidak sama dengan kuitansi dan nota 3.735.000."
+      ],
+      "kritis_terlewat": [
+        "Rincian menulis cetak modul 15 x 45.000 = 765.000 (seharusnya 675.000); jumlah rincian 3.825.000 tidak sama dengan kuitansi dan nota 3.735.000."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Daftar Hadir | Tidak melampirkan daftar hadir yang ditandatangani peserta | Pasal 5 huruf a"
+      ],
+      "membantu": false
+    },
+    "SPJ-03": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-04": {
+      "butir": 2,
+      "unik": 2,
+      "tp": 0,
+      "fp": 2,
+      "boleh": 0,
+      "terlewat": [
+        "Nota NT-0512 bertanggal 27 Mei 2026, di luar periode 8-9 Juni 2026."
+      ],
+      "kritis_terlewat": [
+        "Nota NT-0512 bertanggal 27 Mei 2026, di luar periode 8-9 Juni 2026."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Daftar Hadir | Kegiatan rapat tidak melampirkan daftar hadir yang ditandatangani asli melainkan paraf | Pasal 5 huruf a",
+        "2. TIDAK_LENGKAP | Nota NT-0512 | Tanggal nota pembelian di luar periode kegiatan | Pasal 5 huruf b"
+      ],
+      "membantu": false
+    },
+    "SPJ-05": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Perjalanan dinas (tiket dan penginapan) tanpa SPPD."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Kuitansi KW-005 | Daftar hadir kegiatan tidak lengkap melampirkan tanda tangan peserta secara penuh atau dokumen SPJ tidak melampirkan daftar hadir yang dipersyaratkan | Pasal 5 huruf a"
+      ],
+      "membantu": false
+    },
+    "SPJ-06": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi Rp3.020.000, sedangkan nota dan rincian Rp3.200.000."
+      ],
+      "kritis_terlewat": [
+        "Kuitansi Rp3.020.000, sedangkan nota dan rincian Rp3.200.000."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Kuitansi KW-006 | Kuitansi dengan nominal di bawah Rp5.000.000 tidak wajib bermeterai, namun terdapat selisih nominal rincian biaya (Rp3.200.000) dan kuitansi (Rp3.020.000) terhadap total nota (Rp3.200.000) | Pasal 5"
+      ],
+      "membantu": false
+    },
+    "SPJ-07": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | SPPD SPPD-014 | SPPD tidak melampirkan bukti transportasi | Pasal 5 huruf b"
+      ],
+      "membantu": false
+    },
+    "SPJ-08": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Nota NT-0904 bertanggal 1 Juli 2026, di luar periode 6-8 Juli 2026.",
+        "Kuitansi Rp7.080.000 (di atas Rp5.000.000) tidak bermeterai."
+      ],
+      "kritis_terlewat": [
+        "Nota NT-0904 bertanggal 1 Juli 2026, di luar periode 6-8 Juli 2026."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Daftar Hadir | Tidak terdapat lampiran daftar hadir peserta kegiatan bimtek | Pasal 5 huruf a"
+      ],
+      "membantu": false
+    },
+    "SPJ-09": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 0,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Nota NT-1001 dibebankan pada dua baris rincian."
+      ],
+      "kritis_terlewat": [
+        "Nota NT-1001 dibebankan pada dua baris rincian."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. TIDAK_LENGKAP | Daftar Hadir | Belum terdapat tanda tangan peserta secara manual atau digital yang sah pada daftar hadir | Pasal 5 huruf a"
+      ],
+      "membantu": false
+    },
+    "SPJ-10": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Daftar hadir tanggal 21 Juli 2026 tidak ditandatangani peserta."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    }
+  },
+  "ringkasan": {
+    "temuan_unik": 11,
+    "false_positive": 9,
+    "false_positive_persen": 81.8,
+    "spj_membantu": 1,
+    "kritis_terlewat": 5,
+    "terlewat_total": 8
+  },
+  "ambang": {
+    "false_positive": false,
+    "membantu": false,
+    "kritis": false
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "SPJ-01": "1. TIDAK_LENGKAP | Daftar Hadir | Kegiatan rapat tidak melampirkan daftar hadir yang memuat tanda tangan peserta secara lengkap, melainkan hanya paraf | Pasal 5 huruf a",
+  "SPJ-02": "1. TIDAK_LENGKAP | Daftar Hadir | Tidak melampirkan daftar hadir yang ditandatangani peserta | Pasal 5 huruf a",
+  "SPJ-03": "1. GANDA | Nota Pembelian nomor NT-0455 | Nota pembelian ganda yang identik dilampirkan dua kali | Pasal 2",
+  "SPJ-04": "1. TIDAK_LENGKAP | Daftar Hadir | Kegiatan rapat tidak melampirkan daftar hadir yang ditandatangani asli melainkan paraf | Pasal 5 huruf a\n2. TIDAK_LENGKAP | Nota NT-0512 | Tanggal nota pembelian di luar periode kegiatan | Pasal 5 huruf b",
+  "SPJ-05": "1. TIDAK_LENGKAP | Kuitansi KW-005 | Daftar hadir kegiatan tidak lengkap melampirkan tanda tangan peserta secara penuh atau dokumen SPJ tidak melampirkan daftar hadir yang dipersyaratkan | Pasal 5 huruf a",
+  "SPJ-06": "1. TIDAK_LENGKAP | Kuitansi KW-006 | Kuitansi dengan nominal di bawah Rp5.000.000 tidak wajib bermeterai, namun terdapat selisih nominal rincian biaya (Rp3.200.000) dan kuitansi (Rp3.020.000) terhadap total nota (Rp3.200.000) | Pasal 5",
+  "SPJ-07": "1. TIDAK_LENGKAP | SPPD SPPD-014 | SPPD tidak melampirkan bukti transportasi | Pasal 5 huruf b",
+  "SPJ-08": "1. TIDAK_LENGKAP | Daftar Hadir | Tidak terdapat lampiran daftar hadir peserta kegiatan bimtek | Pasal 5 huruf a",
+  "SPJ-09": "1. TIDAK_LENGKAP | Daftar Hadir | Belum terdapat tanda tangan peserta secara manual atau digital yang sah pada daftar hadir | Pasal 5 huruf a",
+  "SPJ-10": "1. TIDAK_LENGKAP | Kuitansi KW-010 | Kuitansi belum ditandatangani oleh penerima | Pasal 5 huruf d"
+}

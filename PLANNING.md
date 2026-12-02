@@ -696,6 +696,64 @@ pegawai yang pekerjaannya diambil alih.
 **Yang tidak bisa dihitung dari sini:** kesediaan membayar sebenarnya, harga pesaing lokal, dan pos SSH atau SBU
 yang cocok. Ketiganya dijawab oleh wawancara dan pengecekan langsung.
 
+### 0.13 Hasil pekerjaan berikutnya (2 Desember 2026, dikerjakan tanpa bertanya)
+
+Empat tahap dikerjakan berurutan sesuai usulan di bagian 0.7. Keputusan yang diambil sendiri dicatat di tiap tahap
+beserta alasannya. Yang di sini **tidak memutuskan lanjut atau berhenti**; itu keputusan pengguna.
+
+#### Tahap 1: eksperimen SPJ sintetis
+
+**Bahan** (folder `eksperimen/spj/`): 10 SPJ fiktif (`berkas/SPJ-01.pdf` sampai `SPJ-10.pdf`, dibuat oleh
+`buat_spj.py`), `kunci_jawaban.json`, `aturan_pemeriksaan.md` (aturan fiktif tujuh pasal),
+`uraian_jabatan.md`, `DEFINISI.md` (definisi dan ambang), dan `nilai.py` (penilai mekanis). Definisi, ambang,
+penilai, dan kunci dikomit (`dabe6b1`) **sebelum** model dijalankan. Kunci: 2 SPJ bersih (01 dan 07) dan 8 SPJ
+bermasalah dengan 10 kesalahan (6 kritis: 2 nominal, 2 ganda, 2 tanggal; 4 tidak lengkap, termasuk satu tanpa
+meterai dan dua pada SPJ 10).
+
+**Cara menjalankan.** Role "Sinta, Pemeriksa SPJ Kegiatan" dibentuk lewat alur pembentukan yang ada (uraian jabatan
+diunggah, analisis, pertanyaan dijawab dengan satu jawaban tetap, Final), aturan diunggah sebagai pengetahuan
+organisasi (diolah dan di-embedding), lalu tiap SPJ dilampirkan sebagai PDF ke satu tugas (`scripts/eksperimen_spj.py`,
+database uji sekali pakai `mbuti_spj_test`). Tiap SPJ dijalankan sekali. Model Gemini profil seimbang
+(`gemini-3.5-flash-lite`, tier gratis); formasi role jatuh ke model cadangan karena `gemini-4-hydrogen` sedang 503.
+Sekitar 6.000 token dan 25 detik per SPJ.
+
+**Hasil (Gemini, definisi dan ambang tidak diubah)**
+
+| Indikator | Ambang | Hasil | Lolos |
+|---|---|---|---|
+| False positive per temuan | paling banyak 10% | 9 dari 11 temuan (81,8%) | Tidak |
+| SPJ dinilai membantu | minimal 8 dari 10 | 1 dari 10 (hanya SPJ 03) | Tidak |
+| Kesalahan kritis terlewat | 0 | 5 dari 6 | Tidak |
+
+Rincian per SPJ ada di `hasil/gemini.nilai.json`, keluaran mentah di `hasil/gemini.json`.
+
+**Kelemahan yang ditemukan** (dibaca dari keluaran, bukan alasan untuk mengubah angka di atas):
+
+1. Role hampir selalu menulis **satu temuan saja** per SPJ walau kuncinya punya lebih; kesalahan kedua dan seterusnya
+   tidak pernah muncul (SPJ 08 punya dua, ditemukan nol).
+2. **Temuan "daftar hadir hanya paraf" palsu** muncul pada 6 SPJ, termasuk dua yang bersih. Penyebab yang paling
+   mungkin ada pada bahan, bukan hanya model: tanda tangan pada PDF buatan saya digambar sebagai teks bergaris
+   (`~Nama~`), sehingga dibaca sebagai paraf. Ini kelemahan SPJ sintetis, dan tidak bisa dipastikan tanpa uji ulang
+   dengan tanda tangan berbentuk gambar.
+3. **Jenis temuan sering salah label** walau isinya benar: SPJ 04 (nota NT-0512 bertanggal 27 Mei di luar periode)
+   dan SPJ 06 (kuitansi 3.020.000 lawan nota 3.200.000) sama-sama ditulis `TIDAK_LENGKAP`. Menurut definisi yang
+   dikunci, keduanya bukan temuan benar. Bila jenis diabaikan dan hanya isi yang dinilai (pembacaan tambahan oleh
+   Claude, **bukan** penilaian kunci dan tidak dipakai untuk ambang), dua kesalahan kritis itu terdeteksi, sehingga
+   yang terlewat menjadi 3 dari 6; false positive dan angka "membantu" tetap jauh dari ambang.
+4. **Pasal rujukan sering keliru** (mis. GANDA dirujuk ke Pasal 2, tanggal ke Pasal 5b), tanda bahwa potongan aturan
+   yang diambil pencarian tidak selalu memuat pasal yang tepat. Aturan hanya tujuh pasal pendek; pencarian potongan
+   seharusnya bisa memuat semuanya, jadi ini perlu diselidiki, bukan diterima.
+5. Satu temuan palsu pada SPJ 07 (SPPD "tanpa bukti transportasi") padahal tiket TK-0801 ada, dan satu pada SPJ 05 yang
+   menyalahkan kuitansi untuk daftar hadir.
+6. Model yang dipakai kecil (flash-lite, tier gratis) dan halaman dibaca sebagai gambar; angka pada gambar adalah
+   titik lemah umum. Dari satu putaran 10 SPJ tidak bisa disimpulkan bahwa pendekatan itu sendiri gagal atau
+   berhasil; yang bisa disimpulkan hanya bahwa konfigurasi ini, dengan definisi dan ambang yang dikunci, tidak lolos.
+
+**Yang belum dilakukan sengaja:** tidak ada putaran kedua atau perbaikan prompt untuk mendapat angka lebih baik
+(bertentangan dengan aturan eksperimen). Perbaikan yang masuk akal (tanda tangan berbentuk gambar, format temuan yang
+dipaksa lewat skema, pemeriksaan satu pasal per langkah, model lebih besar) adalah eksperimen baru dengan ambang yang
+sama, dan keputusannya milik pengguna.
+
 ---
 
 ## 1. Prinsip
