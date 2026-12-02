@@ -206,6 +206,8 @@ dan narasumber lebih mudah, tanpa mengubah metodenya.
 | Fase E3 | Surat DOCX dan PDF, spreadsheet, mode penyusunan, laporan | Selesai; presentasi belum |
 | Fase E4 | Brankas akun, verifikasi dua langkah, kerja di aplikasi web luar, bertanya saat ragu, persetujuan sebelum mengubah data, catatan aplikasi, jalan pintas | Selesai, diuji dengan aplikasi tiruan |
 | Pembersihan | Alur tersimpan lama dihapus seluruhnya (2 Desember 2026) | Selesai |
+| E6 diperluas | Persetujuan lewat WhatsApp, catatan akuntabilitas, peringatan tanggung jawab, catatan unduhan | Selesai dan teruji dengan kanal tiruan (bagian 0.13) |
+| Model lokal | Penyedia `local` (Ollama, llama.cpp, vLLM), embedding lokal, pencarian internet dimatikan | Penyedia teruji; perbandingan SPJ lokal belum |
 
 **Sudah dirancang, belum dibangun:** D2 (paket dan harga; hanya ditampilkan di halaman depan sebagai rancangan).
 
@@ -216,32 +218,32 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 
 **A. Dari diskusi arah (bagian 0.3 sampai 0.5)**
 
-- [ ] Eksperimen validasi SPJ (bagian 0.5), termasuk mengunci definisi dan ambang sebelum uji.
-- [ ] Merancang persetujuan lewat WhatsApp: kode per pekerjaan dan versi, balasan atau tagar, tanya ulang bila
+- [x] Eksperimen validasi SPJ (bagian 0.5), termasuk mengunci definisi dan ambang sebelum uji. **Sudah dijalankan dengan Gemini, hasilnya tidak lolos ambang** (bagian 0.13); keputusan lanjut atau berhenti milik pengguna.
+- [x] Merancang persetujuan lewat WhatsApp: kode per pekerjaan dan versi, balasan atau tagar, tanya ulang bila
       ambigu, nomor terverifikasi per role, catatan audit sendiri. Ini **memperluas cakupan E6**, yang semula hanya
-      konfirmasi kode OTP.
-- [ ] Nomor WhatsApp per role (menjawab pertanyaan terbuka fase E nomor 4: satu nomor boleh banyak role).
-- [ ] Jalur WhatsApp resmi, di samping yang tidak resmi.
-- [ ] Alur "pemilik menyetujui hasil akhir sebelum ke role berikutnya" dan delegasi "kerjakan semuanya, saya lihat di
-      akhir" (sebagian sudah ada lewat persetujuan di MBUTI; kanal WhatsApp belum).
+      konfirmasi kode OTP. Dibangun dan teruji (bagian 0.13, tahap 2).
+- [x] Nomor WhatsApp per role (menjawab pertanyaan terbuka fase E nomor 4: satu nomor boleh banyak role). Dibangun.
+- [x] Jalur WhatsApp resmi, di samping yang tidak resmi. Adapter Cloud API dibangun dan diuji dengan klien tiruan; belum tersambung ke akun.
+- [x] Alur "pemilik menyetujui hasil akhir sebelum ke role berikutnya" dan delegasi "kerjakan semuanya, saya lihat di
+      akhir" (sebagian sudah ada lewat persetujuan di MBUTI; kanal WhatsApp belum). Dibangun lewat gerbang pemilik, delegasi, dan peninjauan hasil akhir.
 - [ ] Ketentuan layanan atau aturan internal tentang tanggung jawab data dan akun (bagian 0.3 butir 11).
-- [ ] Catatan unduhan: siapa mengunduh apa dan kapan **(usulan)**.
+- [x] Catatan unduhan: siapa mengunduh apa dan kapan **(usulan)**. Dibangun.
 - [ ] Izin atasan dan aturan data sebelum dokumen instansi sungguhan **(usulan)**.
 - [ ] Memeriksa bagaimana Toto-L menyediakan dua jalur WhatsApp.
 - [ ] Memeriksa ulang paket organisasi Claude dan ChatGPT (bagian 0.10): isi audit log dan SSO Claude, proyek
       bersama, minimum kursi dan harga Enterprise, residensi data untuk Asia atau Indonesia, dan apakah ada
       persetujuan berjenjang bawaan. Pencarian pertama hanya mencakup AS.
 - [ ] Membandingkan hasil eksperimen dengan Claude Enterprise dan ChatGPT Enterprise (lapis keempat).
-- [ ] Penyedia model lokal (Qwen) lewat `LLMProvider`, dicoba lebih dulu di komputer pengembangan pengguna, lalu
-      GPU sewaan di wilayah Indonesia atau server sendiri. Belum ada di rencana teknis fase B sampai E.
-- [ ] Pengganti lokal untuk bagian yang kini memakai Gemini: embedding dokumen, pembacaan halaman bergambar dan scan,
-      dan pencarian internet (atau dimatikan bila model lokal dipakai).
+- [x] Penyedia model lokal (Qwen) lewat `LLMProvider`, dicoba lebih dulu di komputer pengembangan pengguna, lalu
+      GPU sewaan di wilayah Indonesia atau server sendiri. Belum ada di rencana teknis fase B sampai E. Penyedianya dibangun dan diuji dengan klien tiruan; dicoba sebentar dengan Qwen3.5 4B lewat Ollama, lalu dipasang-hapus; server Ollama akan di komputer lain.
+- [x] Pengganti lokal untuk bagian yang kini memakai Gemini: embedding dokumen, pembacaan halaman bergambar dan scan,
+      dan pencarian internet (atau dimatikan bila model lokal dipakai). Embedding, pembacaan gambar, dan pematian pencarian internet sudah ada (kontrak bagian 24).
 - [ ] Uji kualitas model lokal pada pekerjaan administrasi berbahasa Indonesia dibanding Gemini.
 - [ ] Memilih penyedia cloud di wilayah Indonesia dan memeriksa ketersediaan model atau GPU serta harganya;
       pastikan pemrosesannya (bukan hanya penyimpanannya) tetap di Indonesia.
 - [ ] Hosting produksi di Indonesia: database (pengembangan memakai Neon, bukan di Indonesia), unggahan, dan server
       aplikasi.
-- [ ] Peringatan tanggung jawab (pop-up) di awal pemakaian, dan catatan apa yang ditampilkan saat persetujuan.
+- [x] Peringatan tanggung jawab (pop-up) di awal pemakaian, dan catatan apa yang ditampilkan saat persetujuan. Dibangun.
 - [ ] Rujukan peraturan: pembatasan tenaga non-ASN dan alih daya, lokasi data pemerintah, serta pos SSH atau SBU
       yang cocok untuk sewa aplikasi.
 - [ ] Menimbang rumusan posisi (bagian 0.11) dan menguji apakah pengguna menganggap pembedanya cukup berbeda.
@@ -254,7 +256,7 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
       kunci model berbayar dan kuota antar-organisasi, penyimpanan berkas di luar disk, ekspor dan hapus data,
       ketentuan layanan dan kebijakan privasi final. **Ditahan** sampai ada bukti untuk jalur SaaS.
 - [ ] E5: video dan gambar dari alat open source, ruang kerja terisolasi.
-- [ ] E6: WhatsApp (ditunda sampai diminta; cakupan baru di atas).
+- [x] E6: WhatsApp (dibangun, cakupan diperluas ke persetujuan; sambungan akun sungguhan menunggu langkah manual).
 - [ ] Paket industri.
 - [ ] Integrasi dengan Toto-L (ditunda sampai pekerjaan sekarang selesai; opsi A belum disetujui).
 - [ ] Sesi perbaikan: coba halaman E2, E3a, E3b, E3c terhadap backend asli; E3a dengan aturan asli, contoh Word, dan
@@ -830,6 +832,58 @@ Satu berkas: `eksperimen/wawancara_dan_harga.md`. Isinya pertanyaan untuk 3 samp
 administrasi yang menumpuk, pekerjaan eks non-ASN, kesediaan menanggung hasil, keberatan terhadap data, alur
 antar-role), lembar catatan, format penilaian hasil yang sebanding dengan definisi eksperimen SPJ, dan pertanyaan
 empat harga untuk lima dan sepuluh role beserta cara membacanya. Wawancaranya sendiri belum dilakukan.
+
+#### Tahap 3: model lokal (Qwen)
+
+**Dibangun** (kontrak bagian 24, README bagian Model lokal): penyedia `LLM_PROVIDER=local` dan
+`EMBEDDING_PROVIDER=local` lewat sambungan gaya OpenAI, sehingga Ollama, llama.cpp, dan vLLM sama-sama bisa dipakai
+(`app/services/llm/local.py`). Pengaturan di `.env`: `LOCAL_LLM_BASE_URL`, `LOCAL_LLM_MODEL`, `LOCAL_LLM_VISION`,
+`LOCAL_EMBEDDING_MODEL`, dan lainnya; Pengaturan > Model AI menampilkan penyedia lokal. Pengganti bagian yang memakai Gemini:
+
+| Bagian | Pengganti lokal |
+|---|---|
+| Menulis jawaban | Model lokal; skema JSON lewat `response_format`, dengan cadangan `json_object`; gambar halaman dikirim bila model multimodal |
+| Embedding dokumen | Model embedding open source (`qwen3-embedding:0.6b`); dimensi skema tetap 768, vektor 1024 dipotong lalu dinormalkan (embedding Matryoshka); migrasi aman lewat `python -m scripts.embed_ulang` karena vektor antar-penyedia tidak sebanding |
+| Pembacaan halaman bergambar | Model multimodal menyalin teks halaman, lalu teksnya di-embedding; tanpa model multimodal hanya keterangan halaman |
+| Pencarian internet | Dimatikan pada profil lokal |
+| Biaya | Nol rupiah |
+
+**Keputusan sendiri:** Ollama dipilih sebagai contoh karena paling praktis, tetapi kodenya tidak bergantung padanya.
+Nama model Gemini dari katalog tidak dikirim ke server lokal (dipakai `LOCAL_LLM_MODEL`). Skema embedding tidak
+diubah menjadi 1024 karena itu migrasi besar tanpa manfaat; pemotongan ke 768 cukup untuk Qwen3-Embedding.
+
+**Dicoba di komputer ini dan batasannya.** Komputer pengembangan ini ternyata Mac M2 dengan RAM 8 GB dan disk sisa 11 GB,
+**bukan** mesin dengan RTX 5090 (itu komputer lain milik pengguna). Muat di sini: Qwen3.5 4B (4,0 GB, multimodal) dan
+Qwen3-Embedding 0,6B (0,6 GB). Hasil yang teramati: embedding bekerja (768 dimensi; pertanyaan relevan jarak kosinus
+0,25 lawan 0,82 untuk topik asing, sama pola dengan Gemini); model 4B menjawab JSON sesuai skema dengan benar untuk soal
+sederhana; panggilan pertama sekitar 53 detik karena memuat model. **Eksperimen SPJ dengan model lokal dimulai tetapi
+dihentikan** atas permintaan pengguna (server Ollama akan dijalankan di komputer lain), sehingga **tidak ada angka
+perbandingan Qwen dengan Gemini**. Ollama dan model sudah dihapus dari komputer ini. Untuk melanjutkan:
+
+```bash
+APP_ENV=testing TEST_DB_NAME=mbuti_spj_test LLM_PROVIDER=local EMBEDDING_PROVIDER=local \
+  LOCAL_LLM_BASE_URL=http://ALAMAT-SERVER:11434/v1 LOCAL_LLM_MODEL=qwen3.5:27b \
+  python -m scripts.eksperimen_spj jalankan --keluaran ../eksperimen/spj/hasil/qwen.json
+python ../eksperimen/spj/nilai.py ../eksperimen/spj/hasil/qwen.json
+```
+
+(server Ollama dijalankan dengan `OLLAMA_CONTEXT_LENGTH=16384` atau lebih, karena bawaan 4096 terlalu kecil untuk
+PDF beberapa halaman). Definisi dan ambang tetap yang di `eksperimen/spj/DEFINISI.md`. Batasan yang sudah diketahui:
+pembentukan role dengan model kecil bisa gagal membuat JSON yang sah; mode berpikir dimatikan (`reasoning_effort=none`)
+dan belum diukur pengaruhnya ke mutu; ambang jarak pencarian (`RETRIEVAL_MAX_DISTANCE`, `SEARCH_MAX_DISTANCE`)
+dikalibrasi pada Gemini dan perlu diukur ulang untuk embedding lokal. Ini rencana pengembangan, bukan klaim ke calon pelanggan.
+
+#### Ringkasan penutup
+
+| Tahap | Status |
+|---|---|
+| 1. Eksperimen SPJ sintetis | Selesai dengan Gemini; ketiga ambang tidak lolos (false positive 81,8%; membantu 1 dari 10; 5 kesalahan kritis terlewat) |
+| 2. Persetujuan lewat WhatsApp | Selesai dan teruji dengan kanal tiruan; sambungan akun sungguhan menunggu langkah manual |
+| 3. Model lokal | Penyedia dan pengganti dibangun dan diuji; perbandingan SPJ lokal belum (menunggu server Ollama) |
+| 4. Bahan wawancara dan harga | Selesai (`eksperimen/wawancara_dan_harga.md`); wawancaranya belum dilakukan |
+
+Yang sengaja belum dikerjakan: deploy, email sungguhan, integrasi Toto-L, brankas (tidak diubah), perbaikan eksperimen
+SPJ, perubahan halaman depan, dan paket harga D2.
 
 ---
 
