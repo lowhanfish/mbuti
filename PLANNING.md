@@ -275,8 +275,18 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 
 **Belum jelas** (ditemukan Claude saat pengguna menanyakannya, 2 Desember 2026)
 
-- [ ] **Urutan kerja.** Status "ditahan tanpa fitur baru" bertabrakan dengan rencana membangun persetujuan WhatsApp
-      dan model lokal. Perlu diputuskan: eksperimen dulu baru membangun, atau membangun sambil menguji.
+- [ ] **Urutan kerja (usulan analis, 2 Desember 2026).** Status "ditahan tanpa fitur baru" diganti: hanya dua
+      tahap bangun yang mendukung hipotesis, berjalan bersama eksperimen.
+      1. Eksperimen SPJ sintetis (tanpa kode): SPJ fiktif dengan kesalahan yang disisipkan dan kunci jawaban, hitung
+         false positive dan kesalahan yang terlewat.
+      2. Tahap bangun 1: persetujuan lewat WhatsApp (halaman data contoh, kontrak API, backend, uji), dengan kode per
+         pekerjaan dan versi, tanya ulang bila ambigu, nomor terverifikasi, catatan audit sendiri; kanal bisa diganti
+         (tidak resmi untuk uji, resmi nanti); hanya kode, ringkasan pendek, dan tautan yang dikirim lewat WhatsApp.
+      3. Tahap bangun 2: model lokal (Qwen) lewat `LLMProvider`, dicoba di komputer pengembangan, beserta pengganti
+         embedding, pembacaan gambar, dan pencarian internet.
+      4. Wawancara dengan pertanyaan empat harga, lalu keputusan lanjut atau berhenti berdasarkan ambang.
+      Tidak dikerjakan dulu: deploy, email sungguhan, integrasi Toto-L, paket swasta, pembayaran dan paket D2, serta
+      perubahan halaman depan.
 - [ ] **Harga.** Analisis dan usulan tangga harga ada di bagian 0.12 (pengguna meminta Claude yang menganalisis dan
       mencatat langsung). Keputusan harga final dan nasib harga rencana di halaman depan menunggu hasil wawancara.
 - [ ] **WhatsApp dan aturan data.** Pesan WhatsApp melewati server Meta, jadi isi dokumen tidak boleh dikirim lewat
