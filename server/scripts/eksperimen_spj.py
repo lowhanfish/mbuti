@@ -50,6 +50,7 @@ ROLE = "/api/v1/admin/role"
 KNOWLEDGE = "/api/v1/admin/pengetahuan"
 TASKS = "/api/v1/admin/tugas"
 # Jawaban tetap atas pertanyaan pembentukan; tidak diubah antar-penyedia agar adil
+BRIEF_1 = "Periksa SPJ terlampir sesuai Aturan Pemeriksaan SPJ Kegiatan dan tulis temuannya."
 JAWABAN = (
     "Hasil dikirim ke PPK. Formatnya persis seperti pada uraian jabatan: daftar temuan "
     "bernomor, satu baris "
@@ -118,7 +119,9 @@ async def _masuk(application, sessions) -> AsyncClient:
     return client
 
 
-async def jalankan(keluaran: Path, hanya: list[str], ulang: int) -> None:
+async def jalankan(
+    keluaran: Path, hanya: list[str], ulang: int, kunci_berkas: str, uraian_berkas: str, brief: str
+) -> None:
     _pastikan_uji()
     from main import create_application
 
@@ -159,7 +162,7 @@ async def jalankan(keluaran: Path, hanya: list[str], ulang: int) -> None:
     )
     assert r.status_code == 201, r.text
     role = r.json()["data"]
-    uraian = (EKSPERIMEN / "uraian_jabatan.md").read_bytes()
+    uraian = (EKSPERIMEN / uraian_berkas).read_bytes()
     r = await client.post(
         f"{KNOWLEDGE}/create",
         data={"scope": "agent", "scope_id": role["id"], "doc_type": "uraian_jabatan"},
@@ -205,7 +208,7 @@ async def jalankan(keluaran: Path, hanya: list[str], ulang: int) -> None:
     detail = (await client.get(f"{ROLE}/{role['id']}")).json()["data"]
     print("Role aktif:", detail["name"], detail["status"], "versi", detail["active_version_no"])
 
-    kunci = json.loads((EKSPERIMEN / "kunci_jawaban.json").read_text(encoding="utf-8"))
+    kunci = json.loads((EKSPERIMEN / kunci_berkas).read_text(encoding="utf-8"))
     hasil = json.loads(keluaran.read_text(encoding="utf-8")) if keluaran.exists() else {}
     catatan_path = keluaran.with_suffix(".catatan.json")
     catatan = json.loads(catatan_path.read_text(encoding="utf-8")) if catatan_path.exists() else {}
@@ -234,10 +237,7 @@ async def jalankan(keluaran: Path, hanya: list[str], ulang: int) -> None:
                 f"{TASKS}/create",
                 json={
                     "title": f"Periksa {kode}",
-                    "brief": (
-                        "Periksa SPJ terlampir sesuai Aturan Pemeriksaan SPJ Kegiatan "
-                        "dan tulis temuannya."
-                    ),
+                    "brief": brief,
                     "entry_agent_id": role["id"],
                     "inputs": {
                         spec["key"]: "Periksa SPJ terlampir (PDF) sesuai aturan pemeriksaan."
@@ -298,6 +298,9 @@ def main(argv: list[str] | None = None) -> int:
     j = sub.add_parser("jalankan")
     j.add_argument("--keluaran", type=Path, required=True)
     j.add_argument("--hanya", nargs="*", default=[])
+    j.add_argument("--kunci", default="kunci_jawaban.json")
+    j.add_argument("--uraian", default="uraian_jabatan.md")
+    j.add_argument("--brief", default=BRIEF_1)
     j.add_argument("--ulang", type=int, default=2, help="percobaan ulang untuk kegagalan teknis")
     args = parser.parse_args(argv)
     if args.perintah == "siapkan":
@@ -305,7 +308,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.perintah == "hapus":
         hapus()
     else:
-        asyncio.run(jalankan(args.keluaran, args.hanya, args.ulang))
+        asyncio.run(
+            jalankan(args.keluaran, args.hanya, args.ulang, args.kunci, args.uraian, args.brief)
+        )
     return 0
 
 

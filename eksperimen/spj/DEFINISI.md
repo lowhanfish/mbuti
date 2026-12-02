@@ -43,3 +43,19 @@ Model dan aturan sama untuk semua SPJ; tiap SPJ dijalankan satu kali (tanpa meng
 lebih baik). Satu SPJ = satu berkas PDF (beberapa halaman: lembar kegiatan, kuitansi, nota, daftar hadir, SPPD bila
 perlu, dan rincian biaya) yang dilampirkan ke tugas role pemeriksa. Kegagalan teknis (kuota habis, galat jaringan)
 boleh diulang; hasil yang jelek tidak.
+
+## Putaran 2 (dikunci sebelum dijalankan, 2 Desember 2026)
+
+Putaran 1 (Gemini, bahan di `berkas/`) tidak lolos ketiga ambang; hasilnya tetap dilaporkan apa adanya. Putaran 2
+adalah **eksperimen baru dengan definisi, kunci kesalahan, penilai (`nilai.py`), dan ambang yang sama persis**.
+Yang berubah hanya bahan dan cara memberi tugas, untuk menyingkirkan kelemahan yang ditemukan di putaran 1:
+
+1. Tanda tangan pada PDF digambar sebagai goresan tangan (`berkas_v2/`, `buat_spj.py --v2`), bukan teks bergaris.
+   Angka, tanggal, nomor bukti, dan kesalahan yang disisipkan identik (`kunci_jawaban_v2.json` hanya beda alamat berkas).
+2. Uraian jabatan (`uraian_jabatan_v2.md`) memerintahkan pemeriksaan Pasal 1 sampai 6 berurutan, memetakan pasal ke
+   jenis temuan, dan melarang menduga.
+3. Perintah tugas menyebut seluruh pasal agar pencarian pengetahuan memuat semuanya.
+4. Model: `gemini-3.8-flash` untuk profil seimbang (putaran 1: `gemini-3.5-flash-lite`).
+
+Tiap SPJ tetap dijalankan sekali; hanya kegagalan teknis yang diulang. Hasil putaran 1 dan 2 dilaporkan berdampingan,
+dan putaran 2 tidak menggantikan putaran 1.

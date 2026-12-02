@@ -10,13 +10,17 @@ penyisipannya agar keduanya tidak berpisah.
 
 import datetime as dt
 import json
+import random
+import sys
 from pathlib import Path
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 HERE = Path(__file__).parent
-OUT = HERE / "berkas"
+# Putaran 2 (`--v2`): tanda tangan berupa goresan gambar, bukan teks bergaris
+V2 = "--v2" in sys.argv
+OUT = HERE / ("berkas_v2" if V2 else "berkas")
 INSTANSI = "DINAS KOMUNIKASI DAN INFORMATIKA KABUPATEN SUMBER BARU"
 BULAN = [
     "",
@@ -75,6 +79,24 @@ def d(day: int, month: int) -> dt.date:
     return dt.date(2026, month, day)
 
 
+def goresan(pdf: canvas.Canvas, x: float, y: float, nama: str) -> None:
+    """Tanda tangan sebagai kurva tangan bebas; bentuknya tetap per nama."""
+    rng = random.Random(nama)
+    pdf.setLineWidth(1.1)
+    pdf.setStrokeColorRGB(0.1, 0.15, 0.55)
+    path = pdf.beginPath()
+    px, py = x, y
+    path.moveTo(px, py)
+    for _ in range(3):
+        c1 = (px + rng.uniform(5, 16), py + rng.uniform(-6, 18))
+        c2 = (px + rng.uniform(16, 30), py + rng.uniform(-14, 14))
+        px, py = px + rng.uniform(18, 30), y + rng.uniform(-6, 8)
+        path.curveTo(*c1, *c2, px, py)
+    pdf.drawPath(path, stroke=1, fill=0)
+    pdf.setStrokeColorRGB(0, 0, 0)
+    pdf.setLineWidth(0.4)
+
+
 class Halaman:
     """Satu halaman PDF dengan penulisan baris demi baris."""
 
@@ -100,7 +122,10 @@ class Halaman:
         x = 50
         self.pdf.setFont("Helvetica-Bold" if tebal else "Helvetica", 10)
         for teks, w in zip(nilai, lebar, strict=True):
-            self.pdf.drawString(x + 3, self.y, teks)
+            if V2 and teks.startswith("~"):
+                goresan(self.pdf, x + 6, self.y + 2, teks)
+            else:
+                self.pdf.drawString(x + 3, self.y, teks)
             x += w
         self.pdf.setLineWidth(0.4)
         self.pdf.line(50, self.y - 5, 50 + sum(lebar), self.y - 5)
@@ -115,8 +140,11 @@ class Halaman:
             self.pdf.setFont("Helvetica", 10)
             self.pdf.drawString(x, self.y, jabatan)
             if ttd:
-                self.pdf.setFont("Helvetica-Oblique", 16)
-                self.pdf.drawString(x + 10, self.y - 38, "~" + nama.split()[0] + "~")
+                if V2:
+                    goresan(self.pdf, x + 10, self.y - 34, nama)
+                else:
+                    self.pdf.setFont("Helvetica-Oblique", 16)
+                    self.pdf.drawString(x + 10, self.y - 38, "~" + nama.split()[0] + "~")
             else:
                 self.pdf.setFont("Helvetica", 8)
                 self.pdf.drawString(x + 10, self.y - 36, "(belum ditandatangani)")
@@ -672,12 +700,12 @@ def main() -> None:
         angka = buat(spec)
         kunci[spec["id"]] = {
             "judul": spec["judul"],
-            "berkas": f"berkas/{spec['id']}.pdf",
+            "berkas": f"{OUT.name}/{spec['id']}.pdf",
             "bersih": not kesalahan,
             "angka": angka,
             "kesalahan": kesalahan,
         }
-    (HERE / "kunci_jawaban.json").write_text(
+    (HERE / ("kunci_jawaban_v2.json" if V2 else "kunci_jawaban.json")).write_text(
         json.dumps(kunci, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     print(f"{len(kunci)} SPJ dibuat di {OUT}")

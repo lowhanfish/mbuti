@@ -116,7 +116,8 @@ def ambang(ringkasan: dict) -> dict:
 
 
 def main() -> None:
-    kunci = json.loads((HERE / "kunci_jawaban.json").read_text(encoding="utf-8"))
+    nama_kunci = sys.argv[2] if len(sys.argv) > 2 else "kunci_jawaban.json"
+    kunci = json.loads((HERE / nama_kunci).read_text(encoding="utf-8"))
     hasil = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     skor = nilai(kunci, hasil)
     for kode, r in skor["per_spj"].items():

@@ -1,0 +1,236 @@
+{
+  "SPJ-01": {
+    "judul": "Rapat Koordinasi Pengelolaan Website OPD",
+    "berkas": "berkas_v2/SPJ-01.pdf",
+    "bersih": true,
+    "angka": {
+      "nota": 1100000,
+      "kuitansi": 1100000,
+      "rincian": 1100000
+    },
+    "kesalahan": []
+  },
+  "SPJ-02": {
+    "judul": "Bimtek Keamanan Informasi",
+    "berkas": "berkas_v2/SPJ-02.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 3645000,
+      "kuitansi": 3645000,
+      "rincian": 3735000
+    },
+    "kesalahan": [
+      {
+        "jenis": "NOMINAL",
+        "kritis": true,
+        "penanda": [
+          "765.000",
+          "675.000",
+          "3.825.000",
+          "NT-0423",
+          "modul"
+        ],
+        "uraian": "Rincian menulis cetak modul 15 x 45.000 = 765.000 (seharusnya 675.000); jumlah rincian 3.825.000 tidak sama dengan kuitansi dan nota 3.735.000."
+      }
+    ]
+  },
+  "SPJ-03": {
+    "judul": "Sosialisasi SPBE kepada Operator Desa",
+    "berkas": "berkas_v2/SPJ-03.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 2720000,
+      "kuitansi": 2720000,
+      "rincian": 2720000
+    },
+    "kesalahan": [
+      {
+        "jenis": "GANDA",
+        "kritis": true,
+        "penanda": [
+          "NT-0455",
+          "spanduk",
+          "Spanduk"
+        ],
+        "uraian": "Nota NT-0455 (spanduk Rp700.000) dilampirkan dan dibebankan dua kali."
+      }
+    ]
+  },
+  "SPJ-04": {
+    "judul": "Rapat Evaluasi Layanan Internet OPD",
+    "berkas": "berkas_v2/SPJ-04.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 1400000,
+      "kuitansi": 1400000,
+      "rincian": 1400000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TANGGAL",
+        "kritis": true,
+        "penanda": [
+          "NT-0512",
+          "27 Mei",
+          "proyektor"
+        ],
+        "uraian": "Nota NT-0512 bertanggal 27 Mei 2026, di luar periode 8-9 Juni 2026."
+      }
+    ]
+  },
+  "SPJ-05": {
+    "judul": "Bimtek Aplikasi Persuratan di Kota Seberang",
+    "berkas": "berkas_v2/SPJ-05.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 4650000,
+      "kuitansi": 4650000,
+      "rincian": 4650000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "SPPD",
+          "perjalanan dinas"
+        ],
+        "uraian": "Perjalanan dinas (tiket dan penginapan) tanpa SPPD."
+      }
+    ]
+  },
+  "SPJ-06": {
+    "judul": "Pengadaan Perlengkapan Studio Siaran",
+    "berkas": "berkas_v2/SPJ-06.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 3200000,
+      "kuitansi": 3020000,
+      "rincian": 3200000
+    },
+    "kesalahan": [
+      {
+        "jenis": "NOMINAL",
+        "kritis": true,
+        "penanda": [
+          "3.020.000",
+          "3.200.000"
+        ],
+        "uraian": "Kuitansi Rp3.020.000, sedangkan nota dan rincian Rp3.200.000."
+      }
+    ]
+  },
+  "SPJ-07": {
+    "judul": "Koordinasi Layanan Data dengan Dinas Provinsi",
+    "berkas": "berkas_v2/SPJ-07.pdf",
+    "bersih": true,
+    "angka": {
+      "nota": 2060000,
+      "kuitansi": 2060000,
+      "rincian": 2060000
+    },
+    "kesalahan": []
+  },
+  "SPJ-08": {
+    "judul": "Bimtek Administrasi Server",
+    "berkas": "berkas_v2/SPJ-08.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 7080000,
+      "kuitansi": 7080000,
+      "rincian": 7080000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TANGGAL",
+        "kritis": true,
+        "penanda": [
+          "NT-0904",
+          "1 Juli",
+          "spanduk",
+          "Spanduk"
+        ],
+        "uraian": "Nota NT-0904 bertanggal 1 Juli 2026, di luar periode 6-8 Juli 2026."
+      },
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "meterai",
+          "materai",
+          "Meterai",
+          "Materai",
+          "KW-008"
+        ],
+        "uraian": "Kuitansi Rp7.080.000 (di atas Rp5.000.000) tidak bermeterai."
+      }
+    ]
+  },
+  "SPJ-09": {
+    "judul": "Rapat Penyusunan Rencana Strategis",
+    "berkas": "berkas_v2/SPJ-09.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 880000,
+      "kuitansi": 1200000,
+      "rincian": 1200000
+    },
+    "kesalahan": [
+      {
+        "jenis": "GANDA",
+        "kritis": true,
+        "penanda": [
+          "NT-1001",
+          "Snack hari kedua"
+        ],
+        "uraian": "Nota NT-1001 dibebankan pada dua baris rincian.",
+        "boleh": [
+          {
+            "jenis": "NOMINAL",
+            "penanda": [
+              "NT-1001",
+              "1.200.000",
+              "880.000"
+            ],
+            "uraian": "Akibatnya rincian dan kuitansi Rp1.200.000 melebihi nota Rp880.000."
+          }
+        ]
+      }
+    ]
+  },
+  "SPJ-10": {
+    "judul": "Sosialisasi Keamanan Siber untuk Perangkat Desa",
+    "berkas": "berkas_v2/SPJ-10.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 1100000,
+      "kuitansi": 1100000,
+      "rincian": 1100000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "KW-010",
+          "kuitansi",
+          "Kuitansi",
+          "penerima"
+        ],
+        "uraian": "Kuitansi tidak ditandatangani penerima."
+      },
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "21 Juli",
+          "hari kedua",
+          "daftar hadir",
+          "Daftar hadir",
+          "Daftar Hadir"
+        ],
+        "uraian": "Daftar hadir tanggal 21 Juli 2026 tidak ditandatangani peserta."
+      }
+    ]
+  }
+}
