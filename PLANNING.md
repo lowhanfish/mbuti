@@ -59,7 +59,10 @@ ada beban bila pelanggan memilih memakai Claude langsung.
 2. **Sistem tetap dinamis**, tidak dikunci pada satu organisasi atau satu akun. Tetapi tidak dibuka untuk umum
    (tidak dirilis).
 3. **Jalur SaaS hanya bila ada bukti.** Bila bukti tidak mendukung, MBUTI dipakai sebagai **alat kantor Diskominfo**.
-4. **Poin utama adalah akuntabilitas pemilik role atas kerja AI.** Integrasi hanya salah satu kelebihan.
+4. **Poin utama adalah akuntabilitas pemilik role atas kerja AI, bersama alur kerja yang terhubung antar-role.**
+   Mula-mula Anda menyebut integrasi hanya salah satu kelebihan; kemudian Anda menegaskan bahwa relasi antar-role
+   (surat disusun, diperiksa, lalu diteruskan otomatis, dan tiap simpulnya dimiliki seorang pejabat) adalah pembeda
+   dari Claude yang bekerja sendiri-sendiri di laptop masing-masing. Keduanya dicatat sebagai satu paket.
 5. **Satu role, satu penanggung jawab manusia.** Contoh: Kasubag Kepegawaian punya akun virtual role kepegawaian.
    Bukan satu orang mengelola satu kantor, melainkan satu orang mengelola satu role yang saling terhubung. Bila ada
    masalah, penanggung jawabnya jelas.
@@ -81,6 +84,35 @@ ada beban bila pelanggan memilih memakai Claude langsung.
     akun.
 12. **Dua jalur WhatsApp:** tidak resmi untuk uji coba, resmi untuk nanti; keduanya disediakan, seperti Toto-L.
     (Pengguna menyebut "tutorial", yang saya baca sebagai **Toto-L**; kode Toto-L belum diperiksa.)
+13. **MBUTI adalah produk SaaS umum non-pemerintah, siapa pun boleh memakai.** Diskominfo hanya pengguna pertama.
+    Yang belum dirilis dan tanpa klaim adalah produknya, bukan berarti produknya khusus Diskominfo.
+14. **Posisi: pelengkap di atas model AI, bukan pesaing Claude atau Anthropic** ("kita akan kalah kalau melawan
+    mereka"). MBUTI bisa semua yang bisa dilakukan Claude (kemampuan umumnya ikut dari model lewat API), ditambah
+    skill spesifik dan pembeda yang tidak ada di Claude. Tugas utama adalah mencari pembeda yang paling spesifik dan
+    bisa diterima banyak pihak.
+15. **Tidak ada mesin khusus per sektor.** Fleksibilitas datang dari unggahan (uraian jabatan, SOP, manual book,
+    aturan, contoh surat). "Paket isi" hanya contoh awal opsional, bukan mesin terpisah. MBUTI **tidak menjanjikan
+    "sudah paham instansi Anda"** (tiap instansi berbeda: pemerintahan, pertambangan, properti, dan lainnya); ia
+    mempelajarinya lewat unggahan dan tanya jawab sampai Final.
+16. **Pemakaian sukarela per pejabat; mau atau tidak memakai AI bukan masalah produk.** Kualitas kerja AI pada
+    pekerjaan administrasi nyata (bukan hanya SPJ) adalah **tanggung jawab rancangan**, dikerjakan pengguna dan Claude.
+17. **Peringatan tanggung jawab di awal (pop-up):** setiap role bertanggung jawab atas hasilnya; pemilik wajib
+    memeriksa risiko, dan risikonya ditanggung penanggung jawab role.
+18. **Model: Gemini sekarang; tambahkan model privat (Qwen) di server sendiri atau GPU sewaan.** Sediakan modelnya
+    dulu; perangkat keras belakangan. GPU pribadi pengguna (RTX 5090) hanya rencana pengembangan, **bukan klaim** ke
+    calon pelanggan.
+19. **Sewa cloud boleh.** Menurut pengguna, aturan mengharuskan data diproses di pusat data di Indonesia, bukan
+    mengharuskan milik sendiri. Google dan Microsoft punya pusat data di Indonesia, banyak penyedia sudah ada di
+    wilayah Indonesia, dan Pusat Data Nasional (PDNS, Komdigi) belum melayani komputasi AI. Belum diverifikasi.
+20. **Jalur pembelian pemerintah:** sewa aplikasi diperlakukan seperti langganan internet. Boleh selama tercantum di
+    SSH atau SBU; harga diusulkan tiap tahun sebelum penganggaran dan saat perubahan anggaran. Siklus anggaran
+    berlaku untuk SaaS apa pun yang dijual ke pemerintah.
+21. **Dorongan pasar:** tenaga administrasi pemerintah tidak bisa lagi ditambah lewat alih daya (alih daya hanya untuk
+    pekerjaan seperti pramusaji, kebersihan, sopir, dan keamanan; pegawai administrasi lewat CPNS atau P3K melalui
+    BKN). Pekerjaan tetap ada. MBUTI mengambil pekerjaannya, dan pejabat memeriksa atau mengoreksi. Pembandingnya
+    gaji bulanan versus langganan.
+22. **Pelanggan swasta baru pengandaian.** Inti tetap umum; paket isi swasta hanya dibuat bila ada pesanan nyata,
+    dan pesanan nyata dilayani sebagai pilot terkendali satu pelanggan.
 
 ### 0.4 Usulan Claude yang belum diputuskan pengguna
 
@@ -120,6 +152,10 @@ pemerintahan). Pembanding paket organisasi ditambahkan 2 Desember 2026 (bagian 0
 - Wawancara 3 sampai 5 calon pengguna: bagian pemeriksaan yang paling menyakitkan, dan apakah pemilik role mau
   menanggung hasil kerja AI di rolenya.
 - Uji dua role nyata dengan alur serah terima pendek.
+- Uji pada pekerjaan administrasi nyata selain SPJ (surat, laporan, spreadsheet, aplikasi pemerintahan), karena
+  kualitas bergantung pada rancangan dan harus diperbaiki dari temuan.
+- Wawancara juga menanyakan: pekerjaan apa yang dulu dikerjakan tenaga non-ASN dan kini menumpuk, berapa jamnya,
+  dan apakah mereka mau membayar untuk mengambilnya.
 - Batas waktu eksperimen: 3 sampai 4 minggu **(usulan)**.
 
 **Ambang awal (usulan GPT; belum dikunci; bukan standar industri):**
@@ -188,6 +224,19 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
       bersama, minimum kursi dan harga Enterprise, residensi data untuk Asia atau Indonesia, dan apakah ada
       persetujuan berjenjang bawaan. Pencarian pertama hanya mencakup AS.
 - [ ] Membandingkan hasil eksperimen dengan Claude Enterprise dan ChatGPT Enterprise (lapis keempat).
+- [ ] Penyedia model lokal (Qwen) lewat `LLMProvider`, dicoba lebih dulu di komputer pengembangan pengguna, lalu
+      GPU sewaan di wilayah Indonesia atau server sendiri. Belum ada di rencana teknis fase B sampai E.
+- [ ] Pengganti lokal untuk bagian yang kini memakai Gemini: embedding dokumen, pembacaan halaman bergambar dan scan,
+      dan pencarian internet (atau dimatikan bila model lokal dipakai).
+- [ ] Uji kualitas model lokal pada pekerjaan administrasi berbahasa Indonesia dibanding Gemini.
+- [ ] Memilih penyedia cloud di wilayah Indonesia dan memeriksa ketersediaan model atau GPU serta harganya;
+      pastikan pemrosesannya (bukan hanya penyimpanannya) tetap di Indonesia.
+- [ ] Hosting produksi di Indonesia: database (pengembangan memakai Neon, bukan di Indonesia), unggahan, dan server
+      aplikasi.
+- [ ] Peringatan tanggung jawab (pop-up) di awal pemakaian, dan catatan apa yang ditampilkan saat persetujuan.
+- [ ] Rujukan peraturan: pembatasan tenaga non-ASN dan alih daya, lokasi data pemerintah, serta pos SSH atau SBU
+      yang cocok untuk sewa aplikasi.
+- [ ] Menimbang rumusan posisi (bagian 0.11) dan menguji apakah pengguna menganggap pembedanya cukup berbeda.
 
 **B. Dari rencana lama**
 
@@ -216,6 +265,21 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 - [ ] Kasus uji pertama (SPJ atau lainnya) dan siapa narasumber di Diskominfo.
 - [ ] Siapa pemilik role pertama yang diajak, dan dua role mana yang paling sering saling menyerahkan pekerjaan.
 
+**Belum jelas** (ditemukan Claude saat pengguna menanyakannya, 2 Desember 2026)
+
+- [ ] **Urutan kerja.** Status "ditahan tanpa fitur baru" bertabrakan dengan rencana membangun persetujuan WhatsApp
+      dan model lokal. Perlu diputuskan: eksperimen dulu baru membangun, atau membangun sambil menguji.
+- [ ] **Harga.** Rencana D2 (Unit Rp599.000, Instansi Rp1.490.000 per bulan) berbeda dengan "beberapa ratus ribu"
+      yang disebut pengguna. Perlu diputuskan harga yang dipegang, dan nasib harga rencana di halaman depan.
+- [ ] **WhatsApp dan aturan data.** Pesan WhatsApp melewati server Meta, jadi isi dokumen tidak boleh dikirim lewat
+      sana. Usulan: hanya kode, ringkasan pendek, dan tautan ke aplikasi; perlu disepakati.
+- [ ] **Akun aplikasi pemerintah di brankas.** Apakah aturan instansi dan ketentuan aplikasi sasaran (mis. SIASN,
+      e-kinerja) mengizinkan kredensial ASN disimpan dan dipakai sistem pihak ketiga. Perlu dicek sebelum dijual.
+- [ ] **Badan usaha dan ketentuan layanan.** Menjual SaaS umum ke pemerintah dan swasta perlu badan usaha, ketentuan
+      layanan penuh, kebijakan privasi, dan pelindungan data pribadi. Belum ada.
+- [ ] **Eksperimen.** Ambang dan definisinya belum dikunci. Karena produknya SaaS umum, indikator "pilot berbayar"
+      kembali relevan. Rincian uji awal pengguna (SPJ lewat Claude) belum dicatat.
+
 ### 0.8 Risiko tambahan
 
 | Risiko | Penanganan |
@@ -228,6 +292,9 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 | Pemeliharaan bergantung pada satu orang | Dicatat; selama internal Diskominfo masih bisa ditanggung |
 | Data instansi dikirim ke layanan AI luar | Izin atasan, aturan data, dan tier berbayar sebelum dokumen sungguhan |
 | Melanjutkan karena sudah terlanjur menyukai ide | Ambang dikunci sebelum uji; keputusan dari bukti |
+| Model lokal lebih lemah dari Gemini untuk pekerjaan administrasi | Diuji sebelum dipakai; Gemini tetap untuk data contoh |
+| Embedding, pembacaan gambar, dan pencarian internet masih memakai layanan luar | Dicarikan pengganti lokal atau dimatikan untuk pelanggan yang datanya sensitif |
+| Pemilik hanya menyetujui tanpa memeriksa | Peringatan tanggung jawab di awal dan catatan apa yang ditampilkan saat setuju |
 
 ### 0.9 Alasan di balik tiap keputusan
 
@@ -387,7 +454,62 @@ sanggahan GPT; *tersirat* = disimpulkan, belum dikonfirmasi pengguna). Jujur soa
 - Dengan satu role, MBUTI sama dengan Claude plus skill untuk satu orang. Nilai terhubung antar-role baru muncul
   bila minimal dua role bertukar pekerjaan. *Claude*
 
-#### C. Jawaban singkat untuk wawancara
+#### C. Posisi produk, pasar, dan data (diskusi lanjutan)
+
+**27. Kenapa tidak bersaing langsung dengan Claude atau Anthropic?** Melawan perusahaan sebesar itu pasti kalah. MBUTI
+memakai model lewat API, jadi kemampuan umum ikut dari sana, dan tenaga kita hanya untuk bagian yang tidak ada di
+sana. *Pengguna*
+
+**28. Kenapa tujuannya "bisa semua yang bisa Claude, ditambah yang tidak bisa Claude"?** Agar pengguna tidak merasa
+kehilangan apa pun dibanding Claude, sementara pembedanya jelas. Kemampuan umum tidak dibangun ulang. *Pengguna dan Claude*
+
+**29. Kenapa tidak menjanjikan "paham instansi Anda"?** Tiap instansi bekerja berbeda (pemerintahan, pertambangan,
+properti, dan lainnya), sehingga janji itu tidak bisa ditepati. Yang bisa dijanjikan: MBUTI mempelajari instansi dari
+unggahan dan tanya jawab. *Pengguna*
+
+**30. Kenapa tidak ada mesin khusus per sektor?** Agar fleksibel dan umum untuk semua jenis pengguna; unggahan berkas
+dan manual book membuatnya dinamis. Bahwa fleksibilitas saja bukan pembeda (Claude juga bisa) tetap diakui, jadi
+pembedanya di tempat lain. *Pengguna dan Claude*
+
+**31. Kenapa relasi antar-role menjadi pembeda?** Claude yang dipakai pegawai bekerja sendiri-sendiri di laptop
+masing-masing tanpa integrasi antara Claude si A dan si B. Di MBUTI, surat disusun, diperiksa, dan diteruskan secara
+otomatis antar-role, dengan pemilik manusia di tiap simpul. *Pengguna*
+
+**32. Kenapa pasar pemerintah menjanjikan?** Tenaga administrasi tidak bisa ditambah lewat alih daya, sedangkan
+pekerjaan tetap ada. Pegawai yang santai cukup memeriksa dan mengoreksi, dan itu cocok dengan cara kerja persetujuan.
+Perbandingan gaji dengan langganan mudah dipahami pembeli. *Pengguna; Claude menguatkan sebagai hipotesis*
+
+**33. Kenapa harga dan anggaran bukan penghalang?** Sewa aplikasi diperlakukan seperti langganan internet: boleh
+selama tercantum di SSH atau SBU, dan harganya bisa diusulkan tiap tahun sebelum penganggaran dan saat perubahan
+anggaran. Siklus anggaran berlaku untuk SaaS apa pun. *Pengguna; Claude menerima koreksinya*
+
+**34. Kenapa pejabat mau atau tidaknya bukan risiko produk?** Pemakaian sukarela per role. Yang tidak memakai tidak
+merugikan siapa pun; yang memakai harus mendapat manfaat. *Pengguna*
+
+**35. Kenapa kualitas AI dianggap urusan rancangan, bukan urusan pasar?** Hasilnya ditentukan cara aplikasi dirancang
+(rujukan, pemeriksa, persetujuan, bertanya saat ragu), dan itu dikerjakan pengguna bersama Claude. *Pengguna*
+
+**36. Kenapa ada peringatan tanggung jawab di awal?** Pengguna yang santai berisiko hanya menyetujui tanpa memeriksa.
+Peringatan memperjelas bahwa pemilik menanggung hasilnya. Catatan apa yang ditampilkan saat setuju membantu
+pembuktian. *Pengguna; Claude (usulan catatan)*
+
+**37. Kenapa menyiapkan model privat (Qwen) di samping Gemini?** Dengan Gemini lewat API, isi dokumen dikirim ke
+server Google, dan lokasi pemrosesannya tidak terjamin di Indonesia. Model di server sendiri atau di wilayah Indonesia
+menjaga data tetap di dalam negeri. *Pengguna*
+
+**38. Kenapa sewa cloud tidak dilarang?** Menurut pengguna, aturannya mengharuskan data diproses di pusat data di
+Indonesia, bukan memilikinya sendiri. Google dan Microsoft punya pusat data di Indonesia, dan PDNS belum melayani
+komputasi AI. Belum diverifikasi. *Pengguna*
+
+**39. Kenapa modelnya disediakan dulu, perangkat kerasnya belakangan?** Menyediakan model adalah kerja perangkat
+lunak yang tidak butuh modal besar; keputusan beli perangkat keras atau sewa bisa menyusul. GPU pribadi hanya rencana,
+tidak diklaim. *Pengguna*
+
+**40. Kenapa paket swasta tidak dibuat dulu?** Pesanan swasta baru pengandaian; paket isinya berbeda dan membangunnya
+tanpa pesanan membuat tenaga tersebar. Bila ada pesanan nyata, itu bukti permintaan paling berharga dan dilayani
+sebagai pilot terkendali. *Claude; Pengguna setuju*
+
+#### D. Jawaban singkat untuk wawancara
 
 **"Kenapa tidak pakai Claude saja?"** Untuk analisis satu dokumen, Claude saja cukup, dan saya sudah mengujinya
 untuk SPJ. MBUTI hanya masuk akal bila ada kebutuhan yang tidak dipenuhi skill maupun paket organisasi Claude dan
@@ -450,6 +572,47 @@ sebagai dasar keputusan):
 
 Sumber: halaman bantuan Claude (paket Enterprise, Team, dan pembaruan Team), halaman harga dan bantuan OpenAI
 (ChatGPT Business dan Enterprise), serta TechTarget (ChatGPT Enterprise).
+
+### 0.11 Posisi produk, pasar, dan data (diskusi lanjutan 2 Desember 2026)
+
+**Rumusan kerja posisi** (bukan klaim ke luar, belum diuji): "Pekerja AI yang dibentuk dari uraian jabatan dan SOP
+Anda sendiri lewat tanya jawab, bekerja di aplikasi Anda, dan setiap hasilnya disetujui pemilik role lewat WhatsApp,
+dalam alur yang terhubung antar-role."
+
+**Tiga golongan, agar tidak berayun:**
+
+1. **Berbeda dari Claude:** kerja langsung di aplikasi web milik pengguna lewat brankas akun, OTP, dan persetujuan
+   sebelum mengubah data (sudah dibangun); persetujuan oleh pemilik role lewat WhatsApp dengan kode dan catatan
+   sendiri (belum dibangun); relasi antar-role yang berjalan otomatis (sudah ada di mesin).
+2. **Mirip dengan Claude:** mengunggah dokumen dan manual book; pembentukan role lewat tanya jawab (Claude Projects
+   bisa versi sederhananya; yang lebih di MBUTI hanya strukturnya, yaitu sampai Final dan versi tercatat). Bukan alasan
+   utama orang memilih MBUTI.
+3. **Belum bisa dijawab siapa pun:** apakah orang cukup peduli pada golongan 1 sampai mau memakainya. Jawabannya
+   hanya dari pemakaian nyata.
+
+**Urutan pembeda:** (1) relasi antar-role dengan pemilik manusia; (2) persetujuan lewat WhatsApp; (3) kerja di
+aplikasi web; (4) pembentukan role terstruktur (pendukung); (5) skill spesifik yang sudah jadi, teruji, dan dirawat
+(pembeda hanya bila memang demikian, karena orang pandai juga bisa menulis skill sendiri); (6) rupiah, bahasa, dan
+data di Indonesia.
+
+**Hipotesis pasar (sektor pemerintah):** tenaga administrasi tidak bisa ditambah, pekerjaan tetap ada, MBUTI
+mengambilnya, pejabat memeriksa, alurnya terhubung antar-role, dan pembelian lewat pos sewa jasa aplikasi (SSH atau
+SBU). Faktanya (alih daya terbatas, lokasi data, SSH) berasal dari penjelasan pengguna dan belum diverifikasi Claude.
+
+**Jalur model dan lokasi data**
+
+| Jalur | Catatan |
+|---|---|
+| Model API di wilayah Indonesia dari penyedia besar | Paling mudah bila modelnya tersedia di sana; perlu dicek |
+| Qwen di GPU sewaan di wilayah Indonesia | Data tetap di Indonesia; biaya sewa dan kualitas diuji |
+| Qwen di server sendiri | Biaya awal besar; menunggu tabungan; tahap berikutnya |
+
+Gemini tier gratis tetap hanya untuk data contoh atau publik. Menyediakan model lokal berarti juga mengganti bagian
+yang kini memakai Gemini: embedding, pembacaan gambar, dan pencarian internet.
+
+**Yang oleh pengguna dinyatakan bukan risiko lagi:** pejabat mau atau tidak (sukarela), batas harga (diusulkan lewat
+SSH atau SBU), siklus anggaran (berlaku untuk SaaS apa pun), dan lokasi data (tinggal memilih penyedia di wilayah
+Indonesia).
 
 ---
 
