@@ -55,7 +55,9 @@ Yang berubah hanya bahan dan cara memberi tugas, untuk menyingkirkan kelemahan y
 2. Uraian jabatan (`uraian_jabatan_v2.md`) memerintahkan pemeriksaan Pasal 1 sampai 6 berurutan, memetakan pasal ke
    jenis temuan, dan melarang menduga.
 3. Perintah tugas menyebut seluruh pasal agar pencarian pengetahuan memuat semuanya.
-4. Model: `gemini-3.8-flash` untuk profil seimbang (putaran 1: `gemini-3.5-flash-lite`).
+4. Model: **tetap `gemini-3.5-flash-lite`** seperti putaran 1. Rencana memakai `gemini-3.8-flash` dibatalkan sebelum
+   dijalankan: `gemini-3.6-flash`, `gemini-3.8-flash`, dan `gemini-4-hydrogen` sama-sama menjawab 503 pada tier gratis
+   (dicoba 2 Desember 2026), hanya `gemini-3.5-flash-lite` yang menjawab.
 
 Tiap SPJ tetap dijalankan sekali; hanya kegagalan teknis yang diulang. Hasil putaran 1 dan 2 dilaporkan berdampingan,
 dan putaran 2 tidak menggantikan putaran 1.
