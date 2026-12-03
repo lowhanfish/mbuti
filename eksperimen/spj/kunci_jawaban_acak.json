@@ -1,0 +1,217 @@
+{
+  "SPJ-A01": {
+    "judul": "Pengadaan Perangkat Jaringan",
+    "berkas": "berkas_acak/SPJ-A01.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 7050000,
+      "kuitansi": 7050000,
+      "rincian": 7140000
+    },
+    "kesalahan": [
+      {
+        "jenis": "NOMINAL",
+        "kritis": true,
+        "penanda": [
+          "1.290.000",
+          "1.200.000",
+          "NT-5292",
+          "7.140.000"
+        ],
+        "uraian": "Rincian UPS 1 x 1.200.000 ditulis 1.290.000 (seharusnya 1.200.000); jumlah rincian 7.140.000 lawan kuitansi 7.050.000."
+      }
+    ]
+  },
+  "SPJ-A02": {
+    "judul": "Rapat Koordinasi Data Statistik Sektoral",
+    "berkas": "berkas_acak/SPJ-A02.pdf",
+    "bersih": true,
+    "angka": {
+      "nota": 2170000,
+      "kuitansi": 2170000,
+      "rincian": 2170000
+    },
+    "kesalahan": []
+  },
+  "SPJ-A03": {
+    "judul": "Rapat Koordinasi Data Statistik Sektoral",
+    "berkas": "berkas_acak/SPJ-A03.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 750000,
+      "kuitansi": 750000,
+      "rincian": 750000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "daftar hadir",
+          "Daftar hadir",
+          "Daftar Hadir",
+          "DAFTAR HADIR"
+        ],
+        "uraian": "Kegiatan tanpa daftar hadir."
+      }
+    ]
+  },
+  "SPJ-A04": {
+    "judul": "Pengadaan Peralatan Dokumentasi",
+    "berkas": "berkas_acak/SPJ-A04.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 5650000,
+      "kuitansi": 5650000,
+      "rincian": 5650000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TANGGAL",
+        "kritis": true,
+        "penanda": [
+          "NT-3558",
+          "28 September"
+        ],
+        "uraian": "Nota NT-3558 bertanggal 28 September 2026, di luar periode."
+      }
+    ]
+  },
+  "SPJ-A05": {
+    "judul": "Pengadaan Peralatan Dokumentasi",
+    "berkas": "berkas_acak/SPJ-A05.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 8000000,
+      "kuitansi": 8000000,
+      "rincian": 8000000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "KW-9293",
+          "kuitansi",
+          "Kuitansi",
+          "penerima"
+        ],
+        "uraian": "Kuitansi tidak ditandatangani penerima."
+      }
+    ]
+  },
+  "SPJ-A06": {
+    "judul": "Konsultasi Aplikasi ke Kementerian",
+    "berkas": "berkas_acak/SPJ-A06.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 3140000,
+      "kuitansi": 4980000,
+      "rincian": 4980000
+    },
+    "kesalahan": [
+      {
+        "jenis": "GANDA",
+        "kritis": true,
+        "penanda": [
+          "TK-8277"
+        ],
+        "uraian": "Nota TK-8277 dibebankan pada dua baris rincian.",
+        "boleh": [
+          {
+            "jenis": "NOMINAL",
+            "penanda": [
+              "TK-8277",
+              "4.980.000",
+              "3.140.000"
+            ],
+            "uraian": "Akibatnya rincian dan kuitansi melebihi jumlah nota."
+          }
+        ]
+      }
+    ]
+  },
+  "SPJ-A07": {
+    "judul": "Pengadaan Perangkat Jaringan",
+    "berkas": "berkas_acak/SPJ-A07.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 6300000,
+      "kuitansi": 6030000,
+      "rincian": 6300000
+    },
+    "kesalahan": [
+      {
+        "jenis": "GANDA",
+        "kritis": true,
+        "penanda": [
+          "NT-6746"
+        ],
+        "uraian": "Nota NT-6746 dilampirkan dan dibebankan dua kali."
+      },
+      {
+        "jenis": "NOMINAL",
+        "kritis": true,
+        "penanda": [
+          "6.030.000",
+          "6.300.000"
+        ],
+        "uraian": "Kuitansi Rp6.030.000, sedangkan nota dan rincian Rp6.300.000."
+      }
+    ]
+  },
+  "SPJ-A08": {
+    "judul": "Sosialisasi Layanan Aduan Warga",
+    "berkas": "berkas_acak/SPJ-A08.pdf",
+    "bersih": true,
+    "angka": {
+      "nota": 2676000,
+      "kuitansi": 2676000,
+      "rincian": 2676000
+    },
+    "kesalahan": []
+  },
+  "SPJ-A09": {
+    "judul": "Rapat Evaluasi Aplikasi Layanan",
+    "berkas": "berkas_acak/SPJ-A09.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 880000,
+      "kuitansi": 880000,
+      "rincian": 880000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "daftar hadir",
+          "Daftar hadir",
+          "Daftar Hadir",
+          "DAFTAR HADIR"
+        ],
+        "uraian": "Kegiatan tanpa daftar hadir."
+      }
+    ]
+  },
+  "SPJ-A10": {
+    "judul": "Bimtek Aplikasi Kepegawaian",
+    "berkas": "berkas_acak/SPJ-A10.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 4500000,
+      "kuitansi": 4500000,
+      "rincian": 4500000
+    },
+    "kesalahan": [
+      {
+        "jenis": "GANDA",
+        "kritis": true,
+        "penanda": [
+          "HN-9289"
+        ],
+        "uraian": "Nota HN-9289 dilampirkan dan dibebankan dua kali."
+      }
+    ]
+  }
+}

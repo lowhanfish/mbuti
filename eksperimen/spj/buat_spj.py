@@ -21,6 +21,8 @@ HERE = Path(__file__).parent
 # Putaran 2 (`--v2`): tanda tangan berupa goresan gambar, bukan teks bergaris
 V2 = "--v2" in sys.argv
 OUT = HERE / ("berkas_v2" if V2 else "berkas")
+# Putaran 5: tanda tangan kosong tidak diberi tulisan "(belum ditandatangani)"
+LABEL_TTD_KOSONG = True
 INSTANSI = "DINAS KOMUNIKASI DAN INFORMATIKA KABUPATEN SUMBER BARU"
 BULAN = [
     "",
@@ -147,7 +149,8 @@ class Halaman:
                     self.pdf.drawString(x + 10, self.y - 38, "~" + nama.split()[0] + "~")
             else:
                 self.pdf.setFont("Helvetica", 8)
-                self.pdf.drawString(x + 10, self.y - 36, "(belum ditandatangani)")
+                if LABEL_TTD_KOSONG:
+                    self.pdf.drawString(x + 10, self.y - 36, "(belum ditandatangani)")
             self.pdf.setFont("Helvetica-Bold", 10)
             self.pdf.drawString(x, self.y - 62, nama)
         self.y -= 90

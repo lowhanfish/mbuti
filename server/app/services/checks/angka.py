@@ -44,6 +44,12 @@ ROW = re.compile(
 )
 NUMBER = re.compile(r"^Nomor\s*:\s*(\S+)")
 RECEIPT_GRACE_DAYS = 3
+# Aturan contoh eksperimen (aturan_pemeriksaan.md); bukan peraturan sungguhan
+STAMP_ABOVE = 5_000_000
+HONOR_MAX = 1_500_000
+MEAL_MAX_PER_DAY = 60_000
+NEEDS_ATTENDANCE = ("rapat", "bimbingan", "bimtek", "sosialisasi")
+MEAL_WORDS = ("snack", "makan", "konsumsi")
 
 
 def rp(value: int) -> str:
@@ -83,6 +89,7 @@ def check_pages(pages: list[str]) -> str | None:
     receipts, proofs, details = [], [], []
     period: tuple[datetime.date, datetime.date] | None = None
     attendance_days: list[datetime.date] = []
+    kind, participants, has_attendance, has_travel_order, has_ticket = "", 0, False, False, False
     for page in pages:
         lines = _lines(page)
         text = " ".join(lines)
@@ -107,7 +114,10 @@ def check_pages(pages: list[str]) -> str | None:
                 None,
             )
             details.append({"rows": rows, "total": total})
+        elif any("PERJALANAN DINAS" in line for line in lines[:3]):
+            has_travel_order = True
         elif "DAFTAR HADIR" in lines:
+            has_attendance = True
             attendance_days += [d for line in lines if "No" in line and (d := parse_date(line))]
             attendance_days += [d for x in DATE.finditer(text) if (d := parse_date(x.group(0)))]
         elif any(line.startswith("Nomor") for line in lines) and any(
@@ -125,7 +135,13 @@ def check_pages(pages: list[str]) -> str | None:
                 None,
             )
             proofs.append({"no": number, "date": when, "row": row, "total": total})
+            has_ticket = has_ticket or "TIKET" in lines
         elif any(line.startswith("Periode kegiatan") for line in lines):
+            kind = next(
+                (x.split(":", 1)[1].strip().lower() for x in lines if x.startswith("Jenis")), ""
+            )
+            people = next((x for x in lines if x.startswith("Jumlah peserta")), "")
+            participants = int(m.group(1)) if (m := re.search(r"(\d+)", people)) else 0
             line = next(x for x in lines if x.startswith("Periode kegiatan"))
             dates = [d for m in DATE.finditer(line) if (d := parse_date(m.group(0)))]
             if len(dates) == 2:
@@ -229,6 +245,39 @@ def check_pages(pages: list[str]) -> str | None:
             say(f"Daftar hadir memuat tanggal {day}, di luar periode.")
         if not outside and not late:
             say("Semua tanggal nota dan daftar hadir berada dalam periode kegiatan.", bad=False)
+
+    # Kelengkapan dan batas biaya menurut aturan contoh
+    if any(word in kind for word in NEEDS_ATTENDANCE) and not has_attendance:
+        say(f"Kelengkapan: kegiatan jenis '{kind}' tanpa daftar hadir pada lampiran.")
+    if ("perjalanan" in kind or has_ticket) and not has_travel_order:
+        say("Kelengkapan: ada perjalanan dinas (tiket atau jenis kegiatan) tetapi tidak ada SPPD.")
+    if receipt["amount"] is not None and receipt["amount"] > STAMP_ABOVE and not receipt["stamp"]:
+        say(
+            f"Kelengkapan: kuitansi {rp(receipt['amount'])} di atas {rp(STAMP_ABOVE)} "
+            "tanpa meterai."
+        )
+    for row in detail["rows"]:
+        name, qty, unit, price = row.group(1), int(row.group(2)), row.group(3), money(row.group(4))
+        if "honor" in name.lower() and unit.startswith("orang") and price > HONOR_MAX:
+            say(f"Batas: honor '{name}' {rp(price)} per orang, di atas {rp(HONOR_MAX)}.")
+    if period and participants:
+        days = (period[1] - period[0]).days + 1
+        # Bukti yang dibebankan dua kali sudah dilaporkan sebagai ganda; dihitung sekali di sini
+        seen_refs: set[str] = set()
+        meals = 0
+        for r in detail["rows"]:
+            if not any(w in r.group(1).lower() for w in MEAL_WORDS):
+                continue
+            if r.group(6) and r.group(6) in seen_refs:
+                continue
+            seen_refs.add(r.group(6) or "")
+            meals += money(r.group(5))
+        per_day = meals // (participants * days) if meals else 0
+        if per_day > MEAL_MAX_PER_DAY:
+            say(
+                f"Batas: konsumsi {rp(per_day)} per peserta per hari ({participants} peserta, "
+                f"{days} hari), di atas {rp(MEAL_MAX_PER_DAY)}."
+            )
 
     # Meterai (fakta, bukan putusan)
     if receipt["amount"] is not None:

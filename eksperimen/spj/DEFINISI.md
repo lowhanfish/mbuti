@@ -81,3 +81,15 @@ Selain itu sama dengan putaran 3 (bahan `berkas_v2/`, uraian v2, perintah, model
 program ditulis untuk tata letak SPJ fiktif ini (label "Uang sejumlah", "TOTAL", "JUMLAH TOTAL"), jadi putaran ini
 menguji arsitekturnya, bukan kemampuan umum pada dokumen berformat lain. Kelemahan yang tidak ditangani program
 (tanda tangan, SPPD yang tidak ada, aturan meterai) tetap pada model.
+
+## Putaran 5: set SPJ baru (dikunci sebelum dijalankan, 3 Desember 2026)
+
+Tujuan: menguji apakah hasil putaran 4 bertahan pada SPJ yang **tidak dipakai saat merancang**. Sepuluh SPJ baru
+dibuat program dari benih `20261203` (`buat_spj_acak.py`): jenis kegiatan, angka, tanggal, nomor, dan kesalahan
+diundi; kunci (`kunci_jawaban_acak.json`) ditulis program bersama penyisipannya. Hasil undian: 2 SPJ bersih,
+9 kesalahan (6 kritis). Tanda tangan kosong tidak lagi diberi tulisan "(belum ditandatangani)". Sistem yang diuji
+sama dengan putaran 4, ditambah pemeriksaan kelengkapan dan batas biaya oleh program (dokumen wajib per jenis
+kegiatan, meterai di atas Rp5.000.000, honor, konsumsi). Uraian v2, perintah, model, `MAX_IMAGES_PER_STEP=12`,
+`PRECHECK_NUMBERS=true`, definisi, penilai, dan ambang tidak berubah. Saya tidak membaca isi SPJ satu per satu
+sebelum dijalankan; yang diperiksa hanya jumlah kesalahan per jenis. Setelah hasil terlihat, set ini tidak diubah
+dan tidak diundi ulang.

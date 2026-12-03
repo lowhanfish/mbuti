@@ -49,3 +49,12 @@ def test_small_helpers():
     assert money("1.234.567") == 1_234_567
     assert str(parse_date("terima 4 Maret 2026 di")) == "2026-03-04"
     assert parse_date("31 Februari 2026") is None and parse_date("tidak ada") is None
+
+
+def test_completeness_and_limits():
+    assert "tidak ada SPPD" in hasil(5)
+    assert "Rp7.080.000 di atas Rp5.000.000 tanpa meterai" in hasil(8)
+    # Bukti yang dibebankan dua kali tidak dihitung dua kali sebagai konsumsi
+    assert "Batas: konsumsi" not in hasil(9)
+    for nomor in (1, 7, 10):
+        assert "Kelengkapan" not in hasil(nomor) and "Batas" not in hasil(nomor)
