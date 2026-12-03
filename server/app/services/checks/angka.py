@@ -209,10 +209,15 @@ def check_pages(pages: list[str]) -> str | None:
     for row in detail["rows"]:
         if row.group(6):
             rincian_by_ref[row.group(6)] = rincian_by_ref.get(row.group(6), 0) + money(row.group(5))
+    # Nota bernomor sama dijumlahkan dulu: lampiran ganda sudah dilaporkan sebagai ganda di bawah
+    proof_by_no: dict[str, int] = {}
     for proof in proofs:
-        listed = rincian_by_ref.get(proof["no"])
-        if listed is not None and proof["total"] is not None and listed != proof["total"]:
-            say(f"Bukti {proof['no']}: nota {rp(proof['total'])}, pada rincian {rp(listed)}.")
+        if proof["no"] and proof["total"] is not None:
+            proof_by_no[proof["no"]] = proof_by_no.get(proof["no"], 0) + proof["total"]
+    for number, total in proof_by_no.items():
+        listed = rincian_by_ref.get(number)
+        if listed is not None and listed != total:
+            say(f"Bukti {number}: nota {rp(total)}, pada rincian {rp(listed)}.")
 
     # Nomor bukti ganda
     counted = Counter(p["no"] for p in proofs if p["no"])

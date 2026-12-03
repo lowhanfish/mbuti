@@ -58,3 +58,12 @@ def test_completeness_and_limits():
     assert "Batas: konsumsi" not in hasil(9)
     for nomor in (1, 7, 10):
         assert "Kelengkapan" not in hasil(nomor) and "Batas" not in hasil(nomor)
+
+
+def test_duplicate_attachment_is_not_also_reported_as_a_false_amount_gap():
+    # SPJ 03 melampirkan dan membebankan NT-0455 dua kali: ganda, tanpa selisih semu
+    text = hasil(3)
+    assert "NT-0455 muncul 2 kali" in text
+    assert "Bukti NT-0455: nota" not in text
+    # SPJ 09: satu nota dibebankan dua kali tetap memunculkan selisih nota lawan rincian
+    assert "Bukti NT-1001: nota Rp320.000, pada rincian Rp640.000" in hasil(9)

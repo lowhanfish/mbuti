@@ -12,7 +12,8 @@ from app.services.knowledge import storage
 
 TITLE = (
     "Hasil pemeriksaan program (dihitung kode dari teks lampiran, bukan perkiraan; andalkan ini "
-    "untuk angka, tanggal, dan nomor ganda)"
+    "untuk angka, tanggal, dan nomor ganda; setiap temuan yang berasal dari sini wajib menyalin "
+    "nominal, tanggal, dan nomor bukti persis seperti tertulis di sini)"
 )
 
 

@@ -248,11 +248,13 @@ def berlaku(penyisip, s) -> bool:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--benih", type=int, default=20261203)
+    parser.add_argument("--nama", default="acak", help="akhiran folder dan kunci")
+    parser.add_argument("--awalan", default="A", help="huruf pada kode SPJ")
     args = parser.parse_args()
     rng = random.Random(args.benih)
     b.V2 = True
     b.LABEL_TTD_KOSONG = False
-    b.OUT = HERE / "berkas_acak"
+    b.OUT = HERE / f"berkas_{args.nama}"
     b.OUT.mkdir(exist_ok=True)
     nomor = Nomor(rng)
     # Dua SPJ bersih, sisanya satu atau dua kesalahan
@@ -260,7 +262,7 @@ def main() -> None:
     rng.shuffle(banyak)
     kunci = {}
     for i, n in enumerate(banyak, 1):
-        kode = f"SPJ-A{i:02d}"
+        kode = f"SPJ-{args.awalan}{i:02d}"
         spec = kegiatan(rng, kode, nomor)
         kesalahan = []
         # Penyisip yang tidak berlaku untuk SPJ ini diganti yang lain, sampai jumlahnya tercapai
@@ -280,9 +282,9 @@ def main() -> None:
                 kesalahan.append(entri)
         clean = {k: v for k, v in spec.items() if not k.startswith("_")}
         angka = b.buat(clean)
-        kunci[kode] = {"judul": spec["judul"], "berkas": f"berkas_acak/{kode}.pdf", "bersih": not kesalahan,
+        kunci[kode] = {"judul": spec["judul"], "berkas": f"berkas_{args.nama}/{kode}.pdf", "bersih": not kesalahan,
                        "angka": angka, "kesalahan": kesalahan}
-    (HERE / "kunci_jawaban_acak.json").write_text(json.dumps(kunci, indent=2, ensure_ascii=False) + "\n",
+    (HERE / f"kunci_jawaban_{args.nama}.json").write_text(json.dumps(kunci, indent=2, ensure_ascii=False) + "\n",
                                                    encoding="utf-8")
     print(f"{len(kunci)} SPJ dibuat; bersih: {sum(v['bersih'] for v in kunci.values())}")
 

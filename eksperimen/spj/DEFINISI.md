@@ -93,3 +93,11 @@ kegiatan, meterai di atas Rp5.000.000, honor, konsumsi). Uraian v2, perintah, mo
 `PRECHECK_NUMBERS=true`, definisi, penilai, dan ambang tidak berubah. Saya tidak membaca isi SPJ satu per satu
 sebelum dijalankan; yang diperiksa hanya jumlah kesalahan per jenis. Setelah hasil terlihat, set ini tidak diubah
 dan tidak diundi ulang.
+
+## Putaran 6: set baru kedua (dikunci sebelum dijalankan, 3 Desember 2026)
+
+Perbaikan dari putaran 5, tanpa mengubah definisi, penilai, dan ambang: (1) program menjumlahkan nota bernomor sama
+sebelum membandingkannya dengan rincian, sehingga lampiran ganda tidak lagi menghasilkan selisih semu; (2) bahan
+"Hasil pemeriksaan program" mewajibkan role menyalin nominal, tanggal, dan nomor bukti persis. Diuji pada set baru
+dari benih `20261204` (`berkas_acak2/`, `kunci_jawaban_acak2.json`; 2 bersih, 9 kesalahan, 3 kritis). Set putaran 5
+tidak dipakai lagi untuk menilai, karena sudah terlihat. Sistem lain sama dengan putaran 5.

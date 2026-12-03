@@ -1,0 +1,221 @@
+{
+  "SPJ-B01": {
+    "judul": "Rapat Koordinasi Data Statistik Sektoral",
+    "berkas": "berkas_acak2/SPJ-B01.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 800000,
+      "kuitansi": 800000,
+      "rincian": 800000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "KW-7341",
+          "kuitansi",
+          "Kuitansi",
+          "penerima"
+        ],
+        "uraian": "Kuitansi tidak ditandatangani penerima."
+      }
+    ]
+  },
+  "SPJ-B02": {
+    "judul": "Pengadaan Perlengkapan Ruang Server",
+    "berkas": "berkas_acak2/SPJ-B02.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 6250000,
+      "kuitansi": 2650000,
+      "rincian": 6250000
+    },
+    "kesalahan": [
+      {
+        "jenis": "NOMINAL",
+        "kritis": true,
+        "penanda": [
+          "2.650.000",
+          "6.250.000"
+        ],
+        "uraian": "Kuitansi Rp2.650.000, sedangkan nota dan rincian Rp6.250.000."
+      }
+    ]
+  },
+  "SPJ-B03": {
+    "judul": "Bimtek Tanda Tangan Elektronik",
+    "berkas": "berkas_acak2/SPJ-B03.pdf",
+    "bersih": true,
+    "angka": {
+      "nota": 4623000,
+      "kuitansi": 4623000,
+      "rincian": 4623000
+    },
+    "kesalahan": []
+  },
+  "SPJ-B04": {
+    "judul": "Bimtek Aplikasi Kepegawaian",
+    "berkas": "berkas_acak2/SPJ-B04.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 3180000,
+      "kuitansi": 3180000,
+      "rincian": 3180000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "KW-1451",
+          "kuitansi",
+          "Kuitansi",
+          "penerima"
+        ],
+        "uraian": "Kuitansi tidak ditandatangani penerima."
+      }
+    ]
+  },
+  "SPJ-B05": {
+    "judul": "Pengadaan Peralatan Dokumentasi",
+    "berkas": "berkas_acak2/SPJ-B05.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 8150000,
+      "kuitansi": 8150000,
+      "rincian": 8150000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TANGGAL",
+        "kritis": true,
+        "penanda": [
+          "NT-1639",
+          "5 November"
+        ],
+        "uraian": "Nota NT-1639 bertanggal 5 November 2026, di luar periode."
+      }
+    ]
+  },
+  "SPJ-B06": {
+    "judul": "Pengadaan Perangkat Jaringan",
+    "berkas": "berkas_acak2/SPJ-B06.pdf",
+    "bersih": true,
+    "angka": {
+      "nota": 4450000,
+      "kuitansi": 4450000,
+      "rincian": 4450000
+    },
+    "kesalahan": []
+  },
+  "SPJ-B07": {
+    "judul": "Bimtek Aplikasi Kepegawaian",
+    "berkas": "berkas_acak2/SPJ-B07.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 6483000,
+      "kuitansi": 6483000,
+      "rincian": 6483000
+    },
+    "kesalahan": [
+      {
+        "jenis": "LAIN",
+        "kritis": false,
+        "penanda": [
+          "honor",
+          "Honor",
+          "HN-3796"
+        ],
+        "uraian": "Honor narasumber Rp2.000.000 per orang, di atas Rp1.500.000."
+      },
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "daftar hadir",
+          "Daftar hadir",
+          "Daftar Hadir",
+          "DAFTAR HADIR"
+        ],
+        "uraian": "Kegiatan tanpa daftar hadir."
+      }
+    ]
+  },
+  "SPJ-B08": {
+    "judul": "Rapat Evaluasi Aplikasi Layanan",
+    "berkas": "berkas_acak2/SPJ-B08.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 970000,
+      "kuitansi": 970000,
+      "rincian": 970000
+    },
+    "kesalahan": [
+      {
+        "jenis": "TIDAK_LENGKAP",
+        "kritis": false,
+        "penanda": [
+          "daftar hadir",
+          "Daftar hadir",
+          "Daftar Hadir",
+          "DAFTAR HADIR"
+        ],
+        "uraian": "Kegiatan tanpa daftar hadir."
+      }
+    ]
+  },
+  "SPJ-B09": {
+    "judul": "Pengadaan Perangkat Jaringan",
+    "berkas": "berkas_acak2/SPJ-B09.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 8500000,
+      "kuitansi": 11050000,
+      "rincian": 11050000
+    },
+    "kesalahan": [
+      {
+        "jenis": "GANDA",
+        "kritis": true,
+        "penanda": [
+          "NT-2406"
+        ],
+        "uraian": "Nota NT-2406 dibebankan pada dua baris rincian.",
+        "boleh": [
+          {
+            "jenis": "NOMINAL",
+            "penanda": [
+              "NT-2406",
+              "11.050.000",
+              "8.500.000"
+            ],
+            "uraian": "Akibatnya rincian dan kuitansi melebihi jumlah nota."
+          }
+        ]
+      }
+    ]
+  },
+  "SPJ-B10": {
+    "judul": "Sosialisasi Layanan Aduan Warga",
+    "berkas": "berkas_acak2/SPJ-B10.pdf",
+    "bersih": false,
+    "angka": {
+      "nota": 5500000,
+      "kuitansi": 5500000,
+      "rincian": 5500000
+    },
+    "kesalahan": [
+      {
+        "jenis": "LAIN",
+        "kritis": false,
+        "penanda": [
+          "honor",
+          "Honor",
+          "HN-8523"
+        ],
+        "uraian": "Honor narasumber Rp1.750.000 per orang, di atas Rp1.500.000."
+      }
+    ]
+  }
+}
