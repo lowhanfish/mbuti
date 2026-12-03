@@ -1,0 +1,12 @@
+{
+  "SPJ-01": "TIDAK ADA TEMUAN",
+  "SPJ-02": "1. NOMINAL | Rincian Biaya dan Nota NT-0423 | Terdapat selisih nominal pada baris 'Cetak modul' di rincian biaya (Rp765.000) dibandingkan nota asli NT-0423 (Rp675.000) | Pasal 1\n2. NOMINAL | Kuitansi KW-002 dan Rincian Biaya | Jumlah pada kuitansi (Rp3.645.000) tidak sesuai dengan jumlah pada rincian biaya (Rp3.735.000) | Pasal 1",
+  "SPJ-03": "1. GANDA | bukti NT-0455 | Nomor nota NT-0455 muncul 2 kali pada lampiran dan dibebankan pada 2 baris rincian | Pasal 4",
+  "SPJ-04": "1. TANGGAL | Nota NT-0512 | Tanggal nota 27 Mei 2026 di luar periode kegiatan 8 Juni 2026 s.d. 9 Juni 2026 | Pasal 3",
+  "SPJ-05": "TIDAK ADA TEMUAN",
+  "SPJ-06": "1. NOMINAL | Kuitansi KW-006 dan Rincian Biaya | Nilai pada kuitansi (Rp3.020.000) tidak sesuai dengan jumlah pada rincian biaya dan seluruh nota (Rp3.200.000) | Pasal 1",
+  "SPJ-07": "TIDAK ADA TEMUAN",
+  "SPJ-08": "1. TANGGAL | Nota Pembelian nomor NT-0904 | Tanggal nota 1 Juli 2026 berada di luar periode kegiatan 6 Juli s.d. 8 Juli 2026 | Pasal 3",
+  "SPJ-09": "1. NOMINAL | Kuitansi KW-009, rincian biaya, dan nota NT-1001 serta NT-1002 | Nominal pada kuitansi (Rp1.200.000) dan rincian biaya (Rp1.200.000) tidak sama dengan jumlah seluruh nota (Rp880.000) | Pasal 1\n2. NOMINAL | Rincian biaya dan nota NT-1001 | Nilai pada nota NT-1001 sebesar Rp320.000, tetapi dicantumkan sebesar Rp640.000 pada rincian biaya | Pasal 2\n3. GANDA | Rincian biaya dan nota NT-1001 | Nomor bukti NT-1001 dibebankan pada 2 baris rincian biaya yang berbeda | Pasal 4",
+  "SPJ-10": "1. TIDAK_LENGKAP | Kuitansi KW-010 | Kolom tanda tangan penerima pada kuitansi kosong (tertulis belum ditandatangani) | Pasal 5"
+}

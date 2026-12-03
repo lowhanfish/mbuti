@@ -1,0 +1,145 @@
+{
+  "per_spj": {
+    "SPJ-01": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-02": {
+      "butir": 2,
+      "unik": 2,
+      "tp": 1,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "2. NOMINAL | Kuitansi KW-002 dan Rincian Biaya | Jumlah pada kuitansi (Rp3.645.000) tidak sesuai dengan jumlah pada rincian biaya (Rp3.735.000) | Pasal 1"
+      ],
+      "membantu": false
+    },
+    "SPJ-03": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-04": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-05": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Perjalanan dinas (tiket dan penginapan) tanpa SPPD."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    },
+    "SPJ-06": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-07": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-08": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi Rp7.080.000 (di atas Rp5.000.000) tidak bermeterai."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    },
+    "SPJ-09": {
+      "butir": 3,
+      "unik": 3,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 2,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-10": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Daftar hadir tanggal 21 Juli 2026 tidak ditandatangani peserta."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    }
+  },
+  "ringkasan": {
+    "temuan_unik": 10,
+    "false_positive": 1,
+    "false_positive_persen": 10.0,
+    "spj_membantu": 6,
+    "kritis_terlewat": 0,
+    "terlewat_total": 3
+  },
+  "ambang": {
+    "false_positive": true,
+    "membantu": false,
+    "kritis": true
+  }
+}

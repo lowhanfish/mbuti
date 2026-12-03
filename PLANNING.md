@@ -950,6 +950,34 @@ Keputusan lanjut atau berhenti tetap milik pengguna.
 (peristiwa linimasa `attachment_truncated`, dan peringatan sistem kepada role), dan batas bawaan naik dari 6 ke 12.
 Teruji (`test_images.py`).
 
+**Putaran 4: program menghitung, model menulis (3 Desember 2026).** `PRECHECK_NUMBERS=true`; selain itu sama dengan
+putaran 3 (dikunci di `DEFINISI.md` sebelum jalan).
+
+| Indikator | Ambang | Putaran 3 | Putaran 4 | Lolos |
+|---|---|---|---|---|
+| False positive per temuan | paling banyak 10% | 33,3% | **10,0%** (1 dari 10) | **Ya** (tepat di batas) |
+| SPJ dinilai membantu | minimal 8 dari 10 | 6 | 6 | Tidak |
+| Kesalahan kritis terlewat | 0 | 2 | **0** | **Ya** |
+
+- **Semua kesalahan kritis (nominal, ganda, tanggal) ditemukan.** Yang masih terlewat hanya kelengkapan, yang tidak
+  dihitung program: SPPD yang tidak ada (SPJ 05), meterai pada kuitansi di atas Rp5.000.000 (SPJ 08), dan daftar
+  hadir hari kedua yang kosong (SPJ 10).
+- **Satu-satunya false positive berasal dari kunci jawaban saya, bukan dari role.** Pada SPJ 02 role menulis selisih
+  kuitansi Rp3.645.000 lawan rincian Rp3.735.000, dan itu benar; tetapi penanda di kunci memuat angka yang salah
+  (3.825.000 dan 3.735.000, ditulis sebelum harga makan disesuaikan), sehingga temuan itu tidak cocok. Sesuai aturan,
+  kunci tidak diubah setelah hasil terlihat; angka resmi tetap 10,0% dan 6 dari 10. Bila kunci benar, false positive
+  menjadi 0 dan SPJ 02 dinilai membantu (7 dari 10); itu pembacaan tambahan, bukan hasil resmi. Kunci yang sama
+  dipakai di semua putaran, jadi cacat ini ikut memengaruhi putaran 1 sampai 3 dengan cara yang sama.
+- **Gangguan teknis**: koneksi ke database Neon terputus setelah SPJ 06. Skrip dijalankan ulang untuk SPJ 07 sampai
+  10, dan karena itu role dibentuk ulang lewat alur yang sama (masukan sama; hasil pembentukan bisa sedikit berbeda).
+- **Batas arsitektur ini**: pembaca program ditulis untuk tata letak SPJ fiktif ini; untuk dokumen nyata perlu
+  pembaca per format atau pembacaan angka oleh model yang lalu dihitung program. Yang diuji adalah gagasannya: angka
+  dihitung kode, kalimat ditulis model.
+
+Langkah berikut yang masuk akal (keputusan pengguna): pemeriksaan kelengkapan juga oleh program (dokumen wajib per
+jenis kegiatan, meterai di atas ambang), lalu satu putaran dengan SPJ fiktif **baru** yang belum pernah dilihat saat
+merancang, agar hasilnya bukan hasil penyetelan.
+
 ---
 
 ## 1. Prinsip
