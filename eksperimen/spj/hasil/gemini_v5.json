@@ -1,0 +1,12 @@
+{
+  "SPJ-A01": "1. NOMINAL | nota NT-5292 dan rincian biaya | Rincian baris UPS pada nota tertulis Rp1.200.000, sedangkan pada rincian biaya tertulis Rp1.290.000 | Pasal 1\n2. NOMINAL | kuitansi KW-8046, rincian biaya, dan total nota | Nominal kuitansi Rp7.050.000, jumlah seluruh nota Rp7.050.000, sedangkan jumlah pada rincian biaya Rp7.140.000 | Pasal 1",
+  "SPJ-A02": "TIDAK ADA TEMUAN",
+  "SPJ-A03": "1. TIDAK_LENGKAP | daftar hadir kegiatan rapat | kegiatan rapat tidak melampirkan daftar hadir peserta | Pasal 5",
+  "SPJ-A04": "1. TANGGAL | Nota NT-3558 | Tanggal nota 28 September 2026 berada di luar periode kegiatan (11 Oktober 2026 s.d. 11 Oktober 2026) | Pasal 3",
+  "SPJ-A05": "TIDAK ADA TEMUAN",
+  "SPJ-A06": "1. NOMINAL | kuitansi KW-8184 dan rincian biaya | Terdapat selisih antara jumlah kuitansi/rincian biaya dengan jumlah seluruh nota/bukti pendukung | Pasal 1\n2. NOMINAL | bukti TK-8277 | Nilai pada nota sebesar Rp1.840.000, sedangkan pada rincian biaya tercatat Rp3.680.000 | Pasal 2\n3. GANDA | bukti TK-8277 | Nomor bukti TK-8277 dibebankan pada 2 baris rincian biaya | Pasal 4",
+  "SPJ-A07": "1. NOMINAL | Kuitansi KW-7502 dan Rincian Biaya | Nominal pada kuitansi tidak sama dengan jumlah pada rincian biaya | Pasal 1\n2. GANDA | Nota NT-6746 | Nomor nota muncul lebih dari sekali pada lampiran dan dibebankan pada lebih dari satu baris rincian | Pasal 4",
+  "SPJ-A08": "TIDAK ADA TEMUAN",
+  "SPJ-A09": "1. TIDAK_LENGKAP | Lampiran SPJ-A09 | Kegiatan jenis rapat tidak melampirkan daftar hadir peserta | Pasal 5",
+  "SPJ-A10": "1. NOMINAL | Bukti HN-9289 | Nilai bukti (Rp1.500.000) tidak sesuai dengan jumlah pada rincian biaya yang mencantumkan dua baris masing-masing Rp1.500.000 (total Rp3.000.000) | Pasal 1\n2. GANDA | Bukti HN-9289 | Nomor bukti HN-9289 muncul lebih dari sekali (dua kali) pada lampiran dan dibebankan pada dua baris rincian yang berbeda | Pasal 4"
+}

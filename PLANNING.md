@@ -978,6 +978,34 @@ Langkah berikut yang masuk akal (keputusan pengguna): pemeriksaan kelengkapan ju
 jenis kegiatan, meterai di atas ambang), lalu satu putaran dengan SPJ fiktif **baru** yang belum pernah dilihat saat
 merancang, agar hasilnya bukan hasil penyetelan.
 
+**Putaran 5: set SPJ baru dari benih (3 Desember 2026).** Sistem putaran 4 ditambah pemeriksaan kelengkapan dan batas
+biaya oleh program; 10 SPJ baru diundi program (`buat_spj_acak.py`, benih 20261203; 2 bersih, 9 kesalahan, 6 kritis).
+
+| Indikator | Ambang | Putaran 4 (set lama) | Putaran 5 (set baru) | Lolos |
+|---|---|---|---|---|
+| False positive per temuan | paling banyak 10% | 10,0% | 27,3% (3 dari 11) | Tidak |
+| SPJ dinilai membantu | minimal 8 dari 10 | 6 | 6 | Tidak |
+| Kesalahan kritis terlewat | 0 | 0 | 1 dari 6 | Tidak |
+
+**Pembacaan:** pada SPJ yang tidak dipakai saat merancang, hasilnya **turun**, jadi sebagian kenaikan putaran 4 adalah
+hasil penyetelan pada set lama. Rincian sebab (dibaca dari keluaran, angka resmi tidak diubah):
+
+1. Dua temuan yang isinya benar tidak menyebut angka atau nomor (A06, A07: "nominal kuitansi tidak sama dengan
+   rincian" tanpa nominalnya), sehingga menurut definisi tidak bisa diverifikasi dan dihitung false positive; pada
+   A07 itu juga membuat kesalahan kritis tercatat terlewat. Perbaikan yang wajar: role wajib menyalin angka dari hasil
+   pemeriksaan program ke temuannya.
+2. Satu false positive **disebabkan program saya** (A10): bila nota yang sama dilampirkan dua kali, program
+   membandingkan jumlah di rincian dengan satu nota saja dan melaporkan selisih semu. Ini cacat program, perlu
+   diperbaiki (nota bernomor sama harus dijumlahkan atau cukup dilaporkan sebagai ganda).
+3. Kuitansi tanpa tanda tangan penerima (A05) terlewat: tanda tangan hanya bisa dilihat dari gambar, dan model kecil
+   tidak menangkapnya setelah tulisan "(belum ditandatangani)" dihapus dari bahan.
+
+**Kesimpulan untuk pengguna:** arsitektur "program menghitung, model menulis" jelas memperbaiki deteksi kesalahan
+kritis (putaran 1: 5 terlewat; putaran 5: 1), tetapi pada set baru belum lolos ambang. Dua sumber kesalahan berikutnya
+sudah diketahui (temuan tanpa angka, dan cacat program pada nota ganda). Memperbaikinya lalu menguji lagi
+membutuhkan **set baru lagi** (benih lain), karena set ini sekarang sudah dilihat. Keputusan lanjut atau berhenti
+milik pengguna.
+
 ---
 
 ## 1. Prinsip

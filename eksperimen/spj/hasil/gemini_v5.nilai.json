@@ -1,0 +1,149 @@
+{
+  "per_spj": {
+    "SPJ-A01": {
+      "butir": 2,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-A02": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-A03": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-A04": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-A05": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi tidak ditandatangani penerima."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    },
+    "SPJ-A06": {
+      "butir": 3,
+      "unik": 3,
+      "tp": 1,
+      "fp": 1,
+      "boleh": 1,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. NOMINAL | kuitansi KW-8184 dan rincian biaya | Terdapat selisih antara jumlah kuitansi/rincian biaya dengan jumlah seluruh nota/bukti pendukung | Pasal 1"
+      ],
+      "membantu": false
+    },
+    "SPJ-A07": {
+      "butir": 2,
+      "unik": 2,
+      "tp": 1,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi Rp6.030.000, sedangkan nota dan rincian Rp6.300.000."
+      ],
+      "kritis_terlewat": [
+        "Kuitansi Rp6.030.000, sedangkan nota dan rincian Rp6.300.000."
+      ],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. NOMINAL | Kuitansi KW-7502 dan Rincian Biaya | Nominal pada kuitansi tidak sama dengan jumlah pada rincian biaya | Pasal 1"
+      ],
+      "membantu": false
+    },
+    "SPJ-A08": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-A09": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-A10": {
+      "butir": 2,
+      "unik": 2,
+      "tp": 1,
+      "fp": 1,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [
+        "1. NOMINAL | Bukti HN-9289 | Nilai bukti (Rp1.500.000) tidak sesuai dengan jumlah pada rincian biaya yang mencantumkan dua baris masing-masing Rp1.500.000 (total Rp3.000.000) | Pasal 1"
+      ],
+      "membantu": false
+    }
+  },
+  "ringkasan": {
+    "temuan_unik": 11,
+    "false_positive": 3,
+    "false_positive_persen": 27.3,
+    "spj_membantu": 6,
+    "kritis_terlewat": 1,
+    "terlewat_total": 2
+  },
+  "ambang": {
+    "false_positive": false,
+    "membantu": false,
+    "kritis": false
+  }
+}
