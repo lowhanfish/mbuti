@@ -1006,6 +1006,34 @@ sudah diketahui (temuan tanpa angka, dan cacat program pada nota ganda). Memperb
 membutuhkan **set baru lagi** (benih lain), karena set ini sekarang sudah dilihat. Keputusan lanjut atau berhenti
 milik pengguna.
 
+**Putaran 6: set baru kedua (3 Desember 2026).** Perbaikan dari putaran 5 (nota bernomor sama dijumlahkan; role wajib
+menyalin angka dari hasil program), diuji pada 10 SPJ baru dari benih 20261204 (2 bersih, 9 kesalahan, 3 kritis).
+
+| Indikator | Ambang | Putaran 5 | Putaran 6 | Lolos |
+|---|---|---|---|---|
+| False positive per temuan | paling banyak 10% | 27,3% | **0%** (0 dari 9) | **Ya** |
+| SPJ dinilai membantu | minimal 8 dari 10 | 6 | **8** | **Ya** |
+| Kesalahan kritis terlewat | 0 | 1 | **0** (dari 3) | **Ya** |
+
+**Pertama kalinya ketiga ambang lolos.** Yang masih terlewat: dua kuitansi tanpa tanda tangan penerima (B01, B04);
+tanda tangan hanya bisa dilihat dari gambar, dan model kecil tidak menangkapnya.
+
+**Batas yang harus dibaca bersama hasil ini** (bukan alasan untuk menolaknya, tetapi alasan untuk tidak
+melebih-lebihkannya):
+
+1. Set baru hanya baru **isinya** (angka, tanggal, nomor, kesalahan diundi); **tata letaknya sama** dengan dokumen yang
+   dipakai menulis pembaca program. Pada SPJ nyata berformat lain, pembaca program tidak menghasilkan apa pun dan
+   sistem kembali ke kemampuan model saja (putaran 3: false positive 33%, 2 kritis terlewat).
+2. Set ini hanya memuat **3 kesalahan kritis**; "0 terlewat" dari 3 jauh lebih lemah daripada dari 6.
+3. Sepuluh SPJ, satu model (`gemini-3.5-flash-lite`), satu kali jalan: bukan bukti statistik (bagian 0.5).
+4. Aturan yang diperiksa program adalah aturan fiktif tujuh pasal; aturan sungguhan lebih banyak dan berbeda per
+   instansi.
+
+**Yang ditunjukkan hasil ini**: pemeriksaan SPJ yang angkanya dihitung program dan kalimatnya ditulis model **bisa**
+mencapai ambang yang dikunci, pada dokumen yang bentuknya dikenali program. Pekerjaan nyata berikutnya bukan
+menyetel model, melainkan **membaca SPJ nyata** (format bervariasi, pindaian): mengambil angka dari dokumen nyata,
+lalu menghitungnya dengan program. Itu butuh contoh SPJ nyata yang disamarkan (bagian 0.5) dan keputusan pengguna.
+
 ---
 
 ## 1. Prinsip

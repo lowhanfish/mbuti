@@ -1,0 +1,141 @@
+{
+  "per_spj": {
+    "SPJ-B01": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi tidak ditandatangani penerima."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    },
+    "SPJ-B02": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-B03": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-B04": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [
+        "Kuitansi tidak ditandatangani penerima."
+      ],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": false
+    },
+    "SPJ-B05": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-B06": {
+      "butir": 0,
+      "unik": 0,
+      "tp": 0,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-B07": {
+      "butir": 2,
+      "unik": 2,
+      "tp": 2,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-B08": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-B09": {
+      "butir": 3,
+      "unik": 3,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 2,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    },
+    "SPJ-B10": {
+      "butir": 1,
+      "unik": 1,
+      "tp": 1,
+      "fp": 0,
+      "boleh": 0,
+      "terlewat": [],
+      "kritis_terlewat": [],
+      "tanpa_rujukan": 0,
+      "rincian_fp": [],
+      "membantu": true
+    }
+  },
+  "ringkasan": {
+    "temuan_unik": 9,
+    "false_positive": 0,
+    "false_positive_persen": 0.0,
+    "spj_membantu": 8,
+    "kritis_terlewat": 0,
+    "terlewat_total": 2
+  },
+  "ambang": {
+    "false_positive": true,
+    "membantu": true,
+    "kritis": true
+  }
+}

@@ -1,0 +1,148 @@
+{
+  "role": {
+    "instructions": "1. Terima dokumen SPJ kegiatan dari PPK. 2. Periksa seluruh pasal secara berurutan dari Pasal 1 sampai Pasal 6 pada setiap dokumen SPJ. 3. Catat setiap pelanggaran yang ditemukan tanpa berhenti pada temuan pertama. 4. Susun hasil pemeriksaan dalam format daftar temuan bernomor sesuai ketentuan.",
+    "goal": "Menghasilkan daftar temuan pemeriksaan SPJ kegiatan secara lengkap, objektif, dan sesuai format yang ditentukan tanpa menduga-duga.",
+    "output_format": "text",
+    "provider": "gemini"
+  },
+  "SPJ-B01": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 5509,
+        "cost": 34,
+        "sumber": 6
+      }
+    ],
+    "detik": 18.9,
+    "percobaan": 1
+  },
+  "SPJ-B02": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 5954,
+        "cost": 75,
+        "sumber": 1
+      }
+    ],
+    "detik": 30.8,
+    "percobaan": 1
+  },
+  "SPJ-B03": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 6072,
+        "cost": 37,
+        "sumber": 6
+      }
+    ],
+    "detik": 26.1,
+    "percobaan": 1
+  },
+  "SPJ-B04": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 6077,
+        "cost": 37,
+        "sumber": 6
+      }
+    ],
+    "detik": 22.2,
+    "percobaan": 1
+  },
+  "SPJ-B05": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 6530,
+        "cost": 81,
+        "sumber": 1
+      }
+    ],
+    "detik": 25.4,
+    "percobaan": 1
+  },
+  "SPJ-B06": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 4956,
+        "cost": 31,
+        "sumber": 6
+      }
+    ],
+    "detik": 18.2,
+    "percobaan": 1
+  },
+  "SPJ-B07": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 6625,
+        "cost": 59,
+        "sumber": 2
+      }
+    ],
+    "detik": 20.2,
+    "percobaan": 1
+  },
+  "SPJ-B08": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 6359,
+        "cost": 74,
+        "sumber": 1
+      }
+    ],
+    "detik": 25.7,
+    "percobaan": 1
+  },
+  "SPJ-B09": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 6999,
+        "cost": 97,
+        "sumber": 3
+      }
+    ],
+    "detik": 36.9,
+    "percobaan": 1
+  },
+  "SPJ-B10": {
+    "status_tugas": "completed",
+    "langkah": [
+      {
+        "status": "done",
+        "model": "gemini-3.5-flash-lite",
+        "tokens": 7162,
+        "cost": 87,
+        "sumber": 1
+      }
+    ],
+    "detik": 18.4,
+    "percobaan": 1
+  }
+}

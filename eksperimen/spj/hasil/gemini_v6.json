@@ -1,0 +1,12 @@
+{
+  "SPJ-B01": "TIDAK ADA TEMUAN",
+  "SPJ-B02": "1. NOMINAL | Kuitansi KW-9352, Rincian Biaya, dan Nota NT-1582 serta NT-3240 | Nominal pada kuitansi Rp2.650.000 tidak sama dengan jumlah pada rincian biaya dan nota sebesar Rp6.250.000 | Pasal 1",
+  "SPJ-B03": "TIDAK ADA TEMUAN",
+  "SPJ-B04": "TIDAK ADA TEMUAN",
+  "SPJ-B05": "1. TANGGAL | Nota NT-1639 | Nota bertanggal 2026-11-05 berada di luar periode kegiatan 2026-11-18 s.d. 2026-11-19 | Pasal 3",
+  "SPJ-B06": "TIDAK ADA TEMUAN",
+  "SPJ-B07": "1. TIDAK_LENGKAP | Lampiran SPJ-B07 | Kegiatan bimbingan teknis tanpa daftar hadir pada lampiran | Pasal 5\n2. LAIN | Bukti Honor Narasumber nomor HN-3796 | Honor narasumber Rp2.000.000 per orang melebihi batas ketentuan | Pasal 6",
+  "SPJ-B08": "1. TIDAK_LENGKAP | Lampiran SPJ-B08 | Kegiatan jenis 'rapat' tanpa daftar hadir pada lampiran | Pasal 5",
+  "SPJ-B09": "1. NOMINAL | SPJ-B09, Kuitansi KW-6552 dan Rincian Biaya | Nominal kuitansi Rp11.050.000 tidak sama dengan jumlah seluruh nota Rp8.500.000 | Pasal 1\n2. NOMINAL | SPJ-B09, Bukti NT-2406 | Nota bernilai Rp2.550.000 dibebankan pada rincian sebesar Rp5.100.000 | Pasal 2\n3. GANDA | SPJ-B09, Bukti NT-2406 | Nomor bukti NT-2406 dibebankan pada 2 baris rincian | Pasal 4",
+  "SPJ-B10": "1. LAIN | Bukti Honor Narasumber HN-8523 | Honor narasumber Rp1.750.000 per orang melebihi batas maksimal Rp1.500.000 per orang | Pasal 6"
+}
