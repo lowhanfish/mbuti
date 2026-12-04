@@ -17,6 +17,7 @@ from app.models import (
     WaRoleSetting,
 )
 from app.models.base import utcnow
+from app.services.engine import routing
 from app.services.wa import outbox
 from app.services.wa.phone import masked
 
@@ -69,7 +70,14 @@ def link_for(approval: Approval) -> str:
 
 
 def compose(
-    code: str, task: Task, agent_name: str, version: int, summary: str, link: str, decidable: bool
+    code: str,
+    task: Task,
+    agent_name: str,
+    version: int,
+    summary: str,
+    link: str,
+    decidable: bool,
+    branch: str = "",
 ) -> str:
     """Hanya kode, ringkasan pendek, dan tautan. Isi dokumen tidak pernah masuk ke pesan."""
     lines = [
@@ -77,6 +85,7 @@ def compose(
         f"Pekerjaan: {task.title[:80]} (versi {version})",
         f"Dari: {agent_name}" if agent_name else "",
         summary,
+        branch,
         f"Periksa dokumennya di aplikasi: {link}",
     ]
     if decidable:
@@ -88,6 +97,45 @@ def compose(
             f"Ingin membaca hasilnya di WhatsApp dulu? Tulis #LIHAT-{code}",
         ]
     return "\n".join(line for line in lines if line)
+
+
+async def _branch_note(
+    session: AsyncSession, task: Task, approval: Approval, maker: TaskStep | None
+) -> str:
+    """
+    Satu hasil bisa diteruskan ke beberapa role, masing-masing dengan persetujuan sendiri. Tanpa
+    keterangan ini pesannya tampak kembar dan mudah dikira tugas yang sama diminta dua kali.
+    """
+    follow = approval.follow_up or {}
+    if follow.get("type") != "run_relation" or maker is None:
+        return ""
+    relations = await routing.outgoing(session, maker.agent_id, "complete")
+    if len(relations) < 2:
+        return ""
+    siblings = [
+        request.code
+        for request, other in (
+            await session.execute(
+                select(WaRequest, Approval)
+                .join(Approval, Approval.id == WaRequest.approval_id)
+                .where(
+                    WaRequest.task_id == task.id,
+                    WaRequest.status == OPEN,
+                    Approval.step_id == approval.step_id,
+                    Approval.id != approval.id,
+                )
+                .order_by(Approval.seq)
+            )
+        ).all()
+        if (other.follow_up or {}).get("type") == "run_relation"
+    ]
+    lines = [
+        f"Hasil ini diteruskan ke {len(relations)} role; tiap jalur punya kode sendiri dan "
+        "diputuskan terpisah. Menolak satu jalur tidak menghentikan jalur lain."
+    ]
+    if siblings:
+        lines.append(f"Jalur lain dari hasil yang sama: {', '.join(siblings)}.")
+    return "\n".join(lines)
 
 
 async def on_approval_created(
@@ -114,8 +162,16 @@ async def on_approval_created(
         else approval.question[:200]
     )
     code = code_for(approval)
+    branch = await _branch_note(session, task, approval, maker) if decidable else ""
     text = compose(
-        code, task, agent.name if agent else "", version, summary, link_for(approval), decidable
+        code,
+        task,
+        agent.name if agent else "",
+        version,
+        summary,
+        link_for(approval),
+        decidable,
+        branch,
     )
     request = None
     if decidable:

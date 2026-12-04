@@ -3265,6 +3265,11 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   lama pada role dan pekerjaan yang sama menjadi `superseded` dan dijawab dengan penjelasan beserta kode terbaru.
   Permintaan juga menjadi `cancelled` bila tugasnya dihentikan, dan `decided` setelah diputuskan (di aplikasi atau
   WhatsApp).
+- **Satu hasil, beberapa jalur.** Bila hasil role diteruskan ke beberapa role yang masing-masing butuh izin, tiap
+  jalur punya kode sendiri. Pesannya menyebut bahwa hasil itu bercabang dan kode jalur lain yang masih menunggu.
+  Menolak satu jalur hanya menutup jalur itu (peristiwa `branch_closed` di linimasa); tugas berlanjut atau selesai
+  lewat jalur lain. Tugas baru gagal bila tidak ada jalur lain yang tertunda, antre, atau sudah berjalan. Pada
+  `#TOLAK-K003 karena ... K004`, kode di tagar yang menentukan; kode lain hanya bagian dari alasan.
 - Sesudah menerima keputusan, sistem membalas ("Dicatat: Anda menyetujui X versi N") dan menulis **catatan
   persetujuan** (`ApprovalRecord`): siapa, nomor, keputusan, kode, versi, jalur, isi pesan, apa yang ditampilkan
   kepadanya (`shown`), dan waktu. Keputusan lewat aplikasi juga dicatat (`channel: web`, `shown` memuat pertanyaan

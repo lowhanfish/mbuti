@@ -140,33 +140,46 @@ def wanted_format(text: str) -> str | None:
     return next((kind for kind, names in FORMAT_WORDS if words & names), None)
 
 
+# Label pilihan yang ikut tersalin dari pesan MBUTI ("• Tolak: #TOLAK-K003 ...")
+CHOICE_LABEL = re.compile(r"^\W*(?:setuju|revisi|tolak)\s*:\s*", re.IGNORECASE)
+
+
 def read(text: str) -> Intent:
     codes = {c.upper() for c in CODE.findall(text)}
-    code = next(iter(codes)) if len(codes) == 1 else None
-    if len(codes) > 1:
-        return Intent("unknown", why="beberapa kode disebut")
-
     tags = TAG.findall(text)
     if tags:
         kinds = {TAG_DECISION[verb.lower()] for verb, _ in tags}
         tag_codes = {c.upper() for _, c in tags if c}
-        if len(kinds) > 1 or len(tag_codes) > 1 or (tag_codes and code and tag_codes != {code}):
+        if len(kinds) > 1 or len(tag_codes) > 1:
             return Intent("unknown", why="tagar bertentangan")
+        if tag_codes:
+            # Kode di tagar yang menentukan; kode lain di catatan hanya bagian dari alasannya
+            # ("#TOLAK-K003 karena kita sudah memiliki K004")
+            code = next(iter(tag_codes))
+        elif len(codes) > 1:
+            return Intent("unknown", why="beberapa kode disebut")
+        else:
+            code = next(iter(codes), None)
         kind = kinds.pop()
+        if kind in ("approved", "delegate") and codes - {code}:
+            # Persetujuan tidak pernah ditebak: "#SETUJU K003 K004" ditanyakan
+            return Intent("unknown", why="beberapa kode disebut")
         if kind == "view":
-            return Intent(
-                "view",
-                code=(tag_codes and next(iter(tag_codes))) or code,
-                wanted=wanted_format(text),
-            )
-        note = TAG.sub(" ", text, count=1)
-        note = re.sub(r"\s+", " ", CODE.sub("", note)).strip(" ,.:-")
+            return Intent("view", code=code, wanted=wanted_format(text))
+        note = CHOICE_LABEL.sub("", TAG.sub(" ", text, count=1).strip())
+        if not tag_codes and code:
+            note = re.sub(rf"\b{code}\b", "", note, flags=re.IGNORECASE)
+        note = re.sub(r"\s+", " ", note).strip(" ,.:-")
         return Intent(
             "delegate" if kind == "delegate" else "decision",
             None if kind == "delegate" else kind,
-            (tag_codes and next(iter(tag_codes))) or code,
+            code,
             note,
         )
+
+    code = next(iter(codes)) if len(codes) == 1 else None
+    if len(codes) > 1:
+        return Intent("unknown", why="beberapa kode disebut")
 
     cleaned = re.sub(r"\s+", " ", CODE.sub("", text)).strip()
     lower = cleaned.lower()

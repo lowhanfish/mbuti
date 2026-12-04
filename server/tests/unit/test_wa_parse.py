@@ -80,3 +80,16 @@ def test_phone_normalisation(monkeypatch):
     assert normalize("0062812345678") == "62812345678"
     with pytest.raises(InvalidPhone):
         normalize("123")
+
+
+def test_tag_code_decides_and_other_codes_stay_in_the_reason():
+    # Baris pilihan yang tersalin dari pesan MBUTI, dengan alasan yang menyebut kode lain
+    intent = parse.read("Tolak: #TOLAK-K003 karena kita sudah memiliki K004")
+    assert (intent.decision, intent.code, intent.note) == (
+        "rejected",
+        "K003",
+        "karena kita sudah memiliki K004",
+    )
+    # Persetujuan yang menyebut dua kode tetap ditanyakan
+    assert parse.read("#SETUJU K003 K004").kind == "unknown"
+    assert parse.read("#SETUJU-K003 #TOLAK-K004").kind == "unknown"

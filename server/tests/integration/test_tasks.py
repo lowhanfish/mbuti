@@ -318,6 +318,31 @@ async def test_rejection_follows_on_rejected_then_fails(world, database, office)
     assert pending(task) == []
 
 
+async def test_rejecting_one_branch_keeps_the_other(world, database, office):
+    """Satu hasil ke dua role: menolak satu jalur hanya menutup jalur itu."""
+    client = office["client"]
+    (sari,) = await add_agents(world, "a", "Sari")
+    for target, label in ((office["tegar"], "Periksa merek"), (sari, "Periksa klaim")):
+        await relate(world, office["rani"], "handoff", target, requires_approval=True, label=label)
+    task_id = await create_task(client, office["rani"])
+    llm = ScriptedLlm(work("Draf [1]."), work("Klaim aman [1]."))
+    await run(database, task_id, llm)
+
+    to_tegar, to_sari = pending(await detail(client, task_id))
+    assert "Tegar" in to_tegar["question"] and "Sari" in to_sari["question"]
+    assert (await decide(client, to_sari["id"], "approved")).status_code == 200
+    await run(database, task_id, llm)
+    assert (await decide(client, to_tegar["id"], "rejected", "Tidak perlu.")).status_code == 200
+    await run(database, task_id, llm)
+
+    task = await detail(client, task_id)
+    assert task["status"] == "completed", task["events"]
+    assert shape(task) == [("Rani", "work", "done"), ("Sari", "work", "done")]
+    assert events(task, "branch_closed") == [
+        "Jalur ke Tegar ditutup karena ditolak; tugas berlanjut lewat jalur lain."
+    ]
+
+
 async def test_consult_runs_first(world, database, office):
     client = office["client"]
     await relate(

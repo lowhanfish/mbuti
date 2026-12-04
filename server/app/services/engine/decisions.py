@@ -2,6 +2,7 @@
 
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AgentRelation, Approval, Membership, Task, TaskStep
@@ -17,6 +18,28 @@ async def _maker_step(session: AsyncSession, step: TaskStep) -> TaskStep:
     if step.kind == "review" and step.parent_step_id:
         return await session.get(TaskStep, step.parent_step_id)
     return step
+
+
+async def _other_branch_lives(session: AsyncSession, task: Task, source: TaskStep | None) -> bool:
+    """
+    Masih ada jalur lain: izin lain tertunda, pekerjaan antre, atau cabang lain dari hasil yang
+    sama (lewat relasi) yang sudah berjalan atau selesai.
+    """
+    if await flow.pending_approvals(session, task) or await flow.has_work(session, task):
+        return True
+    if source is None:
+        return False
+    sibling = await session.scalar(
+        select(TaskStep.id)
+        .where(
+            TaskStep.task_id == task.id,
+            TaskStep.parent_step_id == source.id,
+            TaskStep.via_relation_id.is_not(None),
+            TaskStep.status.in_(("queued", "running", "done")),
+        )
+        .limit(1)
+    )
+    return sibling is not None
 
 
 async def _live_relation(
@@ -85,6 +108,20 @@ async def decide(
                 *task.pending_routes,
                 {"step_id": str(maker.id), "trigger": "rejected"},
             ]
+        elif kind == "run_relation" and await _other_branch_lives(session, task, step):
+            # Satu hasil bisa bercabang ke beberapa role; menolak satu cabang hanya menutup cabang
+            # itu, tugas berlanjut atau selesai lewat cabang lain (PLANNING 0.15)
+            relation = await session.get(AgentRelation, uuid.UUID(follow["relation_id"]))
+            target = (
+                await flow.agent_name(session, relation.target_agent_id) if relation else "role"
+            )
+            flow.log(
+                session,
+                task,
+                "branch_closed",
+                f"Jalur ke {target} ditutup karena ditolak; tugas berlanjut lewat jalur lain.",
+                approval.step_id,
+            )
         else:
             await flow.halt(
                 session,
