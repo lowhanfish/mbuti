@@ -19,7 +19,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
-    Agent,
     Approval,
     DownloadLog,
     Membership,
@@ -31,7 +30,7 @@ from app.models import (
     WaRequest,
 )
 from app.services.letters import report
-from app.services.wa import outbox, tampilan
+from app.services.wa import outbox, permintaan, tampilan
 from app.services.wa.channel import get_channel
 
 # Batas teks dalam satu pesan; selebihnya dibaca di aplikasi
@@ -108,7 +107,6 @@ async def send_result(
     task = await session.get(Task, request.task_id)
     if step is None or task is None:
         return f"Hasil {request.code} tidak ditemukan. Buka di aplikasi.", "refused"
-    agent = await session.get(Agent, step.agent_id) if step.agent_id else None
     documents = list(
         await session.scalars(
             select(ResultDocument)
@@ -147,6 +145,7 @@ async def send_result(
         log(document.id, file_name)
 
     output = (step.output or "").strip()
+    author = await permintaan.author_label(session, step)
     heading = f"{task.title[:80]} (versi {request.version})"
     decide = (
         [
@@ -197,7 +196,7 @@ async def send_result(
     lines = [
         f"*Hasil {request.code}*",
         heading,
-        f"Dari: {agent.name}" if agent else None,
+        f"Dari: {author}" if author else None,
         "",
         body,
         "_…terpotong, selengkapnya di aplikasi_" if len(tidy) > MAX_TEXT else None,

@@ -99,6 +99,22 @@ def compose(
     return "\n".join(line for line in lines if line)
 
 
+async def author_label(session: AsyncSession, step: TaskStep | None) -> str:
+    """
+    Siapa yang mengirim hasil ini. Pada pemeriksaan, pemeriksanya beserta pembuat hasil yang
+    diperiksa ("Koko (memeriksa hasil Kyo)"), agar pesan permintaan dan pesan hasil sama.
+    """
+    if step is None or step.agent_id is None:
+        return ""
+    name = (await session.get(Agent, step.agent_id)).name
+    if step.kind == "review" and step.parent_step_id:
+        maker = await session.get(TaskStep, step.parent_step_id)
+        if maker is not None and maker.agent_id and maker.agent_id != step.agent_id:
+            maker_name = (await session.get(Agent, maker.agent_id)).name
+            return f"{name} (memeriksa hasil {maker_name})"
+    return name
+
+
 async def _branch_note(
     session: AsyncSession, task: Task, approval: Approval, maker: TaskStep | None
 ) -> str:
@@ -162,11 +178,12 @@ async def on_approval_created(
         else approval.question[:200]
     )
     code = code_for(approval)
+    author = await author_label(session, step) if step is not None else ""
     branch = await _branch_note(session, task, approval, maker) if decidable else ""
     text = compose(
         code,
         task,
-        agent.name if agent else "",
+        author or (agent.name if agent else ""),
         version,
         summary,
         link_for(approval),
