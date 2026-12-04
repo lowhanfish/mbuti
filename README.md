@@ -16,6 +16,26 @@ Rencana lengkap: [PLANNING.md](PLANNING.md). Kontrak API (disetujui): [admin/API
 | [`eksperimen/`](eksperimen/) | Eksperimen SPJ sintetis (bahan, kunci, penilai, hasil) | Hasil di PLANNING bagian 0.13 |
 | [`server/`](server/) | Backend FastAPI (venv + uvicorn) | Tahap B0–B5 selesai: auth, organisasi, role, peta relasi, pengetahuan, pengaturan model dan biaya, uji coba role, tugas lintas role, persetujuan, kantor, dashboard, jejak audit, batas laju, dan cadangan |
 
+## Menjalankan semuanya sekaligus
+
+Setelah persiapan sekali di bawah selesai (venv dan `.env` backend, database, akun, `npm install` dan `.env.local`
+frontend), satu perintah dari folder proyek menyalakan API, tiga worker, penjadwal, dan frontend:
+
+```bash
+./jalankan.sh
+```
+
+- Redis dinyalakan lewat Homebrew bila belum menyala (`brew services start redis`), dan dibiarkan menyala saat selesai.
+- Node mengikuti `.nvmrc` bila nvm terpasang.
+- Keluaran tiap layanan ditulis ke `log/<nama>.log` (tidak masuk git) dan ditampilkan bersama di terminal.
+- Skrip menunggu http://localhost:8000/api/v1/health sehat, lalu frontend ada di http://localhost:3000.
+- **Ctrl+C** mematikan semua layanan.
+- `--migrasi` menjalankan `alembic upgrade head` dulu; `--wa` ikut menyalakan `whatsapp-gateway` (rahasia diambil
+  dari `WA_GATEWAY_SECRET` di `server/.env`, QR dipindai dari `log/wa.log`).
+- Skrip menolak jalan bila port 8000 atau 3000 sudah dipakai.
+
+Bagian di bawah menjelaskan tiap layanan bila ingin dinyalakan satu per satu.
+
 ## Menjalankan frontend
 
 Butuh Node.js 24 LTS atau lebih baru (versinya tercatat di `.nvmrc`; dengan nvm cukup `nvm use` di folder proyek).
@@ -59,7 +79,13 @@ Ekstensi `vector` diaktifkan oleh migrasi. Isi juga `JWT_SECRET_KEY` bila ingin 
 
 ### Menjalankan
 
-Semua perintah dijalankan dari `server/` dengan venv aktif.
+Nyalakan Redis lebih dulu (di Mac lewat Homebrew; cek dengan `redis-cli ping`, jawabannya `PONG`):
+
+```bash
+brew services start redis
+```
+
+Semua perintah berikut dijalankan dari `server/` dengan venv aktif.
 
 ```bash
 alembic upgrade head
