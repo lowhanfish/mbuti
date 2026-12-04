@@ -92,14 +92,16 @@ const ROADMAP = [
       "Surat, laporan, dan spreadsheet",
       "Kantor 3D, dasbor, dan batas biaya",
       "Bekerja di aplikasi web lewat brankas akun",
-      "Persetujuan pemilik role lewat WhatsApp (diuji dengan kanal tiruan)",
+      "Persetujuan lewat WhatsApp: nomor ditautkan dengan QR, dibalas dengan kalimat biasa",
+      "Hasil diminta lewat WhatsApp sebagai teks, PDF, atau Word",
+      "Email verifikasi, undangan, dan atur ulang kata sandi",
       "Audit log, cadangan database, dan pemantauan galat",
     ],
   },
   {
     phase: "Berikutnya",
     tone: "#ffb81c",
-    items: ["Sambungan WhatsApp ke akun sungguhan", "Model sendiri di server sendiri", "Pemasangan di server", "Pengiriman email"],
+    items: ["Diskusi dengan role lewat WhatsApp", "WhatsApp resmi (Cloud API)", "Model sendiri di server sendiri", "Pemasangan di server"],
   },
   {
     phase: "Menuju SaaS",

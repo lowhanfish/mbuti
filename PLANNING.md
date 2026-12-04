@@ -200,13 +200,13 @@ dan narasumber lebih mudah, tanpa mengubah metodenya.
 | Fase A | Seluruh layar dengan data contoh, termasuk kantor 3D | Selesai |
 | Fase B | Backend B0 sampai B6, tersambung ke frontend | Selesai |
 | Fase C | Uji alur contoh, batas laju, audit log, cadangan, pemantauan galat dan email peringatan, README | Selesai kecuali deploy |
-| Fase D1 | Daftar mandiri, verifikasi email, undangan, lupa kata sandi | Selesai; email masih `console` |
+| Fase D1 | Daftar mandiri, verifikasi email, undangan, lupa kata sandi | Selesai; email sungguhan lewat Resend sejak 4 Desember 2026 |
 | Fase E1 | Pembentukan role, kebijakan, PDF kompleks dan gambar, pencarian internet | Selesai; pencarian internet belum berhasil dicoba (kuota) |
 | Fase E2 | Tugas rutin, kalender kerja, shift, cuti | Selesai |
 | Fase E3 | Surat DOCX dan PDF, spreadsheet, mode penyusunan, laporan | Selesai; presentasi belum |
 | Fase E4 | Brankas akun, verifikasi dua langkah, kerja di aplikasi web luar, bertanya saat ragu, persetujuan sebelum mengubah data, catatan aplikasi, jalan pintas | Selesai, diuji dengan aplikasi tiruan |
 | Pembersihan | Alur tersimpan lama dihapus seluruhnya (2 Desember 2026) | Selesai |
-| E6 diperluas | Persetujuan lewat WhatsApp, catatan akuntabilitas, peringatan tanggung jawab, catatan unduhan | Selesai dan teruji dengan kanal tiruan (bagian 0.13) |
+| E6 diperluas | Persetujuan lewat WhatsApp, catatan akuntabilitas, peringatan tanggung jawab, catatan unduhan | Selesai; tersambung ke WhatsApp sungguhan lewat QR sejak 4 Desember 2026 (bagian 0.15) |
 | Model lokal | Penyedia `local` (Ollama, llama.cpp, vLLM), embedding lokal, pencarian internet dimatikan | Penyedia teruji; perbandingan SPJ lokal belum |
 
 **Sudah dirancang, belum dibangun:** D2 (paket dan harga; hanya ditampilkan di halaman depan sebagai rancangan).
@@ -1033,6 +1033,50 @@ melebih-lebihkannya):
 mencapai ambang yang dikunci, pada dokumen yang bentuknya dikenali program. Pekerjaan nyata berikutnya bukan
 menyetel model, melainkan **membaca SPJ nyata** (format bervariasi, pindaian): mengambil angka dari dokumen nyata,
 lalu menghitungnya dengan program. Itu butuh contoh SPJ nyata yang disamarkan (bagian 0.5) dan keputusan pengguna.
+
+---
+
+### 0.15 WhatsApp dan email sungguhan, lalu diskusi dengan role (4 Desember 2026)
+
+**Sudah berjalan dan dicoba dengan nomor sungguhan** (kontrak bagian 23):
+
+- Email lewat Resend dengan domain beevoralabs.com (README bagian Email).
+- Kanal tidak resmi tersambung: nomor MBUTI ditautkan lewat QR di Pengaturan > WhatsApp; Baileys 7 dengan versi
+  WhatsApp Web terbaru; balasan dari ponsel terbaca.
+- Hasil hanya dikirim bila diminta, ke nomor yang menerima permintaan itu. Bawaannya teks yang dirapikan untuk
+  WhatsApp; bila diminta ("konversi ke pdf", "versi word-nya") berkas itu yang dikirim. Teks hasil dijadikan laporan
+  oleh keterampilan dokumen yang sudah ada, sehingga berkasnya juga tampil di hasil tugas. Excel hanya bila role
+  membuatnya dari data.
+- Pesan bebas dipahami AI (lihat, setuju bila yakin, revisi, tolak, serahkan, tanya); tagar dibaca aturan pasti.
+- Tanda dibaca dan "sedang mengetik" untuk nomor terverifikasi saja.
+
+**Temuan uji 4 Desember yang belum dibetulkan:** berkas kadang tiba sebelum teks pengantarnya ("dikirim menyusul");
+pertanyaan dijawab dengan templat kaku. Yang kedua diganti oleh rancangan di bawah.
+
+**Diskusi dengan role lewat WhatsApp (disepakati final 4 Desember 2026, berikutnya dibangun):**
+
+1. Pesan yang bukan keputusan dijawab oleh **role itu sendiri, dengan namanya** ("*Kyo:* ..."), memakai instruksinya,
+   hasil kerjanya, arahan tugas, keterampilannya, dan beberapa pesan terakhir. Templat hanya bila pesan benar-benar
+   tidak bisa dipahami.
+2. Diskusi **tidak pernah** dianggap keputusan. Permintaan perubahan yang muncul dari obrolan dicatat sebagai revisi
+   lewat jalur yang ada.
+3. Bila diminta sesuatu di luar keahliannya, role mencari jalan berurutan: (a) dirinya sendiri; (b) role lain di
+   organisasi yang ada di alur tugas ini ("nanti Gadisti yang mengerjakan"); (c) role lain di luar alur (tugas baru atau
+   sambungkan di Relasi); (d) keterampilan tersedia di MBUTI tetapi belum dipasang (tambahkan di Role > nama role >
+   Bentuk); (e) belum disediakan MBUTI ("masih direncanakan", beserta pengganti bila ada). Role menawarkan "mau saya
+   buatkan?"; permintaannya dicatat di `tool_requests`. Role hanya menyampaikan pilihan, tidak membuat tugas atau
+   relasi sendiri.
+4. Pengingat keputusan hanya sesekali, tidak di setiap balasan.
+5. Biaya: model hemat (sekitar Rp26 per balasan; 1.000 balasan sekitar Rp26.000), **tidak dihitung** ke batas biaya
+   organisasi, tetap dicatat untuk pengelola, dengan rem sekitar 50 balasan per nomor per hari.
+6. Di halaman tugas ada bagian **"Diskusi WhatsApp (n)"**, tertutup secara bawaan dan bisa dibuka, dikelompokkan per
+   pekerjaan dengan waktu.
+
+**Tahap tersendiri, didiskusikan dulu: kemampuan dibuat oleh AI.** Kemampuan tidak hanya diambil dari katalog, tetapi
+juga bisa dibuat AI, mis. diminta MCP agar role tersambung ke aplikasi lain. Usulan pembagian: (1) cara kerja (SOP,
+langkah, templat) dibuat AI langsung dan aktif setelah pemilik setuju; (2) sambungan ke aplikasi yang sudah punya MCP
+atau API resmi didaftarkan, tanpa menulis program; (3) program baru (server MCP sendiri, alat video) disusun AI sebagai
+draf, diperiksa, lalu dijalankan di ruang terkurung dengan izin terbatas. Belum diputuskan.
 
 ---
 
