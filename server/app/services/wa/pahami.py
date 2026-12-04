@@ -34,7 +34,8 @@ Pemilik sedang diminta menyetujui hasil kerja role AI sebelum diteruskan. Tentuk
 - revise: meminta perbaikan; tulis apa yang harus diperbaiki di note, memakai kata-kata pemilik.
 - reject: menolak atau menghentikan; tulis alasannya di note.
 - delegate: menyerahkan semua langkah berikutnya tanpa ditanya lagi, dilihat di akhir.
-- question: bertanya sesuatu tanpa memutuskan.
+- question: bertanya atau mengajak berdiskusi tentang pekerjaan atau hasilnya tanpa memutuskan
+  (mis. "ini bisa dijadikan video?", "kenapa judulnya begitu?", "menurutmu lebih baik yang mana?").
 - unclear: tidak jelas, basa-basi, atau mencampur maksud yang bertentangan.
 
 Aturan:
@@ -86,7 +87,7 @@ def _prompt(text: str, jobs: list[Job], history: list[tuple[str, str]], replied:
     return "\n".join(lines)
 
 
-def _model() -> str:
+def model() -> str:
     return settings.LOCAL_LLM_MODEL if settings.LLM_PROVIDER == "local" else settings.LLM_MODEL_FAST
 
 
@@ -114,7 +115,10 @@ def to_intent(data: dict, jobs: list[Job]) -> Intent:
         return Intent("delegate", code=code, note=note)
     if kind in ("revise", "reject"):
         return Intent("decision", "revise" if kind == "revise" else "rejected", code, note)
-    return Intent("unknown", code=code, why="pertanyaan" if kind == "question" else "belum jelas")
+    if kind == "question":
+        # Dijawab role sendiri (`diskusi`); tidak pernah dianggap keputusan
+        return Intent("discuss", code=code)
+    return Intent("unknown", code=code, why="belum jelas")
 
 
 async def understand(
@@ -128,7 +132,7 @@ async def understand(
     llm = llm or get_llm_provider()
     try:
         generation = await asyncio.wait_for(
-            llm.generate(_model(), SYSTEM, _prompt(text, jobs, history, replied), SCHEMA),
+            llm.generate(model(), SYSTEM, _prompt(text, jobs, history, replied), SCHEMA),
             TIMEOUT_SECONDS,
         )
     except (ModelUnavailable, ModelFailed, TimeoutError) as exc:

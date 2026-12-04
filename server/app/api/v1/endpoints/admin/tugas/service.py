@@ -21,6 +21,8 @@ from app.api.v1.endpoints.admin.tugas.schema import (
     TaskDetail,
     TaskItem,
     TaskSummary,
+    WaTalk,
+    WaTalkMessage,
 )
 from app.core.exceptions import (
     ConflictException,
@@ -42,6 +44,8 @@ from app.models import (
     TaskEvent,
     TaskStep,
     User,
+    WaMessage,
+    WaRequest,
 )
 from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget
@@ -408,3 +412,55 @@ async def cancel_task(session: AsyncSession, actor: CurrentMember, task_id: str)
     )
     await session.commit()
     return (await task_items(session, [task]))[0]
+
+
+async def wa_talks(session: AsyncSession, actor: CurrentMember, task_id: str) -> list[WaTalk]:
+    """Diskusi dan pesan WhatsApp per pekerjaan pada tugas ini, lama ke baru (kontrak 23)."""
+    task = await _get(session, actor.organization_id, task_id)
+    requests = list(
+        await session.scalars(
+            select(WaRequest).where(WaRequest.task_id == task.id).order_by(WaRequest.created_at)
+        )
+    )
+    if not requests:
+        return []
+    messages = list(
+        await session.scalars(
+            select(WaMessage)
+            .where(WaMessage.request_id.in_([r.id for r in requests]))
+            .order_by(WaMessage.created_at)
+        )
+    )
+    members = {
+        m.id: name
+        for m, name in await session.execute(
+            select(Membership, User.full_name)
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.id.in_({r.member_id for r in requests}))
+        )
+    }
+    talks = []
+    for request in requests:
+        rows = [m for m in messages if m.request_id == request.id]
+        if not rows:
+            continue
+        owner = members.get(request.member_id) or "Pemilik"
+        talks.append(
+            WaTalk(
+                code=request.code,
+                version=request.version,
+                agent_name=str(request.shown.get("agent", "")),
+                status=request.status,
+                messages=[
+                    WaTalkMessage(
+                        direction=m.direction,
+                        author=owner if m.direction == "in" else "MBUTI",
+                        body=m.body,
+                        file_name=(m.attachment or {}).get("file_name"),
+                        created_at=m.created_at,
+                    )
+                    for m in rows
+                ],
+            )
+        )
+    return talks

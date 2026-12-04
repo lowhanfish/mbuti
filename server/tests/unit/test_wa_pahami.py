@@ -61,10 +61,11 @@ def test_codes_outside_the_list_are_dropped_and_notes_kept():
         None,
         "tambah tagar",
     )
-    assert (
-        pahami.to_intent({"intent": "question", "code": "", "note": "", "confidence": 1}, JOBS).kind
-        == "unknown"
-    )
+    # Pertanyaan diserahkan ke role untuk dijawab (diskusi), tidak pernah keputusan
+    question = {"intent": "question", "code": "", "note": "", "confidence": 1}
+    assert pahami.to_intent(question, JOBS).kind == "discuss"
+    unclear = {**question, "intent": "unclear"}
+    assert pahami.to_intent(unclear, JOBS).kind == "unknown"
 
 
 async def test_model_failure_falls_back_to_rules():

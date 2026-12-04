@@ -111,7 +111,7 @@ QUESTION = {"apakah", "bagaimana", "kenapa", "mengapa", "kapan", "siapa", "mana"
 
 @dataclass
 class Intent:
-    # decision, delegate, view, atau unknown
+    # decision, delegate, view, discuss (hanya dari model), atau unknown
     kind: str
     decision: str | None = None
     code: str | None = None

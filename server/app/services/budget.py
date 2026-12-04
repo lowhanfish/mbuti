@@ -83,6 +83,11 @@ async def save_settings(session: AsyncSession, organization_id: uuid.UUID, **cha
     await session.commit()
 
 
+# Dicatat di llm_calls tetapi tidak dihitung ke batas biaya organisasi: diskusi WhatsApp dengan role
+# (PLANNING 0.15). Biayanya ditanggung pengelola.
+FREE_KINDS = ("wa_diskusi",)
+
+
 async def month_usage(
     session: AsyncSession, organization_id: uuid.UUID, at: datetime.datetime | None = None
 ) -> MonthUsage:
@@ -98,6 +103,7 @@ async def month_usage(
                 LlmCall.organization_id == organization_id,
                 LlmCall.created_at >= start,
                 LlmCall.created_at < following,
+                LlmCall.kind.not_in(FREE_KINDS),
             )
         )
     ).one()

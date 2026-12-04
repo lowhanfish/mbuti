@@ -16,6 +16,7 @@ import { AttachmentStrip } from "../../../_components/media/image-findings";
 import ResultDocuments from "./components/ResultDocuments";
 import Timeline from "./components/Timeline";
 import TaskAppCard from "./components/TaskAppCard";
+import WaTalks from "./components/WaTalks";
 
 function TaskDetail() {
   const { id } = useParams<{ id: string }>();
@@ -116,6 +117,7 @@ function TaskDetail() {
             <Timeline task={Task} />
           </CardContent>
         </Card>
+        <WaTalks taskId={Task.id} />
         </div>
 
         <div className="space-y-4 xl:sticky xl:top-24">

@@ -613,6 +613,9 @@ async def test_result_is_sent_only_when_asked_from_the_job_number(
     # keterampilan dokumen yang sudah ada yang membuat PDF-nya; diminta lagi tidak membuat ganda
     reply = await say(database, "coba generate dulu dalam bentuk pdf baru kirimkan ke saya")
     assert reply.startswith(f"*PDF {req.code}*") and "Draf caption" not in reply
+    # Teks pengantar dulu, berkasnya menyusul
+    last_two = (await outbound(database))[-2:]
+    assert last_two[0].body.startswith(f"*PDF {req.code}*") and last_two[1].attachment
     await say(database, f"#LIHAT-{req.code} pdf")
     reply = await say(database, "konversi ke word juga ya")
     assert reply.startswith(f"*Word {req.code}*")
@@ -660,3 +663,71 @@ async def test_result_is_sent_only_when_asked_from_the_job_number(
     reply = await say(database, f"kirim hasilnya lalu saya setuju {req.code}")
     assert "belum yakin" in reply
     assert (await requests(database, "open"))[0].id == req.id
+
+
+async def test_owner_can_discuss_the_job_with_the_role(
+    world, sign_in, database, office, monkeypatch
+):  # noqa: F811
+    from app.models import LlmCall, ToolRequest
+    from app.services import budget
+    from app.services.wa import diskusi, pahami
+
+    member = await sign_in("a_member")
+    await verified(member, database)
+    task_id = await gated_task(world, database, office)
+    await run(database, task_id, ScriptedLlm(work("Draf caption tentang layanan AI [1].")))
+    (req,) = await requests(database, "open")
+
+    question = {"intent": "question", "code": "", "note": "", "confidence": 0.9}
+    llm = ScriptedLlm(
+        question,
+        {"answer": "Belum bisa dari saya, video masih direncanakan.", "needed": "video"},
+        question,
+        {"answer": "Judulnya saya buat pendek agar **mudah** dibaca.", "needed": ""},
+    )
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: llm)
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: llm)
+
+    # Dijawab role sendiri, dengan namanya; pekerjaan tetap menunggu keputusan
+    reply = await say(database, "ini nanti bisa di jadikan video kan?")
+    assert reply.startswith("*Rani:* Belum bisa dari saya")
+    # Permintaan persetujuannya baru saja terkirim, jadi pengingat tidak ditempel
+    assert "menunggu keputusan" not in reply
+    assert (await requests(database, "open"))[0].id == req.id
+    # Role diberi fakta dari sistem: rekan di alur tugas ini dan katalog MBUTI
+    prompt = llm.prompt(1)
+    assert "Tegar" in prompt and "ada di alur tugas ini" in prompt and "Media: video" in prompt
+    assert "Draf caption tentang layanan AI" in prompt
+
+    # Markdown dirapikan untuk WhatsApp
+    reply = await say(database, "kenapa judulnya pendek?")
+    assert reply == "*Rani:* Judulnya saya buat pendek agar *mudah* dibaca."
+
+    async with database() as session:
+        inbound = (
+            await session.scalars(
+                select(WaMessage)
+                .where(WaMessage.outcome == "discuss")
+                .order_by(WaMessage.created_at)
+            )
+        ).all()
+        assert len(inbound) == 2 and all(m.request_id == req.id for m in inbound)
+        calls = (await session.scalars(select(LlmCall).where(LlmCall.kind == "wa_diskusi"))).all()
+        assert len(calls) == 2 and all(c.cost > 0 and c.task_id is None for c in calls)
+        # Dicatat, tetapi tidak dihitung ke batas biaya organisasi
+        usage = await budget.month_usage(session, calls[0].organization_id)
+        assert usage.used == sum(
+            c.cost
+            for c in (await session.scalars(select(LlmCall))).all()
+            if c.kind != "wa_diskusi"
+        )
+        (wanted,) = (await session.scalars(select(ToolRequest))).all()
+        assert wanted.requested == "video" and wanted.status == "open"
+
+    # Halaman tugas: percakapan per pekerjaan, lama ke baru
+    talks = (await member.get(f"/api/v1/admin/tugas/{task_id}/diskusi-wa")).json()["data"]
+    (talk,) = talks
+    assert talk["code"] == req.code and talk["status"] == "open"
+    bodies = [(m["direction"], m["body"][:20]) for m in talk["messages"]]
+    assert ("in", "ini nanti bisa di ja") in bodies and ("out", "*Rani:* Judulnya say") in bodies
+    assert talk["messages"][0]["direction"] == "out"  # permintaan persetujuan lebih dulu

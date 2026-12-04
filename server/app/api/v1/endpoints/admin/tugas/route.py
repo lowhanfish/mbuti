@@ -20,6 +20,7 @@ from app.api.v1.endpoints.admin.tugas.schema import (
     TaskDetail,
     TaskItem,
     TaskList,
+    WaTalk,
 )
 from app.core.config import settings
 from app.core.exceptions import UnprocessableEntityException
@@ -105,6 +106,15 @@ async def cancel_task(
 ) -> ApiResponse[TaskItem]:
     data = await service.cancel_task(session, member, task_id)
     return ApiResponse(message="Tugas dihentikan.", data=data)
+
+
+@router.get("/{task_id}/diskusi-wa", response_model=ApiResponse[list[WaTalk]])
+async def read_wa_talks(
+    task_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[list[WaTalk]]:
+    return ApiResponse(data=await service.wa_talks(session, member, task_id))
 
 
 @router.get("/{task_id}", response_model=ApiResponse[TaskDetail])

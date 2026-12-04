@@ -1050,10 +1050,10 @@ lalu menghitungnya dengan program. Itu butuh contoh SPJ nyata yang disamarkan (b
 - Pesan bebas dipahami AI (lihat, setuju bila yakin, revisi, tolak, serahkan, tanya); tagar dibaca aturan pasti.
 - Tanda dibaca dan "sedang mengetik" untuk nomor terverifikasi saja.
 
-**Temuan uji 4 Desember yang belum dibetulkan:** berkas kadang tiba sebelum teks pengantarnya ("dikirim menyusul");
-pertanyaan dijawab dengan templat kaku. Yang kedua diganti oleh rancangan di bawah.
+**Temuan uji 4 Desember, sudah dibetulkan:** berkas kadang tiba sebelum teks pengantarnya (kini selalu sesudahnya);
+pertanyaan dijawab dengan templat kaku (diganti oleh diskusi di bawah).
 
-**Diskusi dengan role lewat WhatsApp (disepakati final 4 Desember 2026, berikutnya dibangun):**
+**Diskusi dengan role lewat WhatsApp (disepakati final 4 Desember 2026; dibangun dan teruji hari itu, kontrak 23):**
 
 1. Pesan yang bukan keputusan dijawab oleh **role itu sendiri, dengan namanya** ("*Kyo:* ..."), memakai instruksinya,
    hasil kerjanya, arahan tugas, keterampilannya, dan beberapa pesan terakhir. Templat hanya bila pesan benar-benar

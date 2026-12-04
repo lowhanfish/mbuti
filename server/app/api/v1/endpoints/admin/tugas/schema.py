@@ -153,3 +153,22 @@ class TaskSummary(BaseModel):
 
 class TaskList(ApiListResponse[TaskItem]):
     summary: TaskSummary
+
+
+class WaTalkMessage(BaseModel):
+    direction: Literal["in", "out"]
+    # Nama pemilik untuk pesan masuk; "MBUTI" untuk pesan keluar (balasan role diawali namanya)
+    author: str
+    body: str
+    file_name: str | None = None
+    created_at: datetime.datetime
+
+
+class WaTalk(BaseModel):
+    """Percakapan WhatsApp satu pekerjaan (kode K...) pada tugas ini (kontrak 23)."""
+
+    code: str
+    version: int
+    agent_name: str
+    status: str
+    messages: list[WaTalkMessage]

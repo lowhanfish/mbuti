@@ -370,3 +370,21 @@ export const isActiveTask = (status: TaskStatus) => status === "queued" || statu
 
 export const formatRupiah = (value: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
+
+/** Percakapan WhatsApp satu pekerjaan (kode K...) pada tugas ini (kontrak 23) */
+export interface WaTalkMessage {
+  direction: "in" | "out";
+  /** Nama pemilik untuk pesan masuk; "MBUTI" untuk pesan keluar (balasan role diawali namanya) */
+  author: string;
+  body: string;
+  file_name: string | null;
+  created_at: string;
+}
+
+export interface WaTalk {
+  code: string;
+  version: number;
+  agent_name: string;
+  status: "open" | "decided" | "superseded" | "cancelled";
+  messages: WaTalkMessage[];
+}

@@ -16,6 +16,7 @@ import { UNIT_COLORS } from "@/app/(admin)/admin/organisasi/unit/types";
 import { isFailure, newId, nowIso, requireMember, text } from "../context";
 import { cancelTask, createTask, decideApproval, type MockApproval, type MockTask } from "../engine";
 import { readTaskApp } from "../task-app";
+import { ensureWa } from "../wa";
 import { findAgent, findRelation } from "../lookup";
 import { fail, ok, paging, type MockRoute } from "../router";
 import type { MockDatabase, MockMembership } from "../seed";
@@ -288,6 +289,28 @@ export const tugasRoutes: MockRoute[] = [
         status: 200,
         body: { success: true, statusCode: 200, total: filtered.length, skip, limit, data: filtered.slice(skip, skip + limit), summary },
       };
+    },
+  },
+  {
+    method: "GET",
+    path: `${BASE}/:id/diskusi-wa`,
+    handler: (ctx) => {
+      const self = requireMember(ctx);
+      if (isFailure(self)) return self;
+      const wa = ensureWa(ctx.db);
+      const talks = wa.requests
+        .filter((r) => r.task_id === ctx.params.id && r.organization_id === self.organization_id)
+        .map((r) => ({
+          code: r.code,
+          version: r.version,
+          agent_name: r.agent_name,
+          status: r.status,
+          messages: wa.messages
+            .filter((m) => m.request_code === r.code)
+            .map((m) => ({ direction: m.direction, author: m.direction === "in" ? "Pengguna Demo" : "MBUTI", body: m.body, file_name: null, created_at: m.created_at })),
+        }))
+        .filter((t) => t.messages.length > 0);
+      return ok(talks);
     },
   },
   {

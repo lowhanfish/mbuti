@@ -3229,6 +3229,21 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   berkasnya lebih dulu lalu mengirimnya. Laporan milik role sendiri tidak pernah ditimpa, dan permintaan ulang memakai
   dokumen yang sama. Excel dibuat role dari data lampiran, bukan dari teks: bila belum ada, pemilik diberi tahu dan
   ditawari PDF atau Word. Kanal tanpa kemampuan berkas menjawab bahwa berkas hanya bisa diunduh di aplikasi.
+- **Diskusi dengan role** (PLANNING 0.15). Pesan yang dibaca model sebagai pertanyaan atau ajakan diskusi (`discuss`,
+  bukan keputusan) dijawab oleh role yang mengerjakan langkah itu, diawali namanya (`*Kyo:* ...`). Role diberi
+  instruksinya, hasil langkahnya, arahan tugas, percakapan terakhir, serta keterampilannya, keterampilan role lain
+  (bertanda "ada di alur tugas ini" bila muncul di langkah tugas atau relasi keluar role itu), dan katalog MBUTI
+  beserta statusnya; kemampuan dicari berurutan (dirinya, rekan di alur, rekan lain, tersedia tetapi belum dipasang,
+  belum disediakan). Kebutuhan yang tidak dimiliki siapa pun dicatat di `tool_requests` (sekali per role selama
+  `open`). Pengingat keputusan hanya bila belum disebut di 4 pesan keluar terakhir. Biaya tercatat di `llm_calls`
+  dengan `kind: wa_diskusi`, **tidak** dihitung ke batas biaya bulanan; paling banyak 50 balasan diskusi per nomor per
+  24 jam. Bila model gagal, pemilik diminta membalas dengan keputusan. `outcome` pesan masuk: `discuss`.
+- Pesan masuk dan balasan yang terkait satu pekerjaan (lihat, diskusi, keputusan) disimpan dengan `request_id`-nya.
+  Berkas yang diminta selalu diantrekan sesudah teks pengantarnya.
+- `GET /api/v1/admin/tugas/{task_id}/diskusi-wa` → `WaTalk[]`: per pekerjaan (`code`, `version`, `agent_name`,
+  `status`) dengan `messages` (`direction`, `author` = nama pemilik untuk masuk atau "MBUTI" untuk keluar, `body`,
+  `file_name`, `created_at`), lama ke baru; pekerjaan tanpa pesan tidak ditampilkan. Halaman tugas menampilkannya
+  di bagian "Diskusi WhatsApp (n)" yang tertutup secara bawaan.
 - **Seperti orang** (kanal `unofficial`): pesan dari nomor terverifikasi ditandai dibaca dan muncul "sedang mengetik"
   selama balasan disusun (`POST /mengetik` di layanan gateway); sebelum teks terkirim, tanda mengetik tampil
   0,8–3,5 detik sesuai panjangnya. Nomor asing tidak diberi tanda apa pun. Gateway hanya daring selama mengetik,

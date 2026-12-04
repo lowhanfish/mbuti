@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.core.exceptions import AppException
 from app.models import Agent, Approval, Task, WaDelegation, WaMessage, WaRequest
 from app.services.engine import approvals
-from app.services.wa import lihat, otp, outbox, pahami, parse, permintaan, tampilan
+from app.services.wa import diskusi, lihat, otp, outbox, pahami, parse, permintaan, tampilan
 from app.services.wa.channel import Inbound, get_channel
 
 logger = logging.getLogger("mbuti.wa")
@@ -146,9 +146,19 @@ async def handle(
             await get_channel().typing(phone, inbound.provider_ref or None)
         reply, outcome = await _process(session, number, member, inbound)
         message.outcome = outcome
+        # Diskusi dikaitkan ke pekerjaannya, agar tampil di halaman tugas
+        request_id = session.info.pop("wa_request_id", None)
+        if request_id:
+            message.request_id = request_id
         outbox.queue(
-            session, organization_id, phone, reply, reply_to_ref=inbound.provider_ref or None
+            session,
+            organization_id,
+            phone,
+            reply,
+            reply_to_ref=inbound.provider_ref or None,
+            request_id=request_id,
         )
+        outbox.flush_later(session)
         await session.commit()
     outbox.trigger_delivery()
     return reply
@@ -237,6 +247,27 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     request, problem = await _target(session, member_id, inbound, intent)
     if problem:
         return problem, "clarify"
+    if intent.kind == "discuss":
+        if request is None:
+            waiting = await permintaan.open_for_member(session, member_id)
+            if len(waiting) != 1:
+                return await _choices(session, waiting), "clarify"
+            request = waiting[0]
+        if request.status not in ("open", "decided"):
+            return await _explain_closed(session, request), "closed"
+        session.info["wa_request_id"] = request.id
+        said = await diskusi.answer(
+            session, request, inbound.text, number_phone, inbound.provider_ref or None
+        )
+        if said:
+            return said, "discuss"
+        label = await _label(session, request)
+        return (
+            f"Saya belum bisa menjawab untuk {label} sekarang. Pekerjaan ditahan dan tidak "
+            f"diteruskan. Balas dengan keputusan Anda, atau salah satu:\n"
+            f"{tampilan.choices(request.code)}",
+            "clarify",
+        )
     if intent.kind == "view":
         if request is None:
             waiting = await permintaan.open_for_member(session, member_id)
@@ -245,6 +276,7 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
             request = waiting[0]
         if request.status not in ("open", "decided"):
             return await _explain_closed(session, request), "closed"
+        session.info["wa_request_id"] = request.id
         return await lihat.send_result(
             session, number, member, request, await _label(session, request), intent.wanted
         )
@@ -252,6 +284,7 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
         return await _choices(
             session, await permintaan.open_for_member(session, member_id)
         ), "clarify"
+    session.info["wa_request_id"] = request.id
     if request.status != "open":
         return await _explain_closed(session, request), "closed"
     label = await _label(session, request)

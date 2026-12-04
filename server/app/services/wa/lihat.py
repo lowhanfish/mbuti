@@ -135,11 +135,12 @@ async def send_result(
 
     def send(document: ResultDocument, kind: str, file: dict) -> None:
         file_name = _file_name(f"{document.title or task.title} {request.code}", kind)
-        outbox.queue(
+        # Berkas menyusul sesudah teks pengantarnya ("Berkasnya dikirim menyusul")
+        outbox.later(
             session,
-            member.organization_id,
-            number.phone,
-            f"{FORMAT_NAME[kind]} {request.code}: {file_name}",
+            organization_id=member.organization_id,
+            phone=number.phone,
+            body=f"{FORMAT_NAME[kind]} {request.code}: {file_name}",
             request_id=request.id,
             attachment={**file, "file_name": file_name, "media": MEDIA[kind]},
         )

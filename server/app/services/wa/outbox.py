@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import ResultDocument, WaMessage
+from app.models.base import utcnow
 from app.services.knowledge import storage
 from app.services.wa.channel import Channel, ChannelError, get_channel
 
@@ -38,6 +39,8 @@ def queue(
         request_id=request_id,
         reply_to_ref=reply_to_ref,
         attachment=attachment,
+        # Waktu antre, bukan waktu simpan: urutan kirim mengikuti urutan pesan diantrekan
+        created_at=utcnow(),
     )
     if settings.WA_CHANNEL == "mock":
         # Kanal tiruan tidak mengirim ke mana-mana: langsung dianggap terkirim, tanpa worker
@@ -48,6 +51,18 @@ def queue(
         session.info["wa_flush"] = True
     session.add(message)
     return message
+
+
+def later(session: AsyncSession, **message) -> None:
+    """Pesan (biasanya berkas) yang diantrekan sesudah balasan teks transaksi ini.
+
+    Lihat `flush_later`."""
+    session.info.setdefault("wa_later", []).append(message)
+
+
+def flush_later(session: AsyncSession) -> None:
+    for message in session.info.pop("wa_later", []):
+        queue(session, **message)
 
 
 async def deliver_queued(
