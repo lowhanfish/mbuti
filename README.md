@@ -134,6 +134,30 @@ Tambahkan `--tangguhkan` untuk menangguhkan. Email verifikasi, undangan, dan atu
 antrean `default`. Dengan `EMAIL_BACKEND=console` (bawaan pengembangan) isinya, termasuk tautannya, hanya ditulis ke
 log worker; isi `SMTP_*` dan `EMAIL_BACKEND=smtp` untuk mengirim sungguhan.
 
+Email sungguhan dikirim lewat Resend (SMTP) dengan domain beevoralabs.com, yang juga dipakai Toto-L. MBUTI
+memakai kunci API sendiri, `mbuti-backend` (hanya izin kirim, dibatasi ke domain itu), jadi kunci Toto-L dan DNS
+domain tidak perlu disentuh. Isi di `server/.env`:
+
+```bash
+EMAIL_BACKEND=smtp
+EMAIL_FROM=MBUTI <mbuti@beevoralabs.com>
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=587
+SMTP_STARTTLS=true
+SMTP_USER=resend
+SMTP_PASSWORD=re_...   # kunci API mbuti-backend; hanya tampil sekali saat dibuat di resend.com/api-keys
+```
+
+Uji kirim langsung, tanpa antrean (dari folder `server`):
+
+```bash
+.venv/bin/python -c "from app.services.mailer import Email, deliver; deliver(Email(to='alamat@contoh.id', subject='Uji email MBUTI', text='Uji.')); print('TERKIRIM')"
+```
+
+Hasilnya terlihat di resend.com/emails (status Delivered). Setelah mengubah pengaturan email, jalankan ulang worker
+agar email aplikasi ikut memakai pengaturan baru. Batas kirim gratis Resend berlaku untuk seluruh akun, termasuk
+Toto-L.
+
 ### Data contoh
 
 Setelah punya akun pemilik, tambahkan alur contoh **Penyusun Surat → Pemeriksa Surat → Persetujuan Kepala** (dua role, relasinya, dan satu SOP karangan di `server/contoh/`). Worker harus menyala agar SOP-nya diolah.
