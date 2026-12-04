@@ -157,8 +157,10 @@ class WaMessage(Base):
     request_id = Column(
         UUID(as_uuid=True), ForeignKey("wa_requests.id", ondelete="SET NULL"), nullable=True
     )
-    # Hasil pembacaan pesan masuk: decision, delegate, clarify, unverified, unknown, ...
+    # Hasil pembacaan pesan masuk: decision, delegate, view, clarify, unverified, unknown, ...
     outcome = Column(String(20), nullable=True)
+    # Berkas yang ikut dikirim (pesan keluar): {path, file_name, media}; body menjadi keterangannya
+    attachment = Column(JSONB, nullable=True)
     created_at = created_at()
 
 

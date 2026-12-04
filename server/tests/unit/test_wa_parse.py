@@ -19,11 +19,31 @@ from app.services.wa.phone import InvalidPhone, normalize
         ("#REVISI-K014 judul kurang jelas", "decision", "revise", "K014"),
         ("kerjakan semuanya, saya lihat di akhir K020", "delegate", None, "K020"),
         ("#SERAHKAN-K020", "delegate", None, "K020"),
+        ("#LIHAT-K003", "view", None, "K003"),
+        ("coba kirimkan dulu hasilnya saya mau lihat", "view", None, None),
+        ("bisa kirim filenya K004?", "view", None, "K004"),
+        ("Coba lihat K004", "view", None, "K004"),
     ],
 )
 def test_clear_messages(text, kind, decision, code):
     intent = parse.read(text)
     assert (intent.kind, intent.decision, intent.code) == (kind, decision, code)
+
+
+@pytest.mark.parametrize(
+    ("text", "wanted"),
+    [
+        ("Coba generate dulu dalam bentuk pdf baru kirimkan ke saya", "pdf"),
+        ("coba konversi ini ke PDF K004", "pdf"),
+        ("#LIHAT-K003 pdf", "pdf"),
+        ("kirim versi word-nya", "docx"),
+        ("minta excelnya dong", "xlsx"),
+    ],
+)
+def test_asking_for_a_file_form_is_a_view(text, wanted):
+    intent = parse.read(text)
+    assert (intent.kind, intent.wanted) == ("view", wanted)
+    assert parse.read("coba kirimkan dulu hasilnya").wanted is None
 
 
 @pytest.mark.parametrize(
@@ -39,6 +59,8 @@ def test_clear_messages(text, kind, decision, code):
         "#SETUJU-K014 #TOLAK-K014",
         "hmm",
         "nanti saya lihat dulu",
+        "nanti saya lihat dulu K004",
+        "kirim hasilnya lalu saya setuju K003",
         "",
     ],
 )

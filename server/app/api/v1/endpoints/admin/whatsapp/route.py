@@ -89,6 +89,13 @@ async def read_messages(
     return ApiResponse(data=await service.read_messages(session, member))
 
 
+@router.get("/gateway", response_model=ApiResponse[schema.GatewayStatus])
+async def read_gateway(
+    member: CurrentMember = Depends(require_manager),
+) -> ApiResponse[schema.GatewayStatus]:
+    return ApiResponse(data=await service.gateway_status())
+
+
 @router.post("/tiruan/masuk", response_model=ApiResponse[schema.SimulatedResult])
 async def simulate_incoming(
     body: schema.SimulatedIncoming,

@@ -76,3 +76,11 @@ export const REQUEST_STATUS_LABEL: Record<RequestItem["status"], string> = {
   superseded: "Diganti versi baru",
   cancelled: "Dibatalkan",
 };
+
+/** Nomor gateway pada kanal tidak resmi; QR terisi selama menunggu dipindai. */
+export interface GatewayStatus {
+  state: "offline" | "starting" | "waiting" | "connected";
+  phone: string | null;
+  /** Gambar QR (data URI SVG) */
+  qr_svg: string | null;
+}

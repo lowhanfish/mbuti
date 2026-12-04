@@ -9,8 +9,10 @@ di
 modul lain dan tidak tahu kanal mana yang dipakai.
 """
 
+import base64
 import hashlib
 import hmac
+import logging
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -21,6 +23,8 @@ import httpx
 
 from app.core.config import settings
 from app.services.wa.phone import InvalidPhone, normalize
+
+logger = logging.getLogger("mbuti.wa")
 
 
 class ChannelError(RuntimeError):
@@ -36,11 +40,28 @@ class Inbound:
     reply_to_ref: str | None = None
 
 
+@dataclass
+class GatewayStatus:
+    connected: bool
+    qr: str | None
+    phone: str | None
+
+
 class Channel(Protocol):
     name: str
+    # Bisa mengirim berkas (hasil yang diminta pemilik lewat WhatsApp)
+    files: bool
 
     async def send(self, phone: str, text: str) -> str:
         """Mengirim teks; mengembalikan ID pesan dari kanal."""
+
+    async def send_file(
+        self, phone: str, data: bytes, file_name: str, media: str, caption: str
+    ) -> str:
+        """Mengirim satu berkas dengan keterangannya; mengembalikan ID pesan dari kanal."""
+
+    async def typing(self, phone: str, ref: str | None) -> None:
+        """Tanda dibaca dan "sedang mengetik" untuk pesan pemilik. Tidak pernah gagal keras."""
 
     def authentic(self, body: bytes, headers: Mapping[str, str]) -> bool:
         """Kiriman masuk (webhook) benar dari kanal ini."""
@@ -68,9 +89,18 @@ class MockChannel:
     """Tidak ke mana-mana: pesan keluar hanya tercatat; pesan masuk disimulasikan lewat API."""
 
     name = "mock"
+    files = True
 
     async def send(self, phone: str, text: str) -> str:
         return f"mock-{uuid.uuid4().hex[:16]}"
+
+    async def send_file(
+        self, phone: str, data: bytes, file_name: str, media: str, caption: str
+    ) -> str:
+        return f"mock-{uuid.uuid4().hex[:16]}"
+
+    async def typing(self, phone: str, ref: str | None) -> None:
+        return None
 
     def authentic(self, body: bytes, headers: Mapping[str, str]) -> bool:
         # Kanal tiruan tidak punya webhook luar; masuknya lewat rute admin yang terautentikasi
@@ -97,6 +127,7 @@ class GatewayChannel:
     """
 
     name = "unofficial"
+    files = True
 
     def __init__(self, client: httpx.AsyncClient | None = None):
         self._client = client
@@ -118,6 +149,63 @@ class GatewayChannel:
             raise ChannelError(
                 f"Layanan WhatsApp tidak bisa dihubungi: {type(exc).__name__}"
             ) from exc
+
+    async def send_file(
+        self, phone: str, data: bytes, file_name: str, media: str, caption: str
+    ) -> str:
+        try:
+            async with self._http() as client:
+                response = await client.post(
+                    f"{settings.WA_GATEWAY_URL.rstrip('/')}/kirim-berkas",
+                    json={
+                        "to": phone,
+                        "data": base64.b64encode(data).decode(),
+                        "fileName": file_name,
+                        "mimetype": media,
+                        "caption": caption,
+                    },
+                    headers={"X-Gateway-Secret": self._secret()},
+                    timeout=60,
+                )
+            response.raise_for_status()
+            return str(response.json().get("id") or uuid.uuid4().hex)
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ChannelError(
+                f"Layanan WhatsApp tidak bisa dihubungi: {type(exc).__name__}"
+            ) from exc
+
+    async def typing(self, phone: str, ref: str | None) -> None:
+        # Hanya hiasan: gagal atau lambat tidak boleh menahan balasan
+        try:
+            async with self._http() as client:
+                await client.post(
+                    f"{settings.WA_GATEWAY_URL.rstrip('/')}/mengetik",
+                    json={"to": phone, "id": ref},
+                    headers={"X-Gateway-Secret": self._secret()},
+                    timeout=3,
+                )
+        except httpx.HTTPError as exc:
+            logger.info("Tanda mengetik tidak terkirim: %s", type(exc).__name__)
+
+    async def status(self) -> GatewayStatus:
+        """Keadaan sesi tertaut di layanan; QR terisi selama menunggu dipindai."""
+        try:
+            async with self._http() as client:
+                response = await client.get(
+                    f"{settings.WA_GATEWAY_URL.rstrip('/')}/status",
+                    headers={"X-Gateway-Secret": self._secret()},
+                    timeout=5,
+                )
+            response.raise_for_status()
+            data = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ChannelError(
+                f"Layanan WhatsApp tidak bisa dihubungi: {type(exc).__name__}"
+            ) from exc
+        phone = _clean(str(data.get("phone") or ""))
+        return GatewayStatus(
+            connected=bool(data.get("connected")), qr=data.get("qr") or None, phone=phone
+        )
 
     def _http(self):
         if self._client is not None:
@@ -145,9 +233,20 @@ class CloudChannel:
     """WhatsApp Business Platform (Cloud API), disiapkan lewat konfigurasi; belum ke akun nyata."""
 
     name = "official"
+    # Berkas lewat Cloud API butuh unggah media lebih dulu; belum dibuat
+    files = False
 
     def __init__(self, client: httpx.AsyncClient | None = None):
         self._client = client
+
+    async def send_file(
+        self, phone: str, data: bytes, file_name: str, media: str, caption: str
+    ) -> str:
+        raise ChannelError("Pengiriman berkas belum tersedia pada WhatsApp resmi.")
+
+    async def typing(self, phone: str, ref: str | None) -> None:
+        # Belum dipasang pada WhatsApp resmi
+        return None
 
     async def send(self, phone: str, text: str) -> str:
         if not settings.WA_CLOUD_PHONE_NUMBER_ID or not settings.WA_CLOUD_TOKEN.get_secret_value():

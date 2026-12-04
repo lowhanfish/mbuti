@@ -1,0 +1,139 @@
+"""
+Memahami pesan bebas pemilik dengan model AI: minta lihat hasil, setuju, revisi, tolak, serahkan,
+bertanya, atau belum jelas, beserta pekerjaan yang dimaksud. Tagar (#SETUJU-K014) tidak lewat
+sini; itu dibaca aturan pasti di `parse`.
+
+Pengaman:
+- Persetujuan dan delegasi hanya diterima bila model yakin (`MIN_CONFIDENCE`); bila tidak, pemilik
+  ditanya. Revisi dan tolak tetap butuh catatan, lihat `masuk`.
+- Kode pekerjaan hanya boleh salah satu yang sedang ditawarkan; kode karangan model dibuang.
+- Bila model tidak bisa dipakai (kuota, galat, waktu habis), hasilnya None dan pemanggil memakai
+  aturan lama. Hanya teks pesan, judul pekerjaan, dan pertanyaan sistem yang dikirim ke model;
+  isi dokumen tidak.
+"""
+
+import asyncio
+import logging
+from dataclasses import dataclass
+
+from app.core.config import settings
+from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
+from app.services.wa.parse import Intent
+
+logger = logging.getLogger("mbuti.wa")
+
+MIN_CONFIDENCE = 0.8
+TIMEOUT_SECONDS = 20
+
+SYSTEM = """Anda membaca balasan WhatsApp dari pemilik pekerjaan kepada MBUTI, sistem kantor AI.
+Pemilik sedang diminta menyetujui hasil kerja role AI sebelum diteruskan. Tentukan maksud pesannya:
+
+- view: ingin melihat, membaca, atau dikirimi hasil/berkas/isinya dulu (mis. "coba lihat",
+  "kirim dong captionnya", "mana hasilnya", "aku mau baca dulu").
+- approve: menyetujui hasil dan boleh diteruskan (mis. "oke lanjut", "sudah bagus, teruskan").
+- revise: meminta perbaikan; tulis apa yang harus diperbaiki di note, memakai kata-kata pemilik.
+- reject: menolak atau menghentikan; tulis alasannya di note.
+- delegate: menyerahkan semua langkah berikutnya tanpa ditanya lagi, dilihat di akhir.
+- question: bertanya sesuatu tanpa memutuskan.
+- unclear: tidak jelas, basa-basi, atau mencampur maksud yang bertentangan.
+
+Aturan:
+- Persetujuan harus tegas. "setuju tapi ...", "oke nanti dulu", atau keraguan apa pun bukan approve.
+- Bila pesan menyetujui sambil meminta perubahan, itu revise.
+- code: kode pekerjaan yang dimaksud, hanya dari daftar. Kenali dari kode, judul, nama role,
+  atau pertanyaannya (mis. "yang ke Wekowa"). Bila ada beberapa pekerjaan dan tidak bisa
+  ditentukan, kosongkan.
+- format: bentuk yang diminta untuk view. pdf, docx (Word), atau xlsx (Excel) bila pemilik meminta
+  berkas itu (mis. "konversi ke pdf", "kirim versi word-nya", "minta excelnya"); text bila tidak.
+- confidence: 0 sampai 1, seberapa yakin Anda pada maksud DAN kodenya.
+- Jangan pernah menebak persetujuan."""
+
+SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "intent": {
+            "type": "STRING",
+            "enum": ["view", "approve", "revise", "reject", "delegate", "question", "unclear"],
+        },
+        "code": {"type": "STRING"},
+        "note": {"type": "STRING"},
+        "format": {"type": "STRING", "enum": ["text", "pdf", "docx", "xlsx"]},
+        "confidence": {"type": "NUMBER"},
+    },
+    "required": ["intent", "code", "note", "confidence"],
+}
+
+
+@dataclass
+class Job:
+    code: str
+    title: str
+    agent: str
+    question: str
+
+
+def _prompt(text: str, jobs: list[Job], history: list[tuple[str, str]], replied: str | None) -> str:
+    lines = ["Pekerjaan yang menunggu keputusan pemilik:"]
+    lines += [f"- {j.code}: {j.title} | dari role {j.agent} | {j.question}" for j in jobs] or [
+        "- (tidak ada)"
+    ]
+    if history:
+        lines.append("\nPercakapan terakhir (lama ke baru):")
+        lines += [f"{'MBUTI' if d == 'out' else 'Pemilik'}: {b[:300]}" for d, b in history]
+    if replied:
+        lines.append(f"\nPesan ini membalas (reply) pesan MBUTI berikut:\n{replied[:500]}")
+    lines.append(f"\nPesan pemilik sekarang:\n{text[:1000]}")
+    return "\n".join(lines)
+
+
+def _model() -> str:
+    return settings.LOCAL_LLM_MODEL if settings.LLM_PROVIDER == "local" else settings.LLM_MODEL_FAST
+
+
+def to_intent(data: dict, jobs: list[Job]) -> Intent:
+    codes = {j.code for j in jobs}
+    code = str(data.get("code") or "").upper() or None
+    if code not in codes:
+        code = None
+    kind = data.get("intent")
+    note = str(data.get("note") or "").strip()[:1000]
+    try:
+        confidence = float(data.get("confidence") or 0)
+    except (TypeError, ValueError):
+        confidence = 0.0
+    if kind == "view":
+        wanted = data.get("format")
+        return Intent(
+            "view", code=code, wanted=wanted if wanted in ("pdf", "docx", "xlsx") else None
+        )
+    if kind in ("approve", "delegate") and confidence < MIN_CONFIDENCE:
+        return Intent("unknown", code=code, why="model belum yakin")
+    if kind == "approve":
+        return Intent("decision", "approved", code)
+    if kind == "delegate":
+        return Intent("delegate", code=code, note=note)
+    if kind in ("revise", "reject"):
+        return Intent("decision", "revise" if kind == "revise" else "rejected", code, note)
+    return Intent("unknown", code=code, why="pertanyaan" if kind == "question" else "belum jelas")
+
+
+async def understand(
+    text: str,
+    jobs: list[Job],
+    history: list[tuple[str, str]],
+    replied: str | None,
+    llm: LlmProvider | None = None,
+) -> Intent | None:
+    """Maksud pesan menurut model, atau None bila model tidak bisa dipakai."""
+    llm = llm or get_llm_provider()
+    try:
+        generation = await asyncio.wait_for(
+            llm.generate(_model(), SYSTEM, _prompt(text, jobs, history, replied), SCHEMA),
+            TIMEOUT_SECONDS,
+        )
+    except (ModelUnavailable, ModelFailed, TimeoutError) as exc:
+        logger.warning("Model tidak bisa membaca pesan WhatsApp, memakai aturan: %s", exc)
+        return None
+    if "intent" not in generation.data:
+        return None
+    return to_intent(generation.data, jobs)

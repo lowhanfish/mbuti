@@ -123,3 +123,75 @@ def test_channel_is_chosen_by_configuration(monkeypatch):
         get_channel.cache_clear()
         assert get_channel().name == name
     get_channel.cache_clear()
+
+
+async def test_gateway_status_for_admin_page(monkeypatch):
+    from app.api.v1.endpoints.admin.whatsapp.service import gateway_status
+    from app.core.exceptions import UnprocessableEntityException
+
+    monkeypatch.setattr(settings, "WA_GATEWAY_SECRET", SecretStr("rahasia-bersama"))
+    replies = iter(
+        [
+            httpx.Response(200, json={"connected": False, "qr": None, "phone": None}),
+            httpx.Response(200, json={"connected": False, "qr": "2@abc,def", "phone": None}),
+            httpx.Response(200, json={"connected": True, "qr": None, "phone": "6281234567890"}),
+            httpx.Response(403, json={"error": "ditolak"}),
+        ]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/status"
+        assert request.headers["x-gateway-secret"] == "rahasia-bersama"
+        return next(replies)
+
+    channel = GatewayChannel(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(settings, "WA_CHANNEL", "unofficial")
+    assert (await gateway_status(channel)).state == "starting"
+    waiting = await gateway_status(channel)
+    assert waiting.state == "waiting" and waiting.qr_svg.startswith("data:image/svg+xml")
+    linked = await gateway_status(channel)
+    assert (linked.state, linked.phone, linked.qr_svg) == ("connected", "6281234567890", None)
+    assert (await gateway_status(channel)).state == "offline"
+
+    monkeypatch.setattr(settings, "WA_CHANNEL", "mock")
+    with pytest.raises(UnprocessableEntityException):
+        await gateway_status(channel)
+
+
+async def test_gateway_sends_a_file(monkeypatch):
+    monkeypatch.setattr(settings, "WA_GATEWAY_SECRET", SecretStr("rahasia-bersama"))
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"] = request.url.path
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"id": "BAE5-2"})
+
+    channel = GatewayChannel(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    ref = await channel.send_file(
+        "6281234567890", b"%PDF-1", "Surat.pdf", "application/pdf", "K003"
+    )
+    assert ref == "BAE5-2" and seen["path"] == "/kirim-berkas"
+    assert seen["body"]["data"] == "JVBERi0x" and seen["body"]["fileName"] == "Surat.pdf"
+    assert CloudChannel.files is False
+
+
+async def test_gateway_typing_marks_the_message_and_never_blocks_the_reply(monkeypatch):
+    monkeypatch.setattr(settings, "WA_GATEWAY_SECRET", SecretStr("rahasia-bersama"))
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["path"], seen["body"] = request.url.path, json.loads(request.content)
+        return httpx.Response(200, json={"ok": True})
+
+    channel = GatewayChannel(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    await channel.typing("6281234567890", "MSG-1")
+    assert seen == {"path": "/mengetik", "body": {"to": "6281234567890", "id": "MSG-1"}}
+
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("mati")
+
+    # Layanan mati: tidak ada galat, balasan tetap disusun
+    await GatewayChannel(httpx.AsyncClient(transport=httpx.MockTransport(down))).typing(
+        "6281234567890", None
+    )

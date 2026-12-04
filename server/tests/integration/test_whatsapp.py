@@ -2,6 +2,7 @@
 
 # ruff: noqa: F811  (fixture `office` diimpor dari test_tasks)
 
+import base64
 import datetime
 import json
 import uuid
@@ -12,6 +13,8 @@ from app.core.config import settings
 from app.models import (
     Approval,
     ApprovalRecord,
+    DownloadLog,
+    ResultDocument,
     WaMessage,
     WaRequest,
     WaRoleSetting,
@@ -582,3 +585,78 @@ async def test_app_otp_is_asked_and_answered_over_whatsapp(world, sign_in, datab
         saved.otp_encrypted = None
         await session.commit()
     assert "Kode OTP diterima" in await say(database, "731456", reply_to=asked.provider_ref)
+
+
+async def test_result_is_sent_only_when_asked_from_the_job_number(
+    world, sign_in, database, office
+):  # noqa: F811
+    member = await sign_in("a_member")
+    await verified(member, database)
+    task_id = await gated_task(world, database, office)
+    llm = ScriptedLlm(work("Draf caption tentang layanan AI [1]."), work("Tanda tangan [1]."))
+    await run(database, task_id, llm)
+    (req,) = await requests(database, "open")
+    (message,) = await outbound(database, req.id)
+    # Hasil tidak ikut terkirim sendiri; pesannya menyebut cara memintanya
+    assert "Draf caption" not in message.body and f"#LIHAT-{req.code}" in message.body
+
+    # Diminta dengan kalimat: hasilnya dikirim, pekerjaan tetap menunggu keputusan
+    reply = await say(database, "coba kirimkan dulu hasilnya, saya mau lihat")
+    assert reply.startswith(f"*Hasil {req.code}*") and "Draf caption" in reply
+    assert f"#SETUJU-{req.code}" in reply
+    assert (await requests(database, "open"))[0].id == req.id
+    async with database() as session:
+        (log,) = (await session.scalars(select(DownloadLog))).all()
+        assert log.kind == "hasil" and "WhatsApp" in log.file_name and log.task_id is not None
+
+    # Diminta sebagai PDF padahal role hanya menulis teks: teksnya dicatat sebagai laporan, agar
+    # keterampilan dokumen yang sudah ada yang membuat PDF-nya; diminta lagi tidak membuat ganda
+    reply = await say(database, "coba generate dulu dalam bentuk pdf baru kirimkan ke saya")
+    assert reply.startswith(f"*PDF {req.code}*") and "Draf caption" not in reply
+    await say(database, f"#LIHAT-{req.code} pdf")
+    reply = await say(database, "konversi ke word juga ya")
+    assert reply.startswith(f"*Word {req.code}*")
+    # Excel dibuat role dari data lampiran, bukan dari teks: dijelaskan, tidak dibuat-buat
+    reply = await say(database, "minta excelnya dong")
+    assert "Excel hanya dibuat role dari data" in reply
+    async with database() as session:
+        (document,) = (await session.scalars(select(ResultDocument))).all()
+    assert document.kind == "report" and document.needs_render and document.version == 1
+    assert "Draf caption" in document.content["blocks"][0]["text"]
+    sent = [m for m in await outbound(database, req.id) if m.attachment]
+    assert [m.attachment["document_id"] for m in sent] == [str(document.id)] * 3
+    assert [m.attachment["kind"] for m in sent] == ["pdf", "pdf", "docx"]
+    assert (await requests(database, "open"))[0].id == req.id
+
+    # Worker: berkasnya dibuat dulu oleh keterampilan laporan, lalu berkas yang diminta dikirim
+    import httpx
+
+    async with database() as session:
+        for message in await session.scalars(
+            select(WaMessage).where(WaMessage.id.in_([m.id for m in sent]))
+        ):
+            message.status = "queued"
+        await session.commit()
+    files = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        files.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": f"GW-{len(files)}"})
+
+    channel = GatewayChannel(httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    assert await outbox.deliver_queued(database, channel) == 3
+    data = [base64.b64decode(f["data"]) for f in sorted(files, key=lambda f: f["mimetype"])]
+    assert data[0].startswith(b"%PDF") and data[-1].startswith(b"PK")
+    async with database() as session:
+        document = await session.get(ResultDocument, document.id)
+        assert not document.needs_render and document.docx_path and document.pdf_path
+
+    # Nomor lain milik orang yang sama tidak menerima hasil pekerjaan ini
+    await verified(member, database, phone="081299990000")
+    reply = await say(database, f"#LIHAT-{req.code}", phone="6281299990000")
+    assert "hanya dikirim ke nomor yang menerima" in reply and "Draf caption" not in reply
+
+    # Meminta lihat sambil menyetujui dianggap bertentangan: ditanya, tidak diputuskan
+    reply = await say(database, f"kirim hasilnya lalu saya setuju {req.code}")
+    assert "belum yakin" in reply
+    assert (await requests(database, "open"))[0].id == req.id

@@ -27,6 +27,7 @@ import {
   useAddNumber,
   useDeleteNumber,
   useResendCode,
+  useResponseGateway,
   useResponseMessages,
   useResponseRequests,
   useResponseWhatsapp,
@@ -323,6 +324,64 @@ const Simulator = ({ numbers }: { numbers: NumberItem[] }) => {
   );
 };
 
+const GATEWAY_BADGE = {
+  offline: { variant: "danger", label: "Layanan mati" },
+  starting: { variant: "warning", label: "Menyiapkan" },
+  waiting: { variant: "warning", label: "Menunggu pindai QR" },
+  connected: { variant: "success", label: "Tertaut" },
+} as const;
+
+const Gateway = () => {
+  const { Gateway: gateway, isLoading } = useResponseGateway(true);
+  const badge = gateway ? GATEWAY_BADGE[gateway.state] : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Nomor gateway</CardTitle>
+        {badge && (
+          <Badge variant={badge.variant} dot>
+            {badge.label}
+          </Badge>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm text-muted">
+        <p>
+          Nomor WhatsApp yang dipakai MBUTI untuk mengirim permintaan persetujuan dan menerima balasan. Gunakan nomor khusus uji, bukan nomor pribadi
+          pemilik role: akun tidak resmi bisa diblokir WhatsApp.
+        </p>
+        {isLoading || !gateway ? (
+          <Skeleton className="h-40 rounded-2xl" />
+        ) : gateway.state === "connected" ? (
+          <p className="text-ink">
+            Tertaut dengan nomor <strong>{gateway.phone ?? "(tidak diketahui)"}</strong>. Untuk mengganti nomor, keluarkan perangkat ini dari WhatsApp
+            &gt; Perangkat tertaut di ponsel itu, lalu QR baru akan muncul di sini.
+          </p>
+        ) : gateway.state === "waiting" && gateway.qr_svg ? (
+          <div className="flex flex-col gap-4 md:flex-row md:items-start">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={gateway.qr_svg} alt="QR untuk menautkan WhatsApp" className="h-56 w-56 rounded-2xl border border-line/70 bg-white p-2" />
+            <ol className="list-decimal space-y-1 pl-5 text-ink">
+              <li>Buka WhatsApp di ponsel nomor gateway.</li>
+              <li>
+                Pilih <strong>Perangkat tertaut</strong> lalu <strong>Tautkan perangkat</strong>.
+              </li>
+              <li>Pindai QR ini. QR berganti sendiri beberapa saat sekali; halaman ini ikut memperbaruinya.</li>
+            </ol>
+          </div>
+        ) : gateway.state === "starting" ? (
+          <p>Layanan WhatsApp menyala dan sedang menyiapkan sambungan; QR muncul dalam beberapa detik.</p>
+        ) : (
+          <p className="text-ink">
+            Layanan WhatsApp (<code>whatsapp-gateway</code>) tidak bisa dihubungi. Nyalakan dengan <code>./jalankan.sh --wa</code>, atau periksa
+            <code> WA_GATEWAY_URL</code> dan <code>WA_GATEWAY_SECRET</code> di <code>server/.env</code>.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
 export default function PengaturanWhatsappPage() {
   const accessRole = useAuthStore((state) => state.user?.access_role);
   const manager = accessRole === "owner" || accessRole === "admin";
@@ -360,6 +419,7 @@ export default function PengaturanWhatsappPage() {
               <p>Pesan yang tidak jelas (tanpa kode atau balasan, atau ada beberapa pekerjaan menunggu) dijawab dengan pertanyaan; ambigu tidak pernah dianggap setuju.</p>
             </CardContent>
           </Card>
+          {Summary.channel === "unofficial" && manager && <Gateway />}
           <Numbers numbers={Summary.numbers} />
           <RoleRules summary={Summary} />
           <Requests requests={requestList} />

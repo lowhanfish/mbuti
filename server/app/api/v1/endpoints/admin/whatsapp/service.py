@@ -1,5 +1,6 @@
 import uuid
 
+import segno
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +26,7 @@ from app.models import (
 )
 from app.services.engine.views import MANAGERS
 from app.services.wa import masuk, verifikasi
-from app.services.wa.channel import Inbound
+from app.services.wa.channel import ChannelError, GatewayChannel, Inbound
 from app.services.wa.phone import InvalidPhone, normalize
 
 NOT_FOUND = "Nomor tidak ditemukan."
@@ -275,3 +276,19 @@ async def simulate(body: schema.SimulatedIncoming) -> schema.SimulatedResult:
         "mock",
     )
     return schema.SimulatedResult(reply=reply, handled=reply is not None)
+
+
+async def gateway_status(channel: GatewayChannel | None = None) -> schema.GatewayStatus:
+    """Keadaan nomor gateway (kanal tidak resmi) dan QR untuk menautkannya dari halaman admin."""
+    if settings.WA_CHANNEL != "unofficial":
+        raise UnprocessableEntityException("Nomor gateway hanya ada pada kanal tidak resmi.")
+    try:
+        status = await (channel or GatewayChannel()).status()
+    except ChannelError:
+        return schema.GatewayStatus(state="offline", phone=None, qr_svg=None)
+    if status.connected:
+        return schema.GatewayStatus(state="connected", phone=status.phone, qr_svg=None)
+    if not status.qr:
+        return schema.GatewayStatus(state="starting", phone=None, qr_svg=None)
+    qr_svg = segno.make(status.qr, error="l").svg_data_uri(scale=6, border=2, light="white")
+    return schema.GatewayStatus(state="waiting", phone=None, qr_svg=qr_svg)

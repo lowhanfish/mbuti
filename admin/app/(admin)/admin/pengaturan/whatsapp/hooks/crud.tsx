@@ -5,7 +5,7 @@ import { fetchData } from "@/lib/api_secure";
 import { swallAlert } from "@/lib/show_swall";
 import { useUrlStore } from "@/store/useUrlStore";
 import type { ApiResponse } from "@/types/global";
-import type { MessageItem, NumberItem, RequestItem, SimulatedResult, Summary } from "../types";
+import type { GatewayStatus, MessageItem, NumberItem, RequestItem, SimulatedResult, Summary } from "../types";
 
 const BASE = "/api/v1/admin/whatsapp";
 const KEY = ["whatsapp"];
@@ -39,6 +39,19 @@ export const useResponseMessages = (enabled: boolean) => {
     refetchOnMount: "always",
   });
   return { Messages: data?.data ?? [] };
+};
+
+/** Diperbarui tiap 3 detik selama belum tertaut (QR WhatsApp berganti kira-kira tiap 20 detik). */
+export const useResponseGateway = (enabled: boolean) => {
+  const url = useUrlStore((state) => state.URL.APP);
+  const { data, isLoading } = useQuery({
+    queryFn: () => fetchData<ApiResponse<GatewayStatus>>(`${url}${BASE}/gateway`),
+    queryKey: [...KEY, "gateway"],
+    enabled,
+    refetchInterval: (query) => (query.state.data?.data?.state === "connected" ? 30_000 : 3_000),
+    refetchOnMount: "always",
+  });
+  return { Gateway: data?.data, isLoading };
 };
 
 const useRefresh = () => {

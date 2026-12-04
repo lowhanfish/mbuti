@@ -18,6 +18,9 @@ os.environ["BROWSER_TIMEOUT_MS"] = "5000"
 os.environ["VAULT_KEY"] = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
 # Tes tidak pernah mencari di internet sungguhan
 os.environ["WEB_SEARCH_FREE"] = "false"
+# Tes tidak pernah mengirim email atau WhatsApp sungguhan, walau .env pengembangan memakainya
+os.environ["EMAIL_BACKEND"] = "console"
+os.environ["WA_CHANNEL"] = "mock"
 os.environ["RETRIEVAL_MAX_DISTANCE"] = "0.98"
 os.environ["SEARCH_MAX_DISTANCE"] = "0.95"
 

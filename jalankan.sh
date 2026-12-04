@@ -59,6 +59,12 @@ fi
 echo "Redis: siap"
 
 mkdir -p "$LOG"
+# tail penampil log dari jalankan sebelumnya yang tidak ikut mati akan menggandakan tiap baris
+if [ -f "$LOG/.tail.pid" ]; then
+  lama="$(cat "$LOG/.tail.pid")"
+  ps -p "$lama" -o command= 2>/dev/null | grep -q '^tail ' && kill "$lama" 2>/dev/null
+  rm -f "$LOG/.tail.pid"
+fi
 cd "$SERVER" || exit 1
 # shellcheck disable=SC1091
 source .venv/bin/activate
@@ -82,7 +88,7 @@ mulai() {  # mulai <nama> <folder> <perintah...>
 }
 
 berhenti() {
-  trap - INT TERM EXIT
+  trap - INT TERM HUP EXIT
   [ "${#PIDS[@]}" -eq 0 ] && exit 0
   echo
   echo "Mematikan semua layanan..."
@@ -95,10 +101,11 @@ berhenti() {
   done
   for pid in "${PIDS[@]}"; do kill -KILL -- "-$pid" 2>/dev/null; done
   [ -n "${TAIL_PID:-}" ] && kill "$TAIL_PID" 2>/dev/null
+  rm -f "$LOG/.tail.pid"
   echo "Selesai. Redis dibiarkan menyala (brew services stop redis untuk mematikannya)."
   exit 0
 }
-trap berhenti INT TERM EXIT
+trap berhenti INT TERM HUP EXIT
 
 CELERY=(celery -A app.workers.celery_app)
 echo "Menyalakan layanan:"
@@ -139,4 +146,5 @@ echo
 cd "$LOG" || exit 1
 tail -n 0 -F "${NAMES[@]/%/.log}" &
 TAIL_PID=$!
+echo "$TAIL_PID" > "$LOG/.tail.pid"
 wait "$TAIL_PID"

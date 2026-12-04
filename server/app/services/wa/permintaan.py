@@ -85,6 +85,7 @@ def compose(
             f"#SETUJU-{code}",
             f"#REVISI-{code} <catatan>",
             f"#TOLAK-{code} <alasan>",
+            f"Ingin membaca hasilnya di WhatsApp dulu? Tulis #LIHAT-{code}",
         ]
     return "\n".join(line for line in lines if line)
 

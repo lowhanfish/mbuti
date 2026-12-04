@@ -12,18 +12,18 @@ penjelasan.
 
 import logging
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import settings
 from app.core.exceptions import AppException
 from app.models import Agent, Approval, Task, WaDelegation, WaMessage, WaRequest
 from app.services.engine import approvals
-from app.services.wa import otp, outbox, parse, permintaan
-from app.services.wa.channel import Inbound
+from app.services.wa import lihat, otp, outbox, pahami, parse, permintaan, tampilan
+from app.services.wa.channel import Inbound, get_channel
 
 logger = logging.getLogger("mbuti.wa")
 VERB = {"approved": "menyetujui", "rejected": "menolak", "revise": "meminta revisi"}
-CHOICES = "#SETUJU-{c}  |  #REVISI-{c} <catatan>  |  #TOLAK-{c} <alasan>"
 
 
 async def _label(session: AsyncSession, request: WaRequest) -> str:
@@ -38,8 +38,8 @@ async def _choices(session: AsyncSession, requests: list[WaRequest]) -> str:
     return (
         f"Pekerjaan mana yang Anda maksud? Ada {len(requests)} yang menunggu:\n"
         + "\n".join(lines)
-        + "\nBalas (reply) pada pesan pekerjaannya, atau tulis dengan kodenya, mis. "
-        + CHOICES.format(c=requests[0].code)
+        + "\n\nSebut kodenya atau balas (reply) pesan pekerjaannya, mis.:\n"
+        + tampilan.choices(requests[0].code)
     )
 
 
@@ -89,8 +89,8 @@ async def _explain_closed(session: AsyncSession, request: WaRequest) -> str:
             .limit(1)
         )
         tail = (
-            f" Versi terbaru: {await _label(session, newer)}. Periksa lalu putuskan dengan "
-            + CHOICES.format(c=newer.code)
+            f"\n\nVersi terbaru: {await _label(session, newer)}. Periksa lalu putuskan:\n"
+            + tampilan.choices(newer.code)
             if newer
             else ""
         )
@@ -140,6 +140,10 @@ async def handle(
             return None
         number, member = found
         organization_id, phone = member.organization_id, number.phone
+        if channel == settings.WA_CHANNEL:
+            # Seperti orang: pesan ditandai dibaca, lalu "sedang mengetik" selama balasan disusun.
+            # Hanya untuk nomor terverifikasi; nomor asing tidak diberi tanda apa pun.
+            await get_channel().typing(phone, inbound.provider_ref or None)
         reply, outcome = await _process(session, number, member, inbound)
         message.outcome = outcome
         outbox.queue(
@@ -183,15 +187,67 @@ async def _otp(session: AsyncSession, member, inbound: Inbound) -> tuple[str, st
     return f"Kode OTP diterima untuk {code}. Role melanjutkan masuk ke aplikasi.", "otp"
 
 
+async def _read(session: AsyncSession, member_id, phone: str, inbound: Inbound) -> parse.Intent:
+    """Tagar dibaca aturan pasti; kalimat bebas dipahami model, dengan aturan sebagai cadangan."""
+    if parse.TAG.search(inbound.text):
+        return parse.read(inbound.text)
+    jobs = []
+    for request in await permintaan.open_for_member(session, member_id):
+        task = await session.get(Task, request.task_id)
+        jobs.append(
+            pahami.Job(
+                request.code,
+                task.title[:80] if task else "",
+                str(request.shown.get("agent", "")),
+                str(request.shown.get("question", "")),
+            )
+        )
+    replied = None
+    if inbound.reply_to_ref:
+        replied = await session.scalar(
+            select(WaMessage.body).where(
+                WaMessage.provider_ref == inbound.reply_to_ref, WaMessage.direction == "out"
+            )
+        )
+    earlier = list(
+        await session.execute(
+            select(WaMessage.direction, WaMessage.body)
+            .where(
+                WaMessage.phone == phone,
+                or_(
+                    WaMessage.provider_ref.is_(None),
+                    WaMessage.provider_ref != inbound.provider_ref,
+                ),
+            )
+            .order_by(WaMessage.created_at.desc())
+            .limit(6)
+        )
+    )
+    history = [(row.direction, row.body) for row in reversed(earlier)]
+    understood = await pahami.understand(inbound.text, jobs, history, replied)
+    return understood or parse.read(inbound.text)
+
+
 async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:
     answered = await _otp(session, member, inbound)
     if answered:
         return answered
-    intent = parse.read(inbound.text)
+    intent = await _read(session, member.id, number.phone, inbound)
     member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
     request, problem = await _target(session, member_id, inbound, intent)
     if problem:
         return problem, "clarify"
+    if intent.kind == "view":
+        if request is None:
+            waiting = await permintaan.open_for_member(session, member_id)
+            if len(waiting) != 1:
+                return await _choices(session, waiting), "clarify"
+            request = waiting[0]
+        if request.status not in ("open", "decided"):
+            return await _explain_closed(session, request), "closed"
+        return await lihat.send_result(
+            session, number, member, request, await _label(session, request), intent.wanted
+        )
     if request is None:
         return await _choices(
             session, await permintaan.open_for_member(session, member_id)
@@ -202,7 +258,7 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     if intent.kind == "unknown":
         return (
             f"Saya belum yakin maksud Anda untuk {label}. Pekerjaan ditahan dan tidak diteruskan. "
-            f"Tulis salah satu:\n{CHOICES.format(c=request.code)}",
+            f"Balas dengan kalimat yang jelas, atau salah satu:\n{tampilan.choices(request.code)}",
             "clarify",
         )
     decision = "approved" if intent.kind == "delegate" else intent.decision
@@ -211,7 +267,7 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
         if approval is None or approval.reason != "requires_approval":
             return (
                 'Pesan "kerjakan semuanya" hanya berlaku untuk persetujuan meneruskan hasil ke '
-                f"role berikutnya. Untuk {label} tulis {CHOICES.format(c=request.code)}",
+                f"role berikutnya. Untuk {label}:\n{tampilan.choices(request.code)}",
                 "clarify",
             )
     if decision != "approved" and len(intent.note) < 5:

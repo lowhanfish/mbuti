@@ -1,6 +1,7 @@
 """WhatsApp: nomor, aturan role, permintaan, dan pesan (kontrak bagian 22)."""
 
 import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -90,3 +91,11 @@ class SimulatedIncoming(RequestModel):
 class SimulatedResult(BaseModel):
     reply: str | None
     handled: bool
+
+
+class GatewayStatus(BaseModel):
+    # offline: layanan tidak bisa dihubungi; starting: layanan hidup, QR belum ada;
+    # waiting: menunggu QR dipindai; connected: nomor tertaut
+    state: Literal["offline", "starting", "waiting", "connected"]
+    phone: str | None
+    qr_svg: str | None

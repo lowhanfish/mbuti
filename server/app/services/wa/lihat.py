@@ -1,0 +1,210 @@
+"""
+Pemilik meminta hasil pekerjaan dikirim lewat WhatsApp untuk dibaca sebelum memutuskan
+("#LIHAT-K003", "kirimkan hasilnya"). Aturannya:
+
+- Hanya ke nomor yang menerima permintaan persetujuan itu, dan hanya bila diminta; hasil tidak
+  pernah ikut terkirim sendiri.
+- Yang dikirim: teks hasil langkah yang dimintakan persetujuan, lalu berkas hasilnya (PDF, Word,
+  Excel) bila ada dan kanalnya mampu.
+- Bawaannya teks, karena itu keluaran role. Bila pemilik meminta bentuk lain ("konversi ke pdf",
+  "kirim versi word"), berkas itu yang dikirim. Bila role belum membuatnya, teks itu dicatat sebagai
+  laporan (`letters.report`), sehingga keterampilan dokumen yang sudah ada yang membuat Word dan
+  PDF-nya (kop, gambar halaman) dan berkasnya ikut tampil di aplikasi; worker membuatnya lalu
+  mengirimnya. Excel hanya dikirim bila role sudah membuatnya dari data.
+- Permintaan lihat tidak pernah dianggap keputusan; pekerjaan tetap menunggu.
+- Setiap pengiriman dicatat di catatan unduhan, seperti unduhan dari aplikasi.
+"""
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import (
+    Agent,
+    Approval,
+    DownloadLog,
+    Membership,
+    ResultDocument,
+    Task,
+    TaskStep,
+    User,
+    WaNumber,
+    WaRequest,
+)
+from app.services.letters import report
+from app.services.wa import outbox, tampilan
+from app.services.wa.channel import get_channel
+
+# Batas teks dalam satu pesan; selebihnya dibaca di aplikasi
+MAX_TEXT = 3000
+MEDIA = {
+    "pdf": "application/pdf",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+FORMAT_NAME = {"pdf": "PDF", "docx": "Word", "xlsx": "Excel"}
+
+
+def _file_name(title: str, kind: str) -> str:
+    name = " ".join("".join(c if c.isalnum() or c in " -_" else " " for c in title).split())
+    return f"{(name or 'berkas')[:80]}.{kind}"
+
+
+def _files(document: ResultDocument) -> list[tuple[str, str]]:
+    """(jalur, jenis) yang dikirim: PDF bila ada, bila tidak Word; Excel selalu."""
+    files = []
+    if document.pdf_path:
+        files.append((document.pdf_path, "pdf"))
+    elif document.docx_path:
+        files.append((document.docx_path, "docx"))
+    if document.xlsx_path:
+        files.append((document.xlsx_path, "xlsx"))
+    return files
+
+
+async def _report_for_text(
+    session: AsyncSession, task: Task, step: TaskStep, documents: list[ResultDocument], output: str
+) -> ResultDocument | None:
+    """
+    Laporan yang menampung teks hasil, agar keterampilan dokumen yang membuat berkasnya. Dipakai
+    ulang bila sudah ada dan belum dibuat; laporan milik role sendiri tidak pernah ditimpa.
+    """
+    pending = next((d for d in documents if d.kind == report.KIND and d.needs_render), None)
+    if pending or any(d.kind == report.KIND for d in documents):
+        return pending
+    content = report.clean_report(
+        {"report_type": "Hasil", "title": task.title, "blocks": tampilan.blocks(output)}
+    )
+    if content is None:
+        return None
+    await report.record(session, task, step, content)
+    return await session.scalar(
+        select(ResultDocument).where(
+            ResultDocument.task_id == task.id,
+            ResultDocument.agent_id == step.agent_id,
+            ResultDocument.kind == report.KIND,
+        )
+    )
+
+
+async def send_result(
+    session: AsyncSession,
+    number: WaNumber,
+    member: Membership,
+    request: WaRequest,
+    label: str,
+    wanted: str | None = None,
+) -> tuple[str, str]:
+    """
+    Mengantrekan hasil; mengembalikan (teks balasan, outcome). `wanted` (pdf, docx, xlsx) berarti
+    pemilik meminta hasilnya dalam bentuk berkas itu; tanpa itu yang dikirim teksnya.
+    """
+    if request.number_id != number.id:
+        return (
+            f"Hasil {request.code} hanya dikirim ke nomor yang menerima permintaan persetujuannya.",
+            "refused",
+        )
+    approval = await session.get(Approval, request.approval_id)
+    step = await session.get(TaskStep, approval.step_id) if approval and approval.step_id else None
+    task = await session.get(Task, request.task_id)
+    if step is None or task is None:
+        return f"Hasil {request.code} tidak ditemukan. Buka di aplikasi.", "refused"
+    agent = await session.get(Agent, step.agent_id) if step.agent_id else None
+    documents = list(
+        await session.scalars(
+            select(ResultDocument)
+            .where(ResultDocument.task_id == task.id, ResultDocument.agent_id == step.agent_id)
+            .order_by(ResultDocument.created_at)
+        )
+    )
+    can_send_files = get_channel().files
+    user = await session.get(User, member.user_id)
+    name = user.full_name if user else ""
+
+    def log(object_id, file_name: str) -> None:
+        session.add(
+            DownloadLog(
+                organization_id=member.organization_id,
+                member_id=member.id,
+                member_name=name[:120],
+                kind="hasil",
+                object_id=str(object_id)[:60],
+                file_name=f"{file_name} (lewat WhatsApp)"[:200],
+                task_id=task.id,
+            )
+        )
+
+    def send(document: ResultDocument, kind: str, file: dict) -> None:
+        file_name = _file_name(f"{document.title or task.title} {request.code}", kind)
+        outbox.queue(
+            session,
+            member.organization_id,
+            number.phone,
+            f"{FORMAT_NAME[kind]} {request.code}: {file_name}",
+            request_id=request.id,
+            attachment={**file, "file_name": file_name, "media": MEDIA[kind]},
+        )
+        log(document.id, file_name)
+
+    output = (step.output or "").strip()
+    heading = f"{task.title[:80]} (versi {request.version})"
+    decide = (
+        [
+            "Setelah membaca, balas saja dengan kalimat biasa, mis. _oke lanjut_ atau "
+            "_tolong perbaiki ..._. Bisa juga:",
+            tampilan.choices(request.code),
+        ]
+        if request.status == "open"
+        else []
+    )
+
+    if wanted:
+        label_kind = FORMAT_NAME[wanted]
+        if not can_send_files:
+            return (
+                f"Kanal WhatsApp ini tidak bisa mengirim berkas. Hasil {request.code} bisa "
+                "diunduh di aplikasi, atau minta versi teksnya.",
+                "refused",
+            )
+        ready = [(d, path) for d in documents if (path := getattr(d, f"{wanted}_path"))]
+        for document, path in ready:
+            send(document, wanted, {"path": path})
+        if not ready:
+            if wanted == "xlsx":
+                # Keterampilan spreadsheet menyusun dari data lampiran, bukan dari teks
+                return (
+                    f"Hasil {request.code} berupa teks, dan Excel hanya dibuat role dari data "
+                    "lampiran. Bisa saya kirim sebagai PDF atau Word; balas mis. _kirim pdf-nya_.",
+                    "view",
+                )
+            document = await _report_for_text(session, task, step, documents, output)
+            if document is None:
+                return (
+                    f"{label_kind} untuk {request.code} belum bisa dibuat. Buka di aplikasi.",
+                    "refused",
+                )
+            send(document, wanted, {"document_id": str(document.id), "kind": wanted})
+        lines = [f"*{label_kind} {request.code}*", heading, "Berkasnya dikirim menyusul.", ""]
+        return "\n".join([*lines, *decide]).strip(), "view"
+
+    log(step.id, f"Teks hasil {request.code}")
+    files = [(d, path, kind) for d in documents for path, kind in _files(d)]
+    if can_send_files:
+        for document, path, kind in files:
+            send(document, kind, {"path": path})
+    tidy = tampilan.tidy(output)
+    body = tidy[:MAX_TEXT] or "(Langkah ini tidak menghasilkan teks.)"
+    lines = [
+        f"*Hasil {request.code}*",
+        heading,
+        f"Dari: {agent.name}" if agent else None,
+        "",
+        body,
+        "_…terpotong, selengkapnya di aplikasi_" if len(tidy) > MAX_TEXT else None,
+        "",
+    ]
+    if files and can_send_files:
+        lines += [f"{len(files)} berkas dikirim menyusul.", ""]
+    elif files:
+        lines += ["Berkasnya hanya bisa diunduh di aplikasi pada kanal ini.", ""]
+    lines += decide
+    return "\n".join(line for line in lines if line is not None).strip(), "view"

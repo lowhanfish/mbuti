@@ -3207,10 +3207,41 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   `K` + nomor urut (`K014`) dan **versi** (nomor percobaan hasil yang diperiksa). Alasan yang bisa diputuskan:
   `requires_approval`, `escalate`, `final_review`, `app`, `run_consult`, `composed`, `max_revisions`. Alasan lain
   (mis. `app_question`) hanya diberi tahu tanpa kode.
-- **Isi dokumen tidak dikirim lewat WhatsApp**: hanya kode, ringkasan pendek (pertanyaan sistem, bukan isi), dan
-  tautan `/admin/persetujuan?id=…`. Untuk alasan yang rinciannya bisa memuat data aplikasi, ringkasannya umum.
+- **Isi dokumen tidak dikirim sendiri lewat WhatsApp**: pesan permintaan hanya memuat kode, ringkasan pendek
+  (pertanyaan sistem, bukan isi), tautan `/admin/persetujuan?id=…`, dan petunjuk `#LIHAT-K014`. Untuk alasan yang
+  rinciannya bisa memuat data aplikasi, ringkasannya umum.
+- **Hasil dikirim hanya bila diminta** (`#LIHAT-K014`, atau kalimat seperti "kirimkan hasilnya", "saya mau lihat
+  hasilnya"; tanpa kode boleh bila hanya satu pekerjaan menunggu). Hanya ke **nomor yang menerima permintaan itu**;
+  nomor lain milik anggota yang sama ditolak. Yang dikirim: teks hasil langkah yang dimintakan persetujuan
+  (maks. 3000 karakter, selebihnya di aplikasi), lalu berkas hasil role itu pada tugas tersebut (PDF bila ada, bila
+  tidak Word; Excel) sebagai lampiran (`wa_messages.attachment`), bila kanalnya mampu (`official` belum). Berlaku
+  untuk permintaan `open` dan `decided`; versi lama dijawab dengan penjelasan. Permintaan lihat **tidak pernah**
+  dianggap keputusan; "lihat" bersama isyarat keputusan ("kirim hasilnya lalu saya setuju") dianggap bertentangan.
+  Setiap pengiriman dicatat di catatan unduhan (`kind: hasil`, nama berkas diakhiri "(lewat WhatsApp)");
+  `outcome` pesan masuk: `view`.
+- **Bawaannya teks; bentuk lain bila diminta.** Kalimat seperti "konversi ke pdf", "kirim versi word-nya",
+  "minta excelnya", atau `#LIHAT-K014 pdf` dibaca sebagai lihat dengan bentuk berkas (`pdf`, `docx`, `xlsx`; oleh
+  model, atau aturan sebagai cadangan). Yang dikirim hanya berkas itu, teksnya tidak diulang. Bila role sudah membuat
+  berkas itu, berkas itu yang dikirim. Bila belum dan yang diminta PDF atau Word, teks hasil dicatat sebagai laporan
+  (`result_documents.kind = report`, kontrak 20.4) memakai keterampilan dokumen yang sudah ada; isinya tidak ditambah
+  atau diubah, hanya disusun menjadi blok, dan berkasnya (DOCX, PDF, gambar halaman, kop) ikut tampil di hasil tugas
+  di aplikasi. Lampiran antre menunjuk dokumennya (`attachment.document_id`, `attachment.kind`); worker membuat
+  berkasnya lebih dulu lalu mengirimnya. Laporan milik role sendiri tidak pernah ditimpa, dan permintaan ulang memakai
+  dokumen yang sama. Excel dibuat role dari data lampiran, bukan dari teks: bila belum ada, pemilik diberi tahu dan
+  ditawari PDF atau Word. Kanal tanpa kemampuan berkas menjawab bahwa berkas hanya bisa diunduh di aplikasi.
+- **Seperti orang** (kanal `unofficial`): pesan dari nomor terverifikasi ditandai dibaca dan muncul "sedang mengetik"
+  selama balasan disusun (`POST /mengetik` di layanan gateway); sebelum teks terkirim, tanda mengetik tampil
+  0,8–3,5 detik sesuai panjangnya. Nomor asing tidak diberi tanda apa pun. Gateway hanya daring selama mengetik,
+  agar notifikasi di HP nomor MBUTI tetap muncul. Gagal memberi tanda tidak menahan balasan. Kanal `official` belum.
 - Pekerjaan dikenali dari **balasan (reply)** pada pesan MBUTI atau dari **kode**: `#SETUJU-K014`,
   `#REVISI-K014 <catatan>`, `#TOLAK-K014 <alasan>`, atau kalimat yang memuat kodenya ("oke, saya setuju K014").
+- **Tagar dibaca aturan pasti; kalimat bebas dipahami model AI** (`LLM_MODEL_FAST`, atau model lokal). Model
+  menerima pesan, daftar pekerjaan yang menunggu (kode, judul, role, pertanyaan), enam pesan terakhir, dan pesan
+  yang dibalas; isi dokumen tidak. Model menentukan maksud (lihat, setuju, revisi + catatan, tolak + alasan,
+  serahkan, bertanya, belum jelas) dan kodenya, juga dari nama role atau judul ("yang ke Wekowa"). Kode di luar
+  daftar dibuang. **Setuju dan serahkan hanya diterima bila keyakinan model ≥ 0,8**; bila tidak, pemilik ditanya.
+  Bila model tidak bisa dipakai (kuota, galat, 20 detik), aturan kata kunci lama dipakai. Panggilan ini belum
+  dihitung ke batas biaya organisasi.
 - **Ambigu tidak pernah dianggap setuju.** Tanpa kode atau balasan, beberapa pekerjaan menunggu, kode tidak dikenal,
   balasan dan kode saling bertentangan, kalimat bersyarat ("setuju tapi…"), pertanyaan, isyarat bertentangan, atau
   revisi dan tolak tanpa catatan (minimal 5 karakter): agen bertanya ringkas dengan menyebut pilihan, dan
@@ -3254,6 +3285,7 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
 | GET | `/admin/whatsapp/permintaan?status=open\|decided\|superseded\|cancelled\|all` | Semua (pengelola: semua; lainnya: miliknya) | `RequestItem[]` |
 | GET | `/admin/whatsapp/pesan` | Admin+ | `MessageItem[]` (100 terakhir, masuk dan keluar) |
 | POST | `/admin/whatsapp/tiruan/masuk` | Admin+, hanya `WA_CHANNEL=mock` dan bukan produksi | `{phone, text, reply_to_ref?}` → `{reply, handled}`; meniru pesan masuk lewat jalur baca yang sama |
+| GET | `/admin/whatsapp/gateway` | Admin+, hanya `WA_CHANNEL=unofficial` (selain itu 422) | `{state: "offline"\|"starting"\|"waiting"\|"connected", phone, qr_svg}`; backend membaca `GET /status` layanan gateway dengan `WA_GATEWAY_SECRET` (rahasia tidak sampai ke peramban). `qr_svg` (data URI) hanya terisi saat `waiting`; `phone` hanya saat `connected`. Halaman memperbaruinya tiap 3 detik sampai tertaut |
 
 Webhook tanpa cookie (diperiksa tanda tangan atau rahasia; hanya kanal yang sedang dipakai, selain itu 404):
 
