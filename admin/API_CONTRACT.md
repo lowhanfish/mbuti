@@ -3270,6 +3270,16 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   Menolak satu jalur hanya menutup jalur itu (peristiwa `branch_closed` di linimasa); tugas berlanjut atau selesai
   lewat jalur lain. Tugas baru gagal bila tidak ada jalur lain yang tertunda, antre, atau sudah berjalan. Pada
   `#TOLAK-K003 karena ... K004`, kode di tagar yang menentukan; kode lain hanya bagian dari alasan.
+- **Balasan keputusan menyebut keadaan sebenarnya**: "Tugas selesai. Yang bekerja: ...", "Diteruskan ke Koko.",
+  atau "Masih menunggu keputusan Anda: K003.", bukan kalimat tetap.
+- **Kabar saat tugas selesai atau berhenti sendiri** (`completed`, `failed`, `stopped_budget`; tidak untuk tugas
+  yang dihentikan manusia): ke setiap nomor yang pernah menerima permintaan persetujuan untuk tugas itu. Isinya
+  judul, role yang bekerja (atau alasan berhenti), dan tautan; isi hasil tidak ikut. Nomor yang keputusannya baru
+  saja menyelesaikan tugas tidak dikabari dua kali karena balasannya sudah memuatnya.
+- **Pertanyaan tanpa kode saat tidak ada yang menunggu** dikaitkan ke pekerjaan terakhir nomor itu yang diputuskan
+  dalam 3 hari terakhir. Role menjawab dengan keadaan tugas dan langkahnya ("diteruskan ke siapa?"). Permintaan
+  lihat juga begitu. Pesan yang tidak jelas saat tidak ada yang menunggu dijawab sebagai diskusi, karena tidak
+  mungkin berupa keputusan.
 - Sesudah menerima keputusan, sistem membalas ("Dicatat: Anda menyetujui X versi N") dan menulis **catatan
   persetujuan** (`ApprovalRecord`): siapa, nomor, keputusan, kode, versi, jalur, isi pesan, apa yang ditampilkan
   kepadanya (`shown`), dan waktu. Keputusan lewat aplikasi juga dicatat (`channel: web`, `shown` memuat pertanyaan

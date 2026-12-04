@@ -143,8 +143,14 @@ async def test_approval_by_code_confirms_and_records(
     reply = await say(database, f"#SETUJU-{req.code}")
     assert reply.startswith("Dicatat: Anda menyetujui")
     assert f"{req.code}" in reply and "versi 1" in reply
+    # Balasan menyebut keadaan sebenarnya, bukan kalimat tetap
+    assert reply.endswith("Diteruskan ke Tegar.")
     await run(database, task_id, llm)
     assert (await detail(client, task_id))["status"] == "completed"
+    # Kabar selesai sekali ke nomor pemilik, tanpa isi hasil
+    (done,) = [m for m in await outbound(database) if "Tugas selesai" in m.body]
+    assert done.phone == NORM and "Yang bekerja: Rani, Tegar" in done.body
+    assert f"/admin/tugas/{task_id}" in done.body and "gaji pegawai" not in done.body
 
     async with database() as session:
         (record,) = (await session.scalars(select(ApprovalRecord))).all()
@@ -587,9 +593,7 @@ async def test_app_otp_is_asked_and_answered_over_whatsapp(world, sign_in, datab
     assert "Kode OTP diterima" in await say(database, "731456", reply_to=asked.provider_ref)
 
 
-async def test_result_is_sent_only_when_asked_from_the_job_number(
-    world, sign_in, database, office
-):  # noqa: F811
+async def test_result_is_sent_only_when_asked_from_the_job_number(world, sign_in, database, office):  # noqa: F811
     member = await sign_in("a_member")
     await verified(member, database)
     task_id = await gated_task(world, database, office)
@@ -717,9 +721,7 @@ async def test_owner_can_discuss_the_job_with_the_role(
         # Dicatat, tetapi tidak dihitung ke batas biaya organisasi
         usage = await budget.month_usage(session, calls[0].organization_id)
         assert usage.used == sum(
-            c.cost
-            for c in (await session.scalars(select(LlmCall))).all()
-            if c.kind != "wa_diskusi"
+            c.cost for c in (await session.scalars(select(LlmCall))).all() if c.kind != "wa_diskusi"
         )
         (wanted,) = (await session.scalars(select(ToolRequest))).all()
         assert wanted.requested == "video" and wanted.status == "open"
@@ -731,3 +733,12 @@ async def test_owner_can_discuss_the_job_with_the_role(
     bodies = [(m["direction"], m["body"][:20]) for m in talk["messages"]]
     assert ("in", "ini nanti bisa di ja") in bodies and ("out", "*Rani:* Judulnya say") in bodies
     assert talk["messages"][0]["direction"] == "out"  # permintaan persetujuan lebih dulu
+
+    # Diputuskan, lalu ditanya tanpa kode: dijawab untuk pekerjaan terakhir, dengan keadaannya
+    assert "Diteruskan ke Tegar." in await say(database, f"#SETUJU-{req.code}")
+    await run(database, task_id, ScriptedLlm(work("Sudah diteruskan [1].")))
+    llm.behaviours += [question, {"answer": "Sudah ke Tegar, dan tugasnya selesai.", "needed": ""}]
+    reply = await say(database, "diteruskan ke siapa?")
+    assert reply == "*Rani:* Sudah ke Tegar, dan tugasnya selesai."
+    prompt = llm.prompt(5)
+    assert "Keadaan tugas sekarang: selesai" in prompt and "Tegar mengerjakan: selesai" in prompt

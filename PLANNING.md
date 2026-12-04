@@ -1059,7 +1059,10 @@ pertanyaan dijawab dengan templat kaku (diganti oleh diskusi di bawah).
 (periksa klaim, K004). Kedua pesannya tampak kembar sehingga K003 ditolak karena dikira tugas lain, dan penolakan itu
 menggagalkan seluruh tugas walau jalur Wekowa sudah disetujui dan selesai. Kini: pesan menyebut bahwa hasilnya
 bercabang beserta kode jalur lain; menolak satu jalur hanya menutup jalur itu; tagar `#TOLAK-K003 ... K004` dibaca
-sebagai keputusan K003. K003 dibuka lagi untuk diputuskan ulang.
+sebagai keputusan K003. K003 dibuka lagi untuk diputuskan ulang. Sesudah K005 disetujui, balasan "Pekerjaan
+diteruskan" keliru (tugasnya justru selesai), pertanyaan "diteruskan ke siapa?" dijawab templat, dan tidak ada kabar
+selesai. Kini balasan menyebut keadaan sebenarnya, pertanyaan tanpa kode dijawab role untuk pekerjaan terakhir, dan
+pemilik dikabari saat tugas selesai atau berhenti sendiri (kontrak 23).
 
 **Diskusi dengan role lewat WhatsApp (disepakati final 4 Desember 2026; dibangun dan teruji hari itu, kontrak 23):**
 
@@ -1130,8 +1133,7 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 9. **Ditahan:** fase D2 dan seterusnya (paket, pembayaran, panel pengelola, banyak organisasi, ekspor dan hapus
    data), paket industri, integrasi Toto-L.
 
-**Temuan kecil yang belum dibetulkan:** belum ada kabar WhatsApp saat role selesai bekerja sesudah disetujui; label
-kantor 3D "Menunggu keputusan" belum menyebut kodenya; pesan WhatsApp sebelum 4 Desember sore belum terkait ke pekerjaannya, jadi
+**Temuan kecil yang belum dibetulkan:** label kantor 3D "Menunggu keputusan" belum menyebut kodenya; pesan WhatsApp sebelum 4 Desember sore belum terkait ke pekerjaannya, jadi
 belum tampil di "Diskusi WhatsApp"; surat tanpa aturan bisa selesai tanpa pemeriksaan manusia; jejak audit dengan kode
 bersama menampilkan label terakhir; Gemini masih tier gratis sehingga dokumen instansi sungguhan belum boleh dipakai.
 

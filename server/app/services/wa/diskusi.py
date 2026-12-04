@@ -37,7 +37,7 @@ from app.models.base import utcnow
 from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
 from app.services.tools.catalog import CATALOG, map_tool
-from app.services.wa import pahami, tampilan
+from app.services.wa import kabar, pahami, tampilan
 
 logger = logging.getLogger("mbuti.wa")
 
@@ -63,9 +63,10 @@ Cara menjawab:
   atau "**".
 - Jangan menulis nama Anda di awal; sistem yang menambahkannya.
 - Jujur. Jangan mengarang hasil, angka, atau kemampuan. Bila tidak tahu, katakan.
-- Anda TIDAK bisa mencatat keputusan. Jangan pernah berkata hasil sudah disetujui, diteruskan, atau
-  direvisi. Bila pemilik ingin perubahan, ajak ia menyampaikannya dengan jelas (mis. "tolong ganti
-  ..."), maka akan dicatat sebagai revisi.
+- Anda TIDAK bisa mencatat keputusan. Jangan pernah berkata Anda menyetujui, meneruskan, atau
+  merevisi sesuatu. Keadaan tugas yang SUDAH terjadi boleh disampaikan, hanya sesuai "Keadaan
+  tugas" di bawah. Bila pemilik ingin perubahan, ajak ia menyampaikannya dengan jelas
+  (mis. "tolong ganti ..."), maka akan dicatat sebagai revisi.
 - Anda tidak membuat tugas, menyambungkan relasi, atau menambah keterampilan sendiri; hanya
   menyampaikan pilihan.
 
@@ -224,8 +225,12 @@ async def answer(
             f"Pekerjaan {request.code}: {task.title} (versi {request.version})",
             f"Arahan tugas: {(task.brief or '-')[:1000]}",
             f"Yang ditanyakan sistem kepada pemilik: {request.shown.get('question', '-')}",
-            "Status: "
+            "Status pekerjaan ini: "
             + ("menunggu keputusan pemilik" if request.status == "open" else "sudah diputuskan"),
+            await kabar.progress(session, task),
+            "Kabar dari MBUTI: saat tugas selesai atau berhenti sendiri, pemilik yang menerima "
+            "permintaan persetujuan lewat WhatsApp diberi kabar; hasilnya dikirim bila diminta "
+            '("kirim hasilnya", juga sebagai PDF atau Word).',
             "",
             "Hasil kerja Anda:",
             tampilan.tidy(step.output or "")[:3000] or "(tidak ada teks)",

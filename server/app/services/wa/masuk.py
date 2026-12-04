@@ -10,6 +10,7 @@ pernah
 penjelasan.
 """
 
+import datetime
 import logging
 
 from sqlalchemy import or_, select
@@ -18,8 +19,19 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import settings
 from app.core.exceptions import AppException
 from app.models import Agent, Approval, Task, WaDelegation, WaMessage, WaRequest
+from app.models.base import utcnow
 from app.services.engine import approvals
-from app.services.wa import diskusi, lihat, otp, outbox, pahami, parse, permintaan, tampilan
+from app.services.wa import (
+    diskusi,
+    kabar,
+    lihat,
+    otp,
+    outbox,
+    pahami,
+    parse,
+    permintaan,
+    tampilan,
+)
 from app.services.wa.channel import Inbound, get_channel
 
 logger = logging.getLogger("mbuti.wa")
@@ -73,6 +85,37 @@ async def _target(
             "Yang mana yang Anda maksud? Tulis ulang dengan satu kode."
         )
     return by_code or by_reply, None
+
+
+# Pertanyaan atau permintaan lihat tanpa kode, saat tidak ada yang menunggu, dikaitkan ke
+# pekerjaan terakhir nomor ini selama belum selama ini
+RECENT = datetime.timedelta(days=3)
+
+
+async def _current(session: AsyncSession, member_id, number_id) -> tuple[WaRequest | None, str]:
+    """
+    Pekerjaan yang dibicarakan bila pesan tidak menyebutnya: satu-satunya yang menunggu, atau bila
+    tidak ada yang menunggu, pekerjaan terakhir yang sudah diputuskan ("diteruskan ke siapa?").
+    """
+    waiting = await permintaan.open_for_member(session, member_id)
+    if len(waiting) == 1:
+        return waiting[0], ""
+    if waiting:
+        return None, await _choices(session, waiting)
+    recent = await session.scalar(
+        select(WaRequest)
+        .where(
+            WaRequest.member_id == member_id,
+            WaRequest.number_id == number_id,
+            WaRequest.status == "decided",
+            WaRequest.decided_at >= utcnow() - RECENT,
+        )
+        .order_by(WaRequest.decided_at.desc())
+        .limit(1)
+    )
+    if recent is not None:
+        return recent, ""
+    return None, await _choices(session, [])
 
 
 async def _explain_closed(session: AsyncSession, request: WaRequest) -> str:
@@ -144,7 +187,10 @@ async def handle(
             # Seperti orang: pesan ditandai dibaca, lalu "sedang mengetik" selama balasan disusun.
             # Hanya untuk nomor terverifikasi; nomor asing tidak diberi tanda apa pun.
             await get_channel().typing(phone, inbound.provider_ref or None)
+        # Kabar selesainya tugas akibat pesan ini sudah ada di balasan; tidak dikirim dua kali
+        session.info["wa_replying_phone"] = phone
         reply, outcome = await _process(session, number, member, inbound)
+        session.info.pop("wa_replying_phone", None)
         message.outcome = outcome
         # Diskusi dikaitkan ke pekerjaannya, agar tampil di halaman tugas
         request_id = session.info.pop("wa_request_id", None)
@@ -247,12 +293,20 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     request, problem = await _target(session, member_id, inbound, intent)
     if problem:
         return problem, "clarify"
+    if (
+        intent.kind == "unknown"
+        and request is None
+        and not parse.TAG.search(inbound.text)
+        and not await permintaan.open_for_member(session, member_id)
+    ):
+        # Tidak ada yang menunggu keputusan, jadi pesan yang tidak jelas tidak mungkin keputusan:
+        # dijawab sebagai diskusi tentang pekerjaan terakhir ("kalau tugasnya selesai ada kabar?")
+        intent = parse.Intent("discuss")
     if intent.kind == "discuss":
         if request is None:
-            waiting = await permintaan.open_for_member(session, member_id)
-            if len(waiting) != 1:
-                return await _choices(session, waiting), "clarify"
-            request = waiting[0]
+            request, choices = await _current(session, member_id, number.id)
+            if request is None:
+                return choices, "clarify"
         if request.status not in ("open", "decided"):
             return await _explain_closed(session, request), "closed"
         session.info["wa_request_id"] = request.id
@@ -270,10 +324,9 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
         )
     if intent.kind == "view":
         if request is None:
-            waiting = await permintaan.open_for_member(session, member_id)
-            if len(waiting) != 1:
-                return await _choices(session, waiting), "clarify"
-            request = waiting[0]
+            request, choices = await _current(session, member_id, number.id)
+            if request is None:
+                return choices, "clarify"
         if request.status not in ("open", "decided"):
             return await _explain_closed(session, request), "closed"
         session.info["wa_request_id"] = request.id
@@ -340,11 +393,13 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
             "akan dilaporkan untuk Anda periksa sebelum tugas dinyatakan selesai.",
             "delegate",
         )
+    task = await session.get(Task, request.task_id)
+    state = await kabar.after_decision(session, task, member) if task else ""
     tail = {
-        "approved": "Pekerjaan diteruskan.",
+        "approved": state,
         "revise": (
             f'Catatan: "{intent.note[:120]}". Role akan memperbaiki, lalu meminta persetujuan lagi.'
         ),
-        "rejected": f'Alasan: "{intent.note[:120]}".',
+        "rejected": f'Alasan: "{intent.note[:120]}". {state}'.strip(),
     }[decision]
     return f"Dicatat: Anda {VERB[decision]} {label}. {tail}", "decision"

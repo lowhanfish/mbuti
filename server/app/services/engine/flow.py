@@ -24,6 +24,7 @@ from app.models.base import utcnow
 from app.models.browser.run import ACTIVE_RUN_STATUSES
 from app.models.tugas.task import OPEN_STATUSES
 from app.services.engine import compose
+from app.services.wa import kabar as wa_kabar
 from app.services.wa import permintaan as wa_permintaan
 
 RUNNABLE = ("queued", "running")
@@ -184,6 +185,7 @@ async def halt(
     task.pending_routes = []
     task.status = status
     log(session, task, status, message, step_id)
+    await wa_kabar.on_task_finished(session, task, status, message)
 
 
 async def stop_browser_runs(session: AsyncSession, task: Task) -> None:
@@ -325,4 +327,5 @@ async def settle(session: AsyncSession, task: Task) -> None:
         task.status = "completed"
         task.completed_at = utcnow()
         log(session, task, "completed", "Tugas selesai.")
+        await wa_kabar.on_task_finished(session, task, "completed", "Tugas selesai.")
     task.updated_at = utcnow()
