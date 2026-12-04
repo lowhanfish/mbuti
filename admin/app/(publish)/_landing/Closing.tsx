@@ -68,7 +68,7 @@ export function Setup() {
 const FAQ = [
   {
     q: "Apakah role AI bisa bertindak sendiri di luar aplikasi?",
-    a: "Belum. Role bekerja dengan dokumen dan menulis hasil di dalam MBUTI. Pencarian internet hanya jalan bila Anda mengizinkannya untuk role itu, dan sumbernya ditampilkan. Role belum bisa membuka aplikasi lain, mengirim email, atau mengakses berkas di komputer Anda.",
+    a: "Hanya yang Anda izinkan. Role bekerja dengan dokumen dan menulis hasil di dalam MBUTI. Role bisa bekerja di aplikasi web bila diberi akun lewat brankas, dan perubahan data di sana menunggu persetujuan Anda. Pencarian internet hanya jalan bila diizinkan untuk role itu, dan sumbernya ditampilkan. Role belum bisa mengirim email atau mengakses berkas di komputer Anda.",
   },
   {
     q: "Bagaimana kalau aturannya tidak ada di dokumen?",

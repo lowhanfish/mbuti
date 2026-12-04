@@ -1,13 +1,14 @@
 # Rencana Pengembangan MBUTI
 
-Diperbarui: 2 Desember 2026 (disusun ulang setelah diskusi arah; lihat bagian 0). Status:
+Diperbarui: 4 Desember 2026 (daftar lengkap yang sudah dan yang belum ada di bagian 0.16). Status:
 
 - **Fase A (frontend dengan data contoh)** dan **Fase B (backend)** selesai; frontend tersambung ke backend.
 - **Fase C (pengerasan dan rilis):** pengerasan dan dokumentasi selesai; pemasangan di server menunggu server tujuan.
-- **Fase D (SaaS):** D1 (akun mandiri) selesai; D2 (paket dan harga) dirancang.
+- **Fase D (SaaS):** D1 (akun mandiri) selesai, email sungguhan lewat Resend; D2 (paket dan harga) dirancang.
 - **Fase E (role sebagai pekerja):** E1 (pembentukan role dan pengetahuan), E2 (tugas rutin), E3 (surat dan berkas
   hasil), dan E4 (bekerja di aplikasi luar) selesai dan migrasinya terpasang di database `mbuti`. Pencarian internet
-  belum berhasil dicoba karena kuota. E5 (media dan ruang kerja) dan E6 (WhatsApp, ditunda) belum.
+  belum berhasil dicoba karena kuota. E6 (WhatsApp) diperluas ke persetujuan dan diskusi dengan role, tersambung ke
+  nomor sungguhan (bagian 0.15). E5 (media dan ruang kerja) belum.
 - Yang menunggu pengguna: uji dengan akun sendiri dan aplikasi web sungguhan.
 
 MBUTI (Multi-agent Business & Unified Task Intelligence) adalah platform untuk menyusun organisasi virtual berisi **role AI**. Setiap role bekerja berdasarkan SOP, manual book, dan panduan kerja yang diunggah, lalu berhubungan dengan role lain lewat relasi yang bisa diatur sendiri (menyerahkan, memeriksa, berkonsultasi, eskalasi ke manusia).
@@ -218,7 +219,7 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 
 **A. Dari diskusi arah (bagian 0.3 sampai 0.5)**
 
-- [x] Eksperimen validasi SPJ (bagian 0.5), termasuk mengunci definisi dan ambang sebelum uji. **Sudah dijalankan dengan Gemini, hasilnya tidak lolos ambang** (bagian 0.13); keputusan lanjut atau berhenti milik pengguna.
+- [x] Eksperimen validasi SPJ (bagian 0.5), termasuk mengunci definisi dan ambang sebelum uji. Putaran awal tidak lolos (bagian 0.13); **putaran 6 lolos ketiga ambang pada set SPJ sintetis, dengan batas yang dicatat** (bagian 0.14). Langkah nyata berikutnya: SPJ nyata yang disamarkan; keputusan lanjut atau berhenti milik pengguna.
 - [x] Merancang persetujuan lewat WhatsApp: kode per pekerjaan dan versi, balasan atau tagar, tanya ulang bila
       ambigu, nomor terverifikasi per role, catatan audit sendiri. Ini **memperluas cakupan E6**, yang semula hanya
       konfirmasi kode OTP. Dibangun dan teruji (bagian 0.13, tahap 2).
@@ -251,12 +252,12 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
 **B. Dari rencana lama**
 
 - [ ] Deploy tanpa Docker (berkas ada di `deploy/`, belum dipasang; menunggu server tujuan). Ditunda sampai diminta.
-- [ ] Pengirim email sungguhan (SMTP). Ditunda sampai diminta.
+- [x] Pengirim email sungguhan (SMTP). Resend dengan domain beevoralabs.com sejak 4 Desember 2026.
 - [ ] Fase D2 dan seterusnya: satu pengguna di beberapa organisasi, paket dan kuota dan pembayaran, panel pengelola,
       kunci model berbayar dan kuota antar-organisasi, penyimpanan berkas di luar disk, ekspor dan hapus data,
       ketentuan layanan dan kebijakan privasi final. **Ditahan** sampai ada bukti untuk jalur SaaS.
 - [ ] E5: video dan gambar dari alat open source, ruang kerja terisolasi.
-- [x] E6: WhatsApp (dibangun, cakupan diperluas ke persetujuan; sambungan akun sungguhan menunggu langkah manual).
+- [x] E6: WhatsApp (cakupan diperluas ke persetujuan dan diskusi; tersambung ke nomor sungguhan 4 Desember 2026).
 - [ ] Paket industri.
 - [ ] Integrasi dengan Toto-L (ditunda sampai pekerjaan sekarang selesai; opsi A belum disetujui).
 - [ ] Sesi perbaikan: coba halaman E2, E3a, E3b, E3c terhadap backend asli; E3a dengan aturan asli, contoh Word, dan
@@ -291,8 +292,9 @@ yang dipicu penjadwal sungguhan, dan hasil kerja role terjadwal dengan Gemini.
       perubahan halaman depan.
 - [ ] **Harga.** Analisis dan usulan tangga harga ada di bagian 0.12 (pengguna meminta Claude yang menganalisis dan
       mencatat langsung). Keputusan harga final dan nasib harga rencana di halaman depan menunggu hasil wawancara.
-- [ ] **WhatsApp dan aturan data.** Pesan WhatsApp melewati server Meta, jadi isi dokumen tidak boleh dikirim lewat
-      sana. Usulan: hanya kode, ringkasan pendek, dan tautan ke aplikasi; perlu disepakati.
+- [x] **WhatsApp dan aturan data.** Pesan WhatsApp melewati server Meta. **Diputuskan 4 Desember 2026:** pesan
+      permintaan hanya berisi kode, ringkasan pendek, dan tautan; hasil kerja dikirim **hanya bila diminta** pemilik,
+      dan hanya ke nomor yang menerima permintaan itu, dengan catatan unduhan.
 - [ ] **Badan usaha dan ketentuan layanan.** Menjual SaaS umum ke pemerintah dan swasta perlu badan usaha, ketentuan
       layanan penuh, kebijakan privasi, dan pelindungan data pribadi. Belum ada.
 - [ ] **Eksperimen.** Ambang dan definisinya belum dikunci. Karena produknya SaaS umum, indikator "pilot berbayar"
@@ -1077,6 +1079,54 @@ juga bisa dibuat AI, mis. diminta MCP agar role tersambung ke aplikasi lain. Usu
 langkah, templat) dibuat AI langsung dan aktif setelah pemilik setuju; (2) sambungan ke aplikasi yang sudah punya MCP
 atau API resmi didaftarkan, tanpa menulis program; (3) program baru (server MCP sendiri, alat video) disusun AI sebagai
 draf, diperiksa, lalu dijalankan di ruang terkurung dengan izin terbatas. Belum diputuskan.
+
+---
+
+### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
+
+Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; bagian ini hanya merangkum.
+
+**Sudah berjalan**
+
+| Area | Isi | Keadaan |
+|---|---|---|
+| Organisasi dan akun | Organisasi, unit, hak akses, daftar mandiri, undangan, lupa kata sandi, verifikasi dua langkah | Berjalan; email sungguhan lewat Resend |
+| Role | Pembentukan lewat tanya jawab, versi, keterampilan dan katalog alat, kebijakan, pengetahuan (PDF kompleks, gambar, scan) | Berjalan |
+| Relasi dan tugas | Peta relasi, tugas lintas role, persetujuan, gerbang pemilik dan delegasi, tugas rutin, kalender kerja, shift, cuti | Berjalan; tugas rutin dengan penjadwal sungguhan belum dicoba |
+| Berkas hasil | Surat DOCX dan PDF dengan kop dan nomor, laporan, spreadsheet, mode penyusunan | Berjalan; presentasi belum |
+| Kerja di aplikasi luar | Brankas akun, OTP, persetujuan sebelum mengubah data, catatan aplikasi | Diuji dengan aplikasi tiruan saja |
+| WhatsApp (bagian 0.15) | QR di admin, persetujuan dengan kalimat biasa (dibaca AI), hasil bila diminta (teks, PDF, Word), diskusi dengan role, tanda mengetik, pengingat, catatan akuntabilitas dan unduhan | Berjalan di nomor sungguhan lewat kanal tidak resmi |
+| Biaya | Batas per tugas dan per bulan, dasbor biaya; diskusi WhatsApp dicatat tanpa dihitung ke batas | Berjalan |
+| Pengawasan | Audit log, cadangan database, pemantauan galat, email peringatan | Berjalan |
+| Model | Gemini; penyedia lokal (Ollama, llama.cpp, vLLM) dan embedding lokal | Gemini tier gratis; lokal hanya dicoba sebentar |
+| Eksperimen SPJ | Enam putaran; putaran 6 lolos ketiga ambang pada set sintetis | Batasnya di bagian 0.14 |
+| Halaman depan | Fitur, peta jalan, harga berlabel rencana, tanya jawab | Diperbarui 4 Desember 2026 |
+| Menjalankan | `jalankan.sh` menyalakan semua layanan; README | Berjalan di komputer pengembangan |
+
+**Belum, urut dari yang paling dekat**
+
+1. **Kemampuan dibuat oleh AI** (bagian 0.15): SOP, sambungan MCP atau API resmi, draf program yang diperiksa.
+   Masih didiskusikan; belum diputuskan.
+2. **WhatsApp resmi (Cloud API):** adapter ada dan diuji dengan klien tiruan; akun Meta, nomor, templat pesan di luar
+   jendela 24 jam, dan tombol balasan belum. Tanda mengetik juga belum untuk kanal ini.
+3. **Model lokal sungguhan:** uji mutu pada pekerjaan administrasi dibanding Gemini; server Ollama di komputer lain;
+   perbandingan SPJ lokal.
+4. **E5 media:** video, gambar, dan presentasi (PPTX); ruang kerja terisolasi. Video tercatat sebagai permintaan alat
+   dari diskusi WhatsApp.
+5. **Pemasangan di server:** berkas `deploy/` ada; menunggu server tujuan. Hosting di Indonesia (database, unggahan,
+   aplikasi) belum dipilih.
+6. **Uji dengan keadaan sungguhan:** aplikasi web sungguhan, tugas rutin dari penjadwal, SPJ nyata yang disamarkan,
+   sesi perbaikan halaman E2 dan E3 terhadap backend asli.
+7. **Aturan dan dokumen:** ketentuan layanan atau aturan internal, izin atasan sebelum dokumen instansi, rujukan
+   peraturan non-ASN dan lokasi data, badan usaha bila jalur SaaS.
+8. **Riset dan keputusan:** wawancara dan harga (bahan di `eksperimen/`), pembanding paket organisasi Claude dan
+   ChatGPT, rumusan posisi, kasus uji pertama dan pemilik role pertama di Diskominfo.
+9. **Ditahan:** fase D2 dan seterusnya (paket, pembayaran, panel pengelola, banyak organisasi, ekspor dan hapus
+   data), paket industri, integrasi Toto-L.
+
+**Temuan kecil yang belum dibetulkan:** pesan WhatsApp sebelum 4 Desember sore belum terkait ke pekerjaannya, jadi
+belum tampil di "Diskusi WhatsApp"; surat tanpa aturan bisa selesai tanpa pemeriksaan manusia; jejak audit dengan kode
+bersama menampilkan label terakhir; Gemini masih tier gratis sehingga dokumen instansi sungguhan belum boleh dipakai.
 
 ---
 
