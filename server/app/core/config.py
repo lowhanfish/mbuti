@@ -258,7 +258,7 @@ class Settings(BaseSettings):
     BROWSER_ACTION_DELAY_MS: int = 600
     BROWSER_TIMEOUT_MS: int = 15_000
     # Batas tindakan kerja di aplikasi, satu panggilan model per tindakan
-    BROWSER_LIVE_MAX_STEPS: int = 25
+    BROWSER_LIVE_MAX_STEPS: int = 60
     # Lama menunggu kode OTP dari pemilik, dengan browser tetap terbuka
     BROWSER_OTP_WAIT_SECONDS: int = 300
 

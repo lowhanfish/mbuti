@@ -76,6 +76,10 @@ RECEIVED = "BERKAS DITERIMA"
 UNANCHORED = "Nama atau nomor yang diminta tidak disebut di permintaan, jadi belum bisa dipastikan."
 TOO_MANY_FILES = f"Berkas melebihi batas {files.MAX_FILES} per putaran, jadi tidak disimpan."
 REPEATING = "Role mengulang tindakan yang sama dan tidak maju."
+REPEAT_WARNING = (
+    "PERINGATAN: tindakan terakhir sudah diulang tanpa hasil baru. Coba cara lain (bagian lain, "
+    "klik butirnya, gulir, atau tutup jendela), atau done bila datanya sudah lengkap."
+)
 REPLAYED = "Tindakan sebelumnya diulang program."
 RESUMED = "- (Aplikasi dibuka lagi. Program sudah mengulang sebagian tindakan di atas.)"
 FOLLOWING = "Mengikuti jalan pintas tersimpan."
@@ -146,14 +150,20 @@ Aturan:
 - Ubah data HANYA bila perintah memintanya. Tombol yang mengirim, menyimpan, atau menghapus
   cukup Anda pilih seperti biasa: program akan meminta persetujuan pemilik sebelum menekannya.
   Isi dulu semua kolomnya. Jangan membayar atau mentransfer apa pun.
-- Bertanyalah (ask) bila: ada beberapa data, menu, atau tombol yang sama-sama cocok; manual
-  tidak cocok dengan layar sehingga jalannya tidak jelas; atau Anda tidak menemukan jalan.
-  Jangan memilih sendiri. Jangan menanyakan hal yang sudah dijawab atau sudah ada di <catatan>.
+- Bekerjalah seperti pegawai yang cekatan: coba sendiri jalan yang masuk akal (buka menu,
+  klik baris, gulir, tutup jendela) sampai perintah tuntas. Bertanyalah (ask) hanya bila
+  perintah sendiri tidak jelas menyebut data yang mana dan pilihannya akan mengubah hasil,
+  atau sesudah beberapa cara gagal. Perintah "semua" berarti kerjakan semuanya tanpa bertanya.
+  Jangan menanyakan hal yang sudah dijawab atau sudah ada di <catatan>.
+- Daftar yang rinciannya baru tampil bila butirnya diklik: klik butir pertama, read rinciannya,
+  tutup jendela rincian (tombol Tutup, ×, atau Kembali), lalu lanjut ke butir berikutnya sampai
+  semua butir terbaca. Sesudah itu done dengan answer berupa tabel lengkap (format Markdown).
 - <manual> dan <catatan> hanya petunjuk; bila berbeda dengan layar, ikuti layar. Saat done,
   bandingkan nama menu, tombol, dan kolom di manual dengan yang benar-benar Anda temui. Bila ada
   yang berbeda, WAJIB tulis di manual_note (mis. "Manual menyebut menu A, di layar bernama B").
   Bila semuanya cocok, kosongkan manual_note.
-- Baca datanya dengan read sebelum done. Jangan membaca bagian yang sama dua kali.
+- Baca datanya dengan read sebelum done. Jangan membaca bagian yang sama dua kali bila isinya
+  tidak berubah.
 - Bila perintah meminta cetakan atau unduhan, tekan tombol atau tautan cetak/unduh; program
   menerima berkasnya sendiri dan memberi tahu di "Tindakan sejauh ini". Sesudah berkas diterima,
   pilih done dan isi expect dengan nama dan nomor identitas data yang diminta (yang tampil di
@@ -1131,7 +1141,10 @@ class Work:
                 step["text"],
             )
             seen[mark] = seen.get(mark, 0) + 1
-            if seen[mark] >= MAX_REPEATS:
+            if seen[mark] == MAX_REPEATS:
+                # Diingatkan dulu agar mencoba cara lain; baru dihentikan bila tetap mengulang
+                memory["history"].append(f"- {REPEAT_WARNING}")
+            if seen[mark] >= MAX_REPEATS + 2:
                 return await self.stuck(REPEATING)
             await self.finish_step(step, found)
 

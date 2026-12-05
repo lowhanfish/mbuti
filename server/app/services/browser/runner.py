@@ -335,7 +335,8 @@ def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
                         ),
                         job.agent_id,
                         llm,
-                        [models["balanced"], models["fallback"]],
+                        # Kerja di aplikasi butuh penalaran: model terkuat lebih dulu
+                        [models["thorough"], models["balanced"], models["fallback"]],
                         system,
                         user,
                         schema,

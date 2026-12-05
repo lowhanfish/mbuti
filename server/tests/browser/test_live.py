@@ -168,10 +168,12 @@ async def test_asks_the_owner_for_otp_and_for_directions_when_stuck(app):
     assert "Tetap tidak ada." in stopped.value.message
 
 
-async def test_a_repeated_action_asks_for_directions(app):
-    script = (*LOGIN, *[("click", "Data Pegawai")] * 5)
-    outcome, _, _ = await command(app, script)
+async def test_a_repeated_action_is_warned_then_asks_for_directions(app):
+    script = (*LOGIN, *[("click", "Data Pegawai")] * 7)
+    outcome, model, _ = await command(app, script)
     assert outcome.status == "waiting_answer" and "mengulang" in outcome.pending["question"]
+    # Sebelum dihentikan, role diingatkan untuk mencoba cara lain
+    assert any("PERINGATAN: tindakan terakhir sudah diulang" in p for p in model.prompts)
 
 
 @pytest.mark.parametrize(
