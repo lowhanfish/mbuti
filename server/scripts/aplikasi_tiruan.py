@@ -48,6 +48,8 @@ class MockApp:
         self.hover_gate = False
         # Seperti layar pemuat ASN Digital: menu hover baru aktif sesudah sekian milidetik
         self.hover_delay_ms = 0
+        # grant_type permintaan token SSO yang sampai (halaman /sso)
+        self.token_grants: list[str] = []
         self.reject = False
         # Tombol biasa yang diam-diam mengirim data
         self.hidden_write = False
@@ -208,6 +210,19 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(self._login_page())
         if path == "/kode":
             return self._send(self._code_page())
+        if path == "/sso":
+            # Seperti aplikasi Keycloak: halaman baru tampil sesudah tokennya diperpanjang
+            grant = parse_qs(urlsplit(self.path).query).get("grant", ["refresh_token"])[0]
+            return self._send(
+                _page(
+                    "Aplikasi SSO",
+                    '<p id="isi">Memuat...</p><script>fetch("/realms/uji/protocol/'
+                    'openid-connect/token", {method: "POST", headers: {"Content-Type": '
+                    '"application/x-www-form-urlencoded"}, body: "grant_type=' + grant + '"})'
+                    '.then(r => { if (r.ok) document.getElementById("isi").textContent = '
+                    '"Halaman siap"; }).catch(() => null);</script>',
+                )
+            )
         if not state:
             return self._go("/masuk")
         if path == "/beranda":
@@ -321,6 +336,9 @@ class _Handler(BaseHTTPRequestHandler):
         form = self._form()
         if self.app.single_page:
             time.sleep(self.app.delay)
+        if path.endswith("/openid-connect/token"):
+            self.app.token_grants.append(form.get("grant_type", ""))
+            return self._send('{"access_token": "uji"}')
         if path == "/masuk":
             self.app.login_attempts += 1
             if form.get("username") != USERNAME or form.get("password") != self.app.password:

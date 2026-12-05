@@ -418,7 +418,7 @@ async def _drive(job: Job, hooks: DbHooks, ask, manual: list[str]) -> Result:
         except Stop as stop:
             await hooks.event(stop.message, "failed", None, await browser.screenshot())
             return Result(
-                Outcome(stop.status, stop.message),
+                Outcome(stop.status, stop.message, memory=stop.memory),
                 login_failed=stop.login_failed,
                 over_budget=isinstance(stop, OverBudget),
             )

@@ -362,9 +362,11 @@ async def test_a_single_page_app_is_awaited_and_a_rejection_is_reported(app):
     memory["approved"] = {k: waiting.pending[k] for k in ("key", "values", "target")}
 
     app.reject = True
-    with pytest.raises(Stop, match="menolak"):
+    with pytest.raises(Stop, match="menolak") as stopped:
         await command(app, DONE, memory={**memory})
     assert app.reports == []
+    # Riwayat role ikut dibawa agar tersimpan di putaran yang gagal
+    assert stopped.value.memory["history"]
 
 
 async def test_other_internal_addresses_cannot_be_reached_at_all(app):
@@ -412,6 +414,20 @@ async def test_an_unknown_host_name_is_reported_as_such(app, monkeypatch):
     async with open_session(creds, FakeHooks()) as browser:
         with pytest.raises(Stop, match="tidak ditemukan di jaringan"):
             await browser.goto()
+
+
+@pytest.mark.parametrize(
+    ("grant", "ready"), [("refresh_token", True), ("client_credentials", False)]
+)
+async def test_only_login_token_requests_pass_the_gate(app, grant, ready):
+    """Sesi tersimpan: aplikasi SSO memperpanjang tokennya dulu sebelum halaman tampil."""
+    async with open_session(credentials(app), FakeHooks()) as browser:
+        await browser.page.goto(f"{app.url}/sso?grant={grant}")
+        await asyncio.sleep(1)
+        text = await browser.page.inner_text("#isi")
+        assert (text == "Halaman siap") is ready
+        assert browser.gate.blocked_writes == (0 if ready else 1)
+    assert app.token_grants == ([grant] if ready else [])
 
 
 async def test_pages_outside_the_registered_address_are_not_opened(app):

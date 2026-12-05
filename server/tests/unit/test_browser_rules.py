@@ -10,6 +10,7 @@ from app.services.browser.network import (
     allowed,
     connect_first,
     is_public,
+    is_token_request,
     local_targets,
     request_origin,
     resolve,
@@ -129,3 +130,23 @@ def test_only_the_local_dev_server_socket_is_opened(url, allowed, monkeypatch):
 )
 def test_request_origin(url, origin):
     assert request_origin(url) == origin
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body", "token"),
+    [
+        ("POST", "/auth/realms/x/protocol/openid-connect/token", "grant_type=refresh_token", True),
+        ("POST", "/oauth/token", "grant_type=authorization_code&code=1", True),
+        ("POST", "/oauth2/token", "grant_type=refresh_token", True),
+        ("POST", "/oauth/token", "grant_type=client_credentials", False),
+        ("POST", "/oauth/token", "grant_type=password&username=a", False),
+        ("POST", "/api/token", "grant_type=refresh_token", False),
+        ("POST", "/oauth/token/hapus", "grant_type=refresh_token", False),
+        ("PUT", "/oauth/token", "grant_type=refresh_token", False),
+    ],
+)
+def test_only_login_token_requests_are_token_requests(method, path, body, token):
+    request = type(
+        "Request", (), {"method": method, "url": f"https://sso.contoh.id{path}", "post_data": body}
+    )()
+    assert is_token_request(request) is token

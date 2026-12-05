@@ -94,6 +94,8 @@ class Stop(Exception):
         self.message = message
         self.status = status
         self.login_failed = login_failed
+        # Kerja di aplikasi: riwayat role saat berhenti (diisi live.work)
+        self.memory: dict | None = None
 
 
 class Refused(Exception):

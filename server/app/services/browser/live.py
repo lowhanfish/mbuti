@@ -1107,7 +1107,7 @@ async def work(
     `Outcome.message` berisi jawaban role atau pertanyaannya, `Outcome.note` catatan tentang
     manualnya, dan `Outcome.memory` bekal untuk melanjutkan.
     """
-    return await Work(
+    work = Work(
         session,
         ask,
         command,
@@ -1117,4 +1117,10 @@ async def work(
         rules or {},
         {**new_memory(), **(memory or {})},
         auto_change,
-    ).run()
+    )
+    try:
+        return await work.run()
+    except Stop as stop:
+        # Riwayat role ikut disimpan agar sebab berhentinya bisa ditelusuri
+        stop.memory = work.memory
+        raise

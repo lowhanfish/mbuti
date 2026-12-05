@@ -6,15 +6,17 @@ lewat perantara lokal yang menyelesaikan nama host, menolak alamat jaringan inte
 menyambung ke alamat yang sudah diperiksa, sehingga DNS tidak bisa ditukar di tengah jalan.
 
 `RequestGate`: hanya mengizinkan permintaan yang mengubah data saat masuk atau pada langkah
-yang disetujui, dan menolak halaman di luar alamat terdaftar.
+yang disetujui, dan menolak halaman di luar alamat terdaftar. Perpanjangan token login (SSO)
+selalu diteruskan: tanpa itu aplikasi dengan sesi tersimpan macet di layar pemuatnya.
 """
 
 import asyncio
 import contextlib
 import ipaddress
+import re
 import socket
 from collections.abc import Iterator
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.async_api import Error as PlaywrightError
 
@@ -22,6 +24,10 @@ from app.core.config import settings
 from app.services.vault.addresses import DEFAULT_PORTS, origin_of
 
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+# Alamat token OAuth/OpenID, mis. Keycloak .../protocol/openid-connect/token
+TOKEN_PATH = re.compile(r"/(openid-connect|oauth2?)/token$")
+# Hanya perpanjangan dan penukaran token login; bukan pendaftaran atau pencabutan
+TOKEN_GRANTS = {"refresh_token", "authorization_code"}
 BUFFER = 65536
 HEADER_LIMIT = 65536
 CONNECT_SECONDS = 5
@@ -195,6 +201,18 @@ async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> N
     writer.close()
 
 
+def is_token_request(request) -> bool:
+    """Permintaan token login: menjaga sesi, tidak mengubah data aplikasi."""
+    if request.method.upper() != "POST" or not TOKEN_PATH.search(urlsplit(request.url).path):
+        return False
+    try:
+        body = request.post_data or ""
+    except (PlaywrightError, UnicodeDecodeError):
+        return False
+    grants = parse_qs(body).get("grant_type", [])
+    return len(grants) == 1 and grants[0] in TOKEN_GRANTS
+
+
 def _is_top_level(request) -> bool:
     try:
         return request.frame.parent_frame is None
@@ -240,6 +258,9 @@ class RequestGate:
                 await route.abort()
                 return
         if request.method.upper() not in READ_METHODS:
+            if registered and is_token_request(request):
+                await route.continue_()
+                return
             if not (self._permitted and registered):
                 # Pengiriman ke pihak lain (mis. analitik) ditahan tanpa dihitung
                 if registered:
