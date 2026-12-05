@@ -31,10 +31,11 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.services import audit
-from app.services.engine import approvals
+from app.services.engine import app_work, approvals
 from app.services.formation import usulan
 from app.services.wa import (
     diskusi,
+    jawab,
     kabar,
     lihat,
     otp,
@@ -222,9 +223,12 @@ async def handle(
         sent.proposal_id = proposal_id
         outbox.flush_later(session)
         drafting = session.info.pop("skill_enqueue", None)
+        answered_run = session.info.pop("wa_run_enqueue", None)
         await session.commit()
     if drafting:
         usulan.enqueue(drafting)
+    if answered_run:
+        await app_work.enqueue_run(answered_run)
     outbox.trigger_delivery()
     return reply
 
@@ -392,6 +396,10 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     confirmed = await perintah.answer_pending(session, number, member, inbound.text)
     if confirmed:
         return confirmed
+    # Jawaban atas pertanyaan role yang sedang bekerja di aplikasi
+    asked = await jawab.find(session, member.id, number.phone, inbound)
+    if asked:
+        return await jawab.apply(session, member, *asked)
     intent = await _read(session, member, number.phone, inbound)
     about_proposal = await _proposal(session, member, inbound, intent)
     if about_proposal:
@@ -402,6 +410,15 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     request, problem = await _target(session, member_id, inbound, intent)
     if problem:
         return problem, "clarify"
+    if request is not None and request.status == "open" and intent.kind != "view":
+        approval = await session.get(Approval, request.approval_id)
+        if approval is not None and permintaan.is_question(approval):
+            session.info["wa_request_id"] = request.id
+            return (
+                f"{request.code} adalah pertanyaan, bukan persetujuan. Balas (reply) pesan "
+                f"pertanyaannya dengan jawaban Anda, atau tulis #JAWAB-{request.code} <jawaban>.",
+                "clarify",
+            )
     if (
         intent.kind == "unknown"
         and request is None

@@ -37,6 +37,15 @@ GENERIC = {"app", "app_question", "composed", "max_revisions"}
 OPEN = "open"
 
 
+QUESTION = "app_question"
+MAX_QUESTION = 400
+
+
+def is_question(approval: Approval) -> bool:
+    """Pertanyaan role saat bekerja di aplikasi: dijawab dengan kalimat, bukan setuju/tolak."""
+    return approval.reason == QUESTION
+
+
 def is_access(approval: Approval) -> bool:
     """Izin memakai akun brankas: pertanyaannya hanya nama akun dan judul tugas, aman dikirim."""
     return approval.reason == "app" and (approval.follow_up or {}).get("app_kind") == "access"
@@ -95,8 +104,24 @@ def compose(
     decidable: bool,
     branch: str = "",
     access: bool = False,
+    choices: list[dict] | None = None,
+    asks: bool = False,
 ) -> str:
     """Hanya kode, ringkasan pendek, dan tautan. Isi dokumen tidak pernah masuk ke pesan."""
+    if asks:
+        lines = [
+            f"[MBUTI] Pertanyaan {code}",
+            f"Pekerjaan: {task.title[:80]} (versi {version})",
+            f"Dari: {agent_name}" if agent_name else "",
+            brief_line(task),
+            f"Pertanyaan: {summary}",
+            *[f"{c['no']}. {c['label'][:120]}" for c in choices or []],
+            "Balas (reply) pesan ini dengan jawaban Anda"
+            + (", atau dengan nomor pilihannya." if choices else "."),
+            f"Bisa juga: #JAWAB-{code} <jawaban>",
+            f"Buka di aplikasi: {link}",
+        ]
+        return "\n".join(line for line in lines if line)
     lines = [
         f"[MBUTI] Persetujuan {code}" if decidable else "[MBUTI] Pemberitahuan",
         f"Pekerjaan: {task.title[:80]} (versi {version})",
@@ -197,11 +222,15 @@ async def on_approval_created(
     version = maker.attempt_no if maker else 1
     decidable = approval.reason in DECIDABLE
     access = is_access(approval)
+    asks = is_question(approval)
     summary = (
-        "Ada hasil yang menunggu keputusan Anda."
+        approval.question[:MAX_QUESTION]
+        if asks
+        else "Ada hasil yang menunggu keputusan Anda."
         if approval.reason in GENERIC and not access
         else approval.question[:200]
     )
+    choices = ((approval.follow_up or {}).get("choices") or []) if asks else []
     code = code_for(approval)
     author = await author_label(session, step) if step is not None else ""
     branch = await _branch_note(session, task, approval, maker) if decidable else ""
@@ -215,9 +244,11 @@ async def on_approval_created(
         decidable,
         branch,
         access,
+        choices,
+        asks,
     )
     request = None
-    if decidable:
+    if decidable or asks:
         # Versi lama untuk pekerjaan dan role yang sama tidak berlaku lagi
         await session.execute(
             update(WaRequest)
@@ -244,7 +275,9 @@ async def on_approval_created(
                 "text": text,
                 "link": link_for(approval),
                 "summary": summary,
-                "question": approval.question[:300] if approval.reason not in GENERIC else "",
+                "question": approval.question[:300]
+                if asks or approval.reason not in GENERIC
+                else "",
                 "version": version,
                 "code": code,
                 "agent": agent.name if agent else "",

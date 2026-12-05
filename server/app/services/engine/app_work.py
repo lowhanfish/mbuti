@@ -321,6 +321,11 @@ async def answer(
     if approval is not None:
         approval.status, approval.comment = "approved", reply[:1000]
         approval.decided_by_member_id, approval.decided_at = member.id, utcnow()
+        # Diimpor di sini: modul WhatsApp ikut memuat mesin ini
+        from app.services.wa import permintaan  # noqa: PLC0415
+
+        # Pertanyaan yang dikirim ke WhatsApp tidak bisa dijawab lagi dari sana
+        await permintaan.mark_decided(session, approval.id)
     engine.log(session, task, "approval_decided", f"{name} menjawab pertanyaan.", run.step_id)
     await records.add_event(session, run, f"Dijawab {name}.", "done")
     _resume(task, run, memory)

@@ -3310,8 +3310,13 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   nomor lain dicatat (`outcome: unverified`) dan **tidak dijawab**.
 - Tiap `Approval` yang ditujukan ke anggota bernomor terverifikasi membuat satu `WaRequest` dengan **kode unik**
   `K` + nomor urut (`K014`) dan **versi** (nomor percobaan hasil yang diperiksa). Alasan yang bisa diputuskan:
-  `requires_approval`, `escalate`, `final_review`, `app`, `run_consult`, `composed`, `max_revisions`. Alasan lain
-  (mis. `app_question`) hanya diberi tahu tanpa kode.
+  `requires_approval`, `escalate`, `final_review`, `app`, `run_consult`, `composed`, `max_revisions`.
+- **Pertanyaan role di aplikasi** (`app_question`) juga mendapat kode, dikirim sebagai "[MBUTI] Pertanyaan K015" dengan
+  arahan tugas, teks pertanyaannya, dan pilihan bernomor bila ada. Jawabannya: membalas (reply) pesan itu,
+  `#JAWAB-K015 <jawaban>`, atau pesan biasa bila pertanyaan itu satu-satunya yang menunggu dan pesan terakhir MBUTI ke
+  nomor itu adalah pertanyaan tersebut. Pertanyaan fungsi tombol hanya dijawab dengan nomor pilihan. `#SETUJU` dan
+  sejenisnya pada kode pertanyaan dijawab dengan petunjuk, tidak dicatat sebagai keputusan. Jawaban dari aplikasi
+  menutup kodenya.
 - **Isi dokumen tidak dikirim sendiri lewat WhatsApp**: pesan permintaan hanya memuat kode, ringkasan pendek
   (pertanyaan sistem, bukan isi), tautan `/admin/persetujuan?id=…`, dan petunjuk `#LIHAT-K014`. Untuk alasan yang
   rinciannya bisa memuat data aplikasi, ringkasannya umum.
