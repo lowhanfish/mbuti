@@ -42,6 +42,17 @@ def is_access(approval: Approval) -> bool:
     return approval.reason == "app" and (approval.follow_up or {}).get("app_kind") == "access"
 
 
+MAX_BRIEF = 400
+
+
+def brief_line(task: Task) -> str:
+    """Arahan tugas, ditulis pemberi tugas sendiri: supaya jelas apa yang akan dikerjakan."""
+    brief = " ".join((task.brief or "").split())
+    if not brief:
+        return ""
+    return "Tugasnya: " + (brief if len(brief) <= MAX_BRIEF else brief[:MAX_BRIEF].rstrip() + "…")
+
+
 def code_for(approval: Approval) -> str:
     return f"K{approval.seq:03d}"
 
@@ -90,6 +101,7 @@ def compose(
         f"[MBUTI] Persetujuan {code}" if decidable else "[MBUTI] Pemberitahuan",
         f"Pekerjaan: {task.title[:80]} (versi {version})",
         f"Dari: {agent_name}" if agent_name else "",
+        brief_line(task) if access else "",
         summary,
         branch,
         f"Buka di aplikasi: {link}" if access else f"Periksa dokumennya di aplikasi: {link}",

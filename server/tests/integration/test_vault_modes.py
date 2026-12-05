@@ -45,9 +45,11 @@ async def test_ask_first_then_the_access_is_logged(
             .limit(1)
         )
     assert "Boleh saya akses Aplikasi Tiruan" in sent.body and f"#SETUJU-{code}" in sent.body
+    assert "Tugasnya: Isi laporan harian." in sent.body
     assert "#REVISI" not in sent.body and "Ada hasil" not in sent.body, sent.body
     reply = await say(database, f"#LIHAT-{code}")
-    assert "permintaan izin" in reply and "Boleh saya akses" in reply, reply
+    assert "permintaan izin" in reply and "Tugasnya:" in reply, reply
+    assert "Boleh saya akses" in reply
     task = await detail(owner, task_id)
     [approval] = pending(task)
     assert "Boleh saya akses Aplikasi Tiruan" in approval["question"], approval

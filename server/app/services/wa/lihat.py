@@ -110,7 +110,8 @@ async def send_result(
     if permintaan.is_access(approval):
         # Belum ada hasil: yang ditunggu hanya izin membuka akun
         return (
-            f"{request.code} bukan hasil, melainkan permintaan izin.\n{approval.question}\n"
+            f"{request.code} bukan hasil, melainkan permintaan izin.\n"
+            f"{permintaan.brief_line(task)}\n{approval.question}\n"
             f"Balas *ya* untuk mengizinkan atau *tidak* untuk menolak.",
             "view",
         )
