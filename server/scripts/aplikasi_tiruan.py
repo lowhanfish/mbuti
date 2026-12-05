@@ -46,6 +46,8 @@ class MockApp:
         # Halaman depan seperti ASN Digital: tombol Login (div biasa) baru tampil saat kursor
         # berada di atas bagian utama, dan ada tautan ke situs lain
         self.hover_gate = False
+        # Seperti layar pemuat ASN Digital: menu hover baru aktif sesudah sekian milidetik
+        self.hover_delay_ms = 0
         self.reject = False
         # Tombol biasa yang diam-diam mengirim data
         self.hidden_write = False
@@ -150,12 +152,15 @@ class _Handler(BaseHTTPRequestHandler):
         return _page(
             "Beranda Publik",
             """<style>.tombol{opacity:0;display:inline-block;padding:24px}
-            .utama:hover .tombol{opacity:1;cursor:pointer}</style>
+            .siap .utama:hover .tombol{opacity:1;cursor:pointer}</style>
             <div class="utama"><p>Selamat datang di aplikasi tiruan</p>
             <div class="tombol" id="lg"><span>Login</span></div></div>
             <a href="http://majalah.invalid/edisi">Majalah Digital</a>
             <script>document.getElementById("lg").addEventListener("click",
-              () => { location.href = "/masuk?form=1"; });</script>""",
+              () => { location.href = "/masuk?form=1"; });
+            setTimeout(() => document.body.classList.add("siap"), """
+            + str(int(self.app.hover_delay_ms))
+            + ");</script>",
         )
 
     def _login_page(self, error: str = "") -> str:

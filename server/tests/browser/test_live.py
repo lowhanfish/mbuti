@@ -300,6 +300,27 @@ async def test_a_button_that_appears_on_hover_is_found(app):
     assert "Arahkan kursor ke Selamat datang" in [e[0] for e in hooks.events]
 
 
+async def test_a_hover_menu_that_is_still_loading_is_awaited(app):
+    """Layar pemuat: hover pertama belum memunculkan apa-apa, jadi kursor diarahkan lagi."""
+    app.hover_gate = True
+    app.hover_delay_ms = 3000
+    script = (("hover-text", "Selamat datang"), ("click-name", "Login"), *LOGIN, *DONE)
+    outcome, model, _ = await command(app, script)
+    assert outcome.status == "succeeded" and app.login_attempts == 1, outcome
+    assert 'muncul: "Login"' in model.prompts[1]
+
+
+async def test_a_hover_that_shows_nothing_is_reported(app, monkeypatch):
+    from app.services.browser import live
+
+    monkeypatch.setattr(live, "HOVER_WAIT_SECONDS", 1)
+    app.hover_gate = True
+    app.hover_delay_ms = 60000
+    script = (("hover-text", "Selamat datang"), *DONE)
+    outcome, model, _ = await command(app, script)
+    assert "tidak ada yang muncul; halaman mungkin masih memuat" in model.prompts[1]
+
+
 async def test_a_link_to_another_site_is_refused_without_stopping(app):
     """Salah pilih tautan ke situs lain cukup ditolak; role mencari jalan lain."""
     app.hover_gate = True

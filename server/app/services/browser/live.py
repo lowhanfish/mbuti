@@ -7,8 +7,10 @@ Selagi menunggu manusia peramban ditutup. Yang perlu untuk melanjutkan disimpan 
 catatan tindakan, tindakan yang boleh diulang program, jawaban, dan tombol yang sudah ditekan.
 """
 
+import asyncio
 import hashlib
 import re
+import time
 from collections.abc import Awaitable, Callable
 
 from playwright.async_api import Error as PlaywrightError
@@ -37,6 +39,14 @@ MAX_HISTORY = 60
 READ_LIMIT = 2000
 # Potongan hasil baca yang diulangkan kepada model agar bisa menyusun jawaban
 RECALL_LIMIT = 800
+# Menu yang muncul saat hover baru ada sesudah halaman selesai memuat (mis. layar pembuka):
+# kursor diarahkan lagi selama batas ini sebelum model diberi tahu tidak ada yang muncul
+HOVER_WAIT_SECONDS = 12
+HOVER_RETRY_SECONDS = 2
+NOTHING_APPEARED = (
+    "tidak ada yang muncul; halaman mungkin masih memuat. Coba hover sekali lagi, atau pilih "
+    "bagian lain."
+)
 ACTIONS = ("fill", "select", "check", "click", "hover", "read", "ask", "done", "fail")
 
 # Jawaban atas pertanyaan tentang fungsi tombol
@@ -436,6 +446,8 @@ class Work:
             memory["history"].append(
                 f"- {line}; muncul: {found}. Pilih dari situ, tidak perlu hover lagi."
             )
+        elif step["action"] == "hover":
+            memory["history"].append(f"- {line}; {NOTHING_APPEARED}")
         elif step["source"] == "text":
             memory["history"].append(f'- {line} dengan "{_clean(step["text"])}"')
         else:
@@ -748,6 +760,25 @@ class Work:
             return new_step("read", element, label=label), found
         return await self.click(element, observation), ""
 
+    async def hover_and_see(self, before: dict, element: dict | None, text: str = "") -> str:
+        """
+        Sesudah kursor diarahkan: nama yang baru muncul. Bila belum ada, kursor diarahkan lagi
+        sampai batas waktu, karena halaman bisa masih menampilkan layar pemuat.
+        """
+        session = self.session
+        found = session.redact(_appeared(before, await session.observe()))
+        deadline = time.monotonic() + HOVER_WAIT_SECONDS
+        while not found and time.monotonic() < deadline:
+            await asyncio.sleep(HOVER_RETRY_SECONDS)
+            await session.hooks.checkpoint()
+            try:
+                await session.hover(element, text)
+            except Refused:
+                continue
+            session.check_page()
+            found = session.redact(_appeared(before, await session.observe()))
+        return found
+
     # ---------- melanjutkan ----------
 
     async def _replay_step(self, step: dict, element: dict, observation: dict) -> bool:
@@ -789,6 +820,7 @@ class Work:
                     await session.hover(None, step["text"])
                 except Refused:
                     break
+                await self.hover_and_see(observation, None, step["text"])
                 done.append(step)
                 continue
             element = match_element(observation, step["target"])
@@ -861,13 +893,14 @@ class Work:
             await session.hooks.checkpoint()
             step = path[memory["path_pos"]]
             if _text_hover(step):
+                before = await session.observe()
                 try:
                     await session.hover(None, step["text"])
                 except Refused:
                     await self.leave_path(step)
                     return None
                 memory["path_pos"] += 1
-                await self.finish_step(step)
+                await self.finish_step(step, await self.hover_and_see(before, None, step["text"]))
                 continue
             element, observation = await find_target(session, step)
             if element is None:
@@ -1025,7 +1058,7 @@ class Work:
                 else:
                     step, found = await self.execute(answer, element, current)
                 if step is not None and not isinstance(step, Outcome) and step["action"] == "hover":
-                    found = session.redact(_appeared(current, await session.observe()))
+                    found = await self.hover_and_see(current, element, text)
             except Refused as exc:
                 reason = session.redact(str(exc))
                 memory["history"].append(f"- DITOLAK: {reason}")
