@@ -356,6 +356,20 @@ async def test_other_internal_addresses_cannot_be_reached_at_all(app):
         assert app.requests >= 1 and other.requests == 0
 
 
+async def test_an_unreachable_app_is_tried_twice_then_reported(app):
+    import socket
+    from dataclasses import replace
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    closed = f"http://127.0.0.1:{port}"
+    creds = replace(credentials(app), url=f"{closed}/masuk", origins=frozenset({closed}))
+    async with open_session(creds, FakeHooks()) as browser:
+        with pytest.raises(Stop, match="tidak bisa dibuka"):
+            await browser.goto()
+
+
 async def test_pages_outside_the_registered_address_are_not_opened(app):
     with MockApp() as other:
         async with open_session(credentials(app), FakeHooks()) as browser:

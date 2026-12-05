@@ -307,13 +307,18 @@ class Session:
         return self.page.locator(f'[data-mbuti-ref="{int(element["ref"])}"]')
 
     async def goto(self) -> None:
-        self.gate.reset()
-        try:
-            await self.page.goto(self.creds.url, timeout=settings.BROWSER_TIMEOUT_MS)
-        except PlaywrightError:
-            if self.gate.blocked_pages:
-                raise Stop(outside(self.gate.blocked_pages[-1])) from None
-            raise Stop(APP_UNREACHABLE) from None
+        # Gangguan sesaat (situs lambat, jaringan tersendat) dicoba sekali lagi
+        for attempt in range(2):
+            self.gate.reset()
+            try:
+                await self.page.goto(self.creds.url, timeout=settings.BROWSER_TIMEOUT_MS)
+                break
+            except PlaywrightError:
+                if self.gate.blocked_pages:
+                    raise Stop(outside(self.gate.blocked_pages[-1])) from None
+                if attempt:
+                    raise Stop(APP_UNREACHABLE) from None
+                await asyncio.sleep(3)
         await self.settle()
         self.check_page()
 
