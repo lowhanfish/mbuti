@@ -1091,15 +1091,20 @@ draf, diperiksa, lalu dijalankan di ruang terkurung dengan izin terbatas. Belum 
 
 ---
 
-### 0.17 Kemampuan baru dan brankas otomatis (diskusi 5 Desember 2026)
+### 0.17 Kemampuan baru dan brankas otomatis (diskusi 5 Desember 2026, final)
 
-Lanjutan "kemampuan dibuat oleh AI" (bagian 0.15). **Yang sudah final:**
+Lanjutan "kemampuan dibuat oleh AI" (bagian 0.15). Semua butir di bawah sudah dinyatakan final oleh pengguna.
 
-1. **Penyetuju kemampuan baru:** cara kerja (SOP, langkah, templat) cukup pemilik role; sambungan ke aplikasi lain dan
-   program baru harus pengelola organisasi.
+1. **WhatsApp juga menjadi masukan perintah**, seperti mengobrol dengan Claude: bukan hanya keputusan dan diskusi,
+   tetapi juga meminta sesuatu (mis. menyambungkan role ke aplikasi lain). **Pemasangan sambungan ke aplikasi lain
+   cukup disetujui lewat WhatsApp** oleh pengelola organisasi. Cara kerja (SOP, langkah, templat) cukup disetujui
+   pemilik role; program baru harus pengelola.
 2. **Keterampilan baru boleh bersumber dari internet.** Alat yang sudah ada di MBUTI tetap diutamakan. Bila tidak
    ada, role boleh mencarinya di internet dan menyampaikannya apa adanya ("keterampilan ini saya temukan di ...").
-   Bila disetujui, disimpan sebagai keterampilan baru beserta sumbernya, tanggal diambil, dan penyetujunya.
+   Yang disimpan hanya keterampilan yang **disepakati bersama oleh pengguna role dan role-nya** (hasil diskusi), beserta
+   sumbernya, tanggal diambil, dan penyetujunya. Yang disimpan hanya teks (langkah, aturan, templat); program atau
+   skrip di dalamnya tidak dijalankan. Isinya ditampilkan utuh untuk diperiksa sebelum disimpan, dan kalimat yang
+   tampak seperti perintah tersembunyi ditandai.
 3. **Brankas: pilihan per isian.** Tiap isian brankas (alamat, akun, sumber OTP) punya dua pilihan yang terpisah:
    - **Cara akses:** *otomatis* (role langsung masuk, termasuk OTP) atau *tanya dulu* (role bertanya lewat WhatsApp,
      mis. "Pak, boleh saya akses e-Kinerja Anda untuk mengisi laporan harian?"; dibalas *ya*, sisanya otomatis).
@@ -1111,6 +1116,13 @@ Lanjutan "kemampuan dibuat oleh AI" (bagian 0.15). **Yang sudah final:**
 4. **OTP: fokus authenticator.** OTP authenticator otomatis **sudah dibangun di E4** (kunci di brankas, kode dihitung
    MBUTI sendiri, sesi masuk disimpan) dan baru diuji dengan aplikasi tiruan. Yang perlu: uji dengan aplikasi
    sungguhan, lalu pilihan *otomatis* / *tanya dulu* di atas.
+5. **Video: utamakan sumber terbuka.** Remotion tidak gratis untuk kasus kita: instansi pemerintah tidak termasuk
+   lisensi gratis tanpa izin tertulis, dan lisensi perusahaannya untuk otomasi minimal US$100 per bulan; lisensinya
+   juga bukan lisensi sumber terbuka. Maka dipakai alternatif sumber terbuka. Kandidat: MoviePy dengan ffmpeg (Python,
+   MIT; cocok dengan backend, untuk video templat sederhana) dan Revideo atau Motion Canvas (TypeScript, MIT; animasi
+   lebih kaya). Dipilih saat dibangun setelah dicek apakah masih dirawat. Bentuknya alat resmi dengan templat buatan
+   kita; role hanya mengisi data (teks, gambar, warna, durasi).
+6. **Urutan:** cara kerja dulu, sambungan menyusul, program baru menunggu server sendiri.
 
 **Direncanakan kemudian (sumber OTP lain):** OTP lewat email (MBUTI membaca kotak masuk lewat IMAP yang disimpan di
 brankas), lewat WhatsApp bila dikirim ke nomor MBUTI, dan lewat SMS (perlu ponsel atau SIM penerus). Sampai itu ada,
@@ -1120,11 +1132,8 @@ OTP email dan SMS tetap diminta ke penanggung jawab lewat WhatsApp seperti sekar
 tempat; akun pribadi ASN (mis. e-Kinerja) mencatat semua tindakan atas nama pemiliknya, dan aturan aplikasinya bisa
 melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
 
-**Belum final, menunggu konfirmasi:** (a) keterampilan dari internet hanya disimpan sebagai teks; program atau skrip
-di dalamnya tidak dijalankan, dan isinya ditampilkan utuh untuk diperiksa sebelum disimpan; (b) video: alat Remotion
-dengan templat buatan kita (role hanya mengisi data), setelah lisensi Remotion untuk instansi dicek; MCP hanya cara
-menyambung dan tetap butuh mesin video di belakangnya; (c) urutan: cara kerja dulu, sambungan menyusul, program baru
-menunggu server sendiri.
+**Masih terbuka:** apakah kata sandi dan kunci authenticator boleh dikirim lewat WhatsApp saat memasang sambungan.
+Aturan yang berlaku sekarang (bagian 0.14): lewat WhatsApp hanya kode sekali pakai, tidak pernah kata sandi atau kunci.
 
 ---
 
@@ -1152,8 +1161,8 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 **Belum, urut dari yang paling dekat**
 
 1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): keterampilan dari internet, pilihan otomatis atau tanya dulu
-   per isian brankas, uji OTP authenticator dengan aplikasi sungguhan. Sebagian sudah final; sisanya menunggu
-   konfirmasi.
+   per isian brankas, uji OTP authenticator dengan aplikasi sungguhan, WhatsApp sebagai masukan perintah, alat video
+   sumber terbuka. Sudah final.
 2. **WhatsApp resmi (Cloud API):** adapter ada dan diuji dengan klien tiruan; akun Meta, nomor, templat pesan di luar
    jendela 24 jam, dan tombol balasan belum. Tanda mengetik juga belum untuk kanal ini.
 3. **Model lokal sungguhan:** uji mutu pada pekerjaan administrasi dibanding Gemini; server Ollama di komputer lain;
