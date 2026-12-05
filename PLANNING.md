@@ -1210,7 +1210,8 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): ~~keterampilan dari internet~~, ~~pilihan otomatis atau
    tanya dulu per akun brankas~~, ~~WhatsApp sebagai masukan perintah~~ (ketiganya sudah, 5 Desember; persetujuan
    sambungan lewat WhatsApp menyusul bersama fitur sambungan), uji OTP authenticator dengan aplikasi sungguhan,
-   sambungan (MCP/API), alat video sumber terbuka. Sudah final.
+   sambungan (MCP/API), alat video sumber terbuka. Sudah final. **Urutan (keputusan 5 Desember):** uji OTP
+   authenticator dengan aplikasi sungguhan dulu sampai dinyatakan tuntas; baru sesudah itu sambungan MCP/API.
 2. **WhatsApp resmi (Cloud API):** adapter ada dan diuji dengan klien tiruan; akun Meta, nomor, templat pesan di luar
    jendela 24 jam, dan tombol balasan belum. Tanda mengetik juga belum untuk kanal ini.
 3. **Model lokal sungguhan:** uji mutu pada pekerjaan administrasi dibanding Gemini; server Ollama di komputer lain;
