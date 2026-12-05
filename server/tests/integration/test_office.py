@@ -1,5 +1,6 @@
 """Kantor, dashboard, serta akibat tugas pada role dan dokumen (kontrak 4, 5, 9, 10)."""
 
+import re
 import uuid
 
 from sqlalchemy import update
@@ -92,6 +93,9 @@ async def test_office_dashboard_and_history(world, sign_in, database, queued_ver
 
     agents = await office_agents(client)
     assert (agents["Tegar"]["activity"], agents["Rani"]["activity"]) == ("waiting", "idle")
+    # Siapa yang ditunggu dan kodenya, sama dengan kode di WhatsApp
+    assert re.fullmatch(r"A \w+ · K\d{3}", agents["Tegar"]["waiting_for"])
+    assert agents["Rani"]["waiting_for"] is None
 
     summary = (await client.get(DASHBOARD)).json()["data"]
     assert summary["tasks"]["waiting_approval"] == 1

@@ -15,6 +15,8 @@ class OfficeAgent(BaseModel):
     activity: str
     task_id: str | None
     task_title: str | None
+    # Bila menunggu keputusan: siapa yang ditunggu dan kodenya, mis. "Kiken · K003"
+    waiting_for: str | None = None
     tasks_today: int
 
 

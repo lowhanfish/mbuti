@@ -50,6 +50,7 @@ const buildState = (db: MockDatabase, orgId: string): OfficeState => {
         task_id: taskId,
         task_title: taskId ? tasks.find((t) => t.id === taskId)?.title ?? null : null,
         tasks_today: touched.size,
+        waiting_for: activity === "waiting" && taskId ? waitingFor(db, taskId, a.id) : null,
       };
     });
 
@@ -88,6 +89,20 @@ const buildState = (db: MockDatabase, orgId: string): OfficeState => {
 
   return { units, agents, transfers, generated_at: new Date().toISOString() };
 };
+
+/** "Nama · K003": siapa yang ditunggu dan kodenya (urutan persetujuan dalam tugas) */
+function waitingFor(db: MockDatabase, taskId: string, agentId: string): string | null {
+  const all = db.approvals.filter((ap) => ap.task_id === taskId);
+  const mine = all.filter((ap) => ap.status === "pending" && db.task_steps.find((s) => s.id === ap.step_id)?.agent_id === agentId);
+  if (!mine.length) return null;
+  const people = [
+    ...new Set(
+      mine.map((ap) => db.users.find((u) => u.id === db.memberships.find((m) => m.id === ap.requested_from_member_id)?.user_id)?.full_name).filter(Boolean),
+    ),
+  ];
+  const codes = mine.map((ap) => `K${String(all.indexOf(ap) + 1).padStart(3, "0")}`);
+  return [people.join(", "), codes.join(", ")].filter(Boolean).join(" · ");
+}
 
 export const kantorRoutes: MockRoute[] = [
   {

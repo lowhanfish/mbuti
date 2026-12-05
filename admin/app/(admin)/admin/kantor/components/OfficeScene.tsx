@@ -7,7 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { BlockyCharacter, type CharacterPose } from "../../../_components/agent/blocky-character";
 import { RELATION_STYLE } from "../../relasi/types";
 import { buildLayout, tint, type RoomLayout } from "../office-layout";
-import { ACTIVITY_LABEL, type AgentActivity, type OfficeAgent, type OfficeState, type OfficeTransfer } from "../types";
+import { ACTIVITY_LABEL, waitingCodes, type AgentActivity, type OfficeAgent, type OfficeState, type OfficeTransfer } from "../types";
 import { TextSprite } from "./Sprites";
 import { DEFAULT_THEME, readTheme, subscribeTheme } from "@/lib/theme";
 
@@ -292,7 +292,7 @@ function Character({
       </mesh>
       <TextSprite text={agent.name} position={[0, 2.55, 0]} height={0.4} font={20} bold />
       {act.symbol && (
-        <TextSprite text={act.symbol} position={[0, 3.1, 0]} height={0.46} bg={act.color} fg="#ffffff" font={24} bold bob={0.06} />
+        <TextSprite text={agent.activity === "waiting" && waitingCodes(agent) ? `! ${waitingCodes(agent)}` : act.symbol} position={[0, 3.1, 0]} height={0.46} bg={act.color} fg="#ffffff" font={24} bold bob={0.06} />
       )}
     </group>
   );

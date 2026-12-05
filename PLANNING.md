@@ -1133,8 +1133,11 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 9. **Ditahan:** fase D2 dan seterusnya (paket, pembayaran, panel pengelola, banyak organisasi, ekspor dan hapus
    data), paket industri, integrasi Toto-L.
 
-**Temuan kecil yang belum dibetulkan:** label kantor 3D "Menunggu keputusan" belum menyebut kodenya; pesan WhatsApp sebelum 4 Desember sore belum terkait ke pekerjaannya, jadi
-belum tampil di "Diskusi WhatsApp"; surat tanpa aturan bisa selesai tanpa pemeriksaan manusia; jejak audit dengan kode
+**Temuan kecil, sudah dibetulkan 5 Desember:** label kantor 3D kini "Menunggu keputusan Kiken · K003" dengan tanda
+"! K003"; pesan WhatsApp lama dikaitkan ke pekerjaannya sekali jalan (10 pesan; "Mantap" dan "ok" saat uji sambungan
+dibiarkan lepas karena tidak merujuk pekerjaan).
+
+**Temuan kecil yang belum dibetulkan:** surat tanpa aturan bisa selesai tanpa pemeriksaan manusia; jejak audit dengan kode
 bersama menampilkan label terakhir; Gemini masih tier gratis sehingga dokumen instansi sungguhan belum boleh dipakai.
 
 ---

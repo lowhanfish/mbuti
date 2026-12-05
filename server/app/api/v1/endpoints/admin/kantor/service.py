@@ -30,6 +30,10 @@ from app.services.appearance import UNIT_COLOR_HEX
 ACTIVITY = {"work": "working", "review": "reviewing", "consult": "consulting"}
 
 
+def _awaited(people: list[str], codes: list[str]) -> str:
+    return " · ".join(part for part in (", ".join(people), ", ".join(codes)) if part)
+
+
 async def build_state(session: AsyncSession, organization_id) -> OfficeState:
     """Dipanggil tiap 1,5 detik, jadi jumlah query-nya tetap."""
     agents = list(
@@ -55,9 +59,11 @@ async def build_state(session: AsyncSession, organization_id) -> OfficeState:
             heads.setdefault(step.task_id, (step, relation_type))
     waiting = (
         await session.execute(
-            select(Approval.task_id, Approval.step_id).where(
-                Approval.task_id.in_(titles), Approval.status == "pending"
-            )
+            select(Approval.task_id, Approval.step_id, Approval.seq, User.full_name)
+            .outerjoin(Membership, Membership.id == Approval.requested_from_member_id)
+            .outerjoin(User, User.id == Membership.user_id)
+            .where(Approval.task_id.in_(titles), Approval.status == "pending")
+            .order_by(Approval.seq)
         )
     ).all()
     since = utcnow() - datetime.timedelta(hours=24)
@@ -74,10 +80,16 @@ async def build_state(session: AsyncSession, organization_id) -> OfficeState:
 
     activity: dict = {}
     # Urutan dari yang paling lemah: menunggu, akan menerima, lalu sedang bekerja
-    for task_id, step_id in waiting:
+    # Siapa yang ditunggu dan kodenya (sama dengan kode WhatsApp), mis. "Kiken · K003, K005"
+    awaited: dict = {}
+    for task_id, step_id, seq, name in waiting:
         step = by_id.get(step_id)
         if step:
             activity[step.agent_id] = ("waiting", task_id)
+            people, codes = awaited.setdefault(step.agent_id, ([], []))
+            if name and name not in people:
+                people.append(name)
+            codes.append(f"K{seq:03d}")
     for task_id, (step, _) in heads.items():
         if step.status == "queued":
             activity[step.agent_id] = ("incoming", task_id)
@@ -101,6 +113,9 @@ async def build_state(session: AsyncSession, organization_id) -> OfficeState:
                 task_id=str(task_id) if task_id else None,
                 task_title=titles.get(task_id),
                 tasks_today=today.get(agent.id, 0),
+                waiting_for=_awaited(*awaited[agent.id])
+                if current == "waiting" and agent.id in awaited
+                else None,
             )
         )
 

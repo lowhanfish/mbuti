@@ -6,9 +6,9 @@ import { Badge, Button, IconButton } from "../../../_components/ui";
 import { Icon } from "../../../_components/admin-icons";
 import { Avatar2D } from "../../../_components/agent/avatar-2d";
 import { useResponseListDocument } from "../../pengetahuan/hooks/crud";
-import { ACTIVITY_LABEL, type AgentActivity, type OfficeAgent, type OfficeState } from "../types";
+import { ACTIVITY_LABEL, activityText, type AgentActivity, type OfficeAgent, type OfficeState } from "../types";
 
-export function ActivityBadge({ activity }: { activity: AgentActivity }) {
+export function ActivityBadge({ activity, text }: { activity: AgentActivity; text?: string }) {
   const a = ACTIVITY_LABEL[activity];
   const live = ["working", "reviewing", "consulting", "incoming", "waiting"].includes(activity);
   return (
@@ -17,7 +17,7 @@ export function ActivityBadge({ activity }: { activity: AgentActivity }) {
         {live && <span className="absolute inset-0 rounded-full animate-ping opacity-60" style={{ background: a.color }} />}
         <span className="relative w-1.5 h-1.5 rounded-full" style={{ background: a.color }} />
       </span>
-      {a.label}
+      {text ?? a.label}
     </span>
   );
 }
@@ -37,7 +37,13 @@ function AgentRow({ agent, onSelect }: { agent: OfficeAgent; onSelect: (id: stri
           <span className="text-sm font-bold text-ink truncate">{agent.name}</span>
           <ActivityBadge activity={agent.activity} />
         </span>
-        <span className="block text-[11px] text-muted truncate">{agent.task_title ?? `${agent.title} · ${agent.tasks_today} tugas hari ini`}</span>
+        <span className="block text-[11px] text-muted truncate">
+          {agent.task_title
+            ? agent.activity === "waiting" && agent.waiting_for
+              ? `${agent.task_title} · ${agent.waiting_for}`
+              : agent.task_title
+            : `${agent.title} · ${agent.tasks_today} tugas hari ini`}
+        </span>
       </span>
     </button>
   );
@@ -121,7 +127,7 @@ export default function OfficePanel({
         {agent ? (
           <>
             <div className="flex items-center justify-between">
-              <ActivityBadge activity={agent.activity} />
+              <ActivityBadge activity={agent.activity} text={activityText(agent)} />
               <span className="text-[11px] text-faint">{agent.tasks_today} tugas dalam 24 jam</span>
             </div>
             {agent.task_id && (

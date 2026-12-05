@@ -911,6 +911,8 @@ export type OfficeAgent = {
   /** Judul tugas yang sedang dikerjakan atau ditunggu */
   task_id: string | null;
   task_title: string | null;
+  /** Bila `waiting`: siapa yang ditunggu dan kodenya (sama dengan kode WhatsApp), mis. "Kiken · K003, K005" */
+  waiting_for?: string | null;
   tasks_today: number;
 };
 
@@ -945,7 +947,8 @@ export type OfficeState = {
 - Dipanggil tiap 1,5 detik, jadi query harus ringan.
 - `activity`: `paused`/`draft` mengikuti status role, selain itu `idle`; ditimpa oleh tugas aktif:
   langkah terdepan berjalan (`working`/`reviewing`/`consulting`), langkah terdepan antre (`incoming`), atau
-  persetujuan tertunda atas langkahnya (`waiting`).
+  persetujuan tertunda atas langkahnya (`waiting`). Kantor menampilkannya sebagai "Menunggu keputusan Kiken · K003"
+  dan tanda "! K003" di atas karakter, agar jelas bahwa yang ditunggu manusia, bukan role.
 - `transfers`: tugas aktif yang langkah terdepannya antre dan berasal dari role lain.
 - `tasks_today`: jumlah tugas dengan langkah yang dimulai dalam 24 jam terakhir.
 - `color` berupa hex.

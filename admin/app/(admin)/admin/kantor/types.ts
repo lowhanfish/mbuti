@@ -16,8 +16,17 @@ export type OfficeAgent = {
   /** Judul tugas yang sedang dikerjakan atau ditunggu */
   task_id: string | null;
   task_title: string | null;
+  /** Bila menunggu keputusan: siapa yang ditunggu dan kodenya, mis. "Kiken · K003" */
+  waiting_for?: string | null;
   tasks_today: number;
 };
+
+/** "Menunggu keputusan Kiken · K003"; label biasa untuk aktivitas lain */
+export const activityText = (agent: Pick<OfficeAgent, "activity" | "waiting_for">) =>
+  agent.activity === "waiting" && agent.waiting_for ? `Menunggu keputusan ${agent.waiting_for}` : ACTIVITY_LABEL[agent.activity].label;
+
+/** Kode yang ditunggu saja (mis. "K003"), untuk tanda di atas karakter */
+export const waitingCodes = (agent: Pick<OfficeAgent, "waiting_for">) => agent.waiting_for?.split(" · ").pop()?.match(/K\d{3,}(, K\d{3,})*/)?.[0] ?? null;
 
 export type OfficeUnit = {
   id: string;
