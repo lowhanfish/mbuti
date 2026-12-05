@@ -1091,6 +1091,43 @@ draf, diperiksa, lalu dijalankan di ruang terkurung dengan izin terbatas. Belum 
 
 ---
 
+### 0.17 Kemampuan baru dan brankas otomatis (diskusi 5 Desember 2026)
+
+Lanjutan "kemampuan dibuat oleh AI" (bagian 0.15). **Yang sudah final:**
+
+1. **Penyetuju kemampuan baru:** cara kerja (SOP, langkah, templat) cukup pemilik role; sambungan ke aplikasi lain dan
+   program baru harus pengelola organisasi.
+2. **Keterampilan baru boleh bersumber dari internet.** Alat yang sudah ada di MBUTI tetap diutamakan. Bila tidak
+   ada, role boleh mencarinya di internet dan menyampaikannya apa adanya ("keterampilan ini saya temukan di ...").
+   Bila disetujui, disimpan sebagai keterampilan baru beserta sumbernya, tanggal diambil, dan penyetujunya.
+3. **Brankas: pilihan per isian.** Tiap isian brankas (alamat, akun, sumber OTP) punya dua pilihan yang terpisah:
+   - **Cara akses:** *otomatis* (role langsung masuk, termasuk OTP) atau *tanya dulu* (role bertanya lewat WhatsApp,
+     mis. "Pak, boleh saya akses e-Kinerja Anda untuk mengisi laporan harian?"; dibalas *ya*, sisanya otomatis).
+   - **Mengubah data** (kirim, simpan, hapus): *otomatis* atau *tanya dulu*. Ini mengubah aturan E4 "kirim, simpan,
+     hapus selalu minta persetujuan" menjadi pilihan per isian.
+   - Bawaannya *tanya dulu*; hanya pemilik akunnya yang boleh mengubah ke *otomatis*.
+   - Setiap akses tetap dicatat (siapa, kapan, aplikasi, tugas) dan kartu brankas menampilkan "terakhir diakses";
+     pilihan bisa diubah atau dicabut kapan saja.
+4. **OTP: fokus authenticator.** OTP authenticator otomatis **sudah dibangun di E4** (kunci di brankas, kode dihitung
+   MBUTI sendiri, sesi masuk disimpan) dan baru diuji dengan aplikasi tiruan. Yang perlu: uji dengan aplikasi
+   sungguhan, lalu pilihan *otomatis* / *tanya dulu* di atas.
+
+**Direncanakan kemudian (sumber OTP lain):** OTP lewat email (MBUTI membaca kotak masuk lewat IMAP yang disimpan di
+brankas), lewat WhatsApp bila dikirim ke nomor MBUTI, dan lewat SMS (perlu ponsel atau SIM penerus). Sampai itu ada,
+OTP email dan SMS tetap diminta ke penanggung jawab lewat WhatsApp seperti sekarang.
+
+**Catatan risiko yang disampaikan saat diskusi:** kunci authenticator di brankas menyatukan dua lapis pengaman di satu
+tempat; akun pribadi ASN (mis. e-Kinerja) mencatat semua tindakan atas nama pemiliknya, dan aturan aplikasinya bisa
+melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
+
+**Belum final, menunggu konfirmasi:** (a) keterampilan dari internet hanya disimpan sebagai teks; program atau skrip
+di dalamnya tidak dijalankan, dan isinya ditampilkan utuh untuk diperiksa sebelum disimpan; (b) video: alat Remotion
+dengan templat buatan kita (role hanya mengisi data), setelah lisensi Remotion untuk instansi dicek; MCP hanya cara
+menyambung dan tetap butuh mesin video di belakangnya; (c) urutan: cara kerja dulu, sambungan menyusul, program baru
+menunggu server sendiri.
+
+---
+
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
 
 Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; bagian ini hanya merangkum.
@@ -1114,8 +1151,9 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 
 **Belum, urut dari yang paling dekat**
 
-1. **Kemampuan dibuat oleh AI** (bagian 0.15): SOP, sambungan MCP atau API resmi, draf program yang diperiksa.
-   Masih didiskusikan; belum diputuskan.
+1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): keterampilan dari internet, pilihan otomatis atau tanya dulu
+   per isian brankas, uji OTP authenticator dengan aplikasi sungguhan. Sebagian sudah final; sisanya menunggu
+   konfirmasi.
 2. **WhatsApp resmi (Cloud API):** adapter ada dan diuji dengan klien tiruan; akun Meta, nomor, templat pesan di luar
    jendela 24 jam, dan tombol balasan belum. Tanda mengetik juga belum untuk kanal ini.
 3. **Model lokal sungguhan:** uji mutu pada pekerjaan administrasi dibanding Gemini; server Ollama di komputer lain;
