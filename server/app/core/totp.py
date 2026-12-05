@@ -17,7 +17,10 @@ ALGORITHMS = {"SHA1": hashlib.sha1, "SHA256": hashlib.sha256, "SHA512": hashlib.
 # 80 bit, batas terkecil yang lazim dipakai aplikasi
 MIN_SECRET_BYTES = 10
 MAX_SECRET_BYTES = 128
-BAD_KEY = "Kunci authenticator tidak dikenal. Tempel kunci huruf dan angka, atau alamat otpauth://."
+BAD_KEY = (
+    "Kunci authenticator tidak dikenal. Tempel kunci huruf dan angka, alamat otpauth://, atau "
+    "hasil ekspor Google Authenticator (otpauth-migration://)."
+)
 
 
 @dataclass(frozen=True)
@@ -72,9 +75,86 @@ def generate_key() -> TotpKey:
     return TotpKey(base64.b32encode(secrets.token_bytes(20)).decode().rstrip("="))
 
 
+# Ekspor Google Authenticator ("Transfer kode"): enum di pesan OtpParameters
+MIGRATION_ALGORITHMS = {0: "SHA1", 1: "SHA1", 2: "SHA256", 3: "SHA512"}
+MIGRATION_DIGITS = {0: 6, 1: 6, 2: 8}
+MIGRATION_TOTP = 2
+MIGRATION_PREFIX = "otpauth-migration://"
+
+
+def _fields(data: bytes) -> list[tuple[int, int | bytes]]:
+    """Isi satu pesan protobuf: (nomor kolom, nilai). Hanya varint dan panjang-tertentu."""
+    fields, pos = [], 0
+
+    def varint() -> int:
+        nonlocal pos
+        result = shift = 0
+        while True:
+            if pos >= len(data) or shift > 63:
+                raise ValueError(BAD_KEY)
+            byte = data[pos]
+            pos += 1
+            result |= (byte & 0x7F) << shift
+            if not byte & 0x80:
+                return result
+            shift += 7
+
+    while pos < len(data):
+        tag = varint()
+        number, kind = tag >> 3, tag & 7
+        if kind == 0:
+            fields.append((number, varint()))
+        elif kind == 2:
+            size = varint()
+            if pos + size > len(data):
+                raise ValueError(BAD_KEY)
+            fields.append((number, data[pos : pos + size]))
+            pos += size
+        else:
+            raise ValueError(BAD_KEY)
+    return fields
+
+
+def _from_migration(value: str) -> TotpKey:
+    """
+    Alamat `otpauth-migration://offline?data=...` dari ekspor Google Authenticator. Hanya satu
+    akun TOTP yang diterima, agar kunci aplikasi lain tidak ikut tersimpan.
+    """
+    try:
+        raw = parse_qs(urlsplit(value).query).get("data", [""])[0]
+        payload = base64.b64decode(raw + "=" * (-len(raw) % 4), validate=False)
+    except (binascii.Error, ValueError):
+        raise ValueError(BAD_KEY) from None
+    accounts = [dict(_fields(v)) for n, v in _fields(payload) if n == 1 and isinstance(v, bytes)]
+    if len(accounts) != 1:
+        names = ", ".join(
+            str(a.get(2, b"").decode(errors="replace")) or "tanpa nama" for a in accounts
+        )
+        raise ValueError(
+            f"Ekspor ini berisi {len(accounts)} akun ({names}). Ekspor ulang dan pilih hanya "
+            "akun aplikasi ini."
+            if accounts
+            else BAD_KEY
+        )
+    account = accounts[0]
+    if account.get(6, MIGRATION_TOTP) != MIGRATION_TOTP:
+        raise ValueError("Akun ini memakai kode berurutan (HOTP), bukan kode berwaktu (TOTP).")
+    secret = account.get(1)
+    algorithm = MIGRATION_ALGORITHMS.get(account.get(4, 0))
+    digits = MIGRATION_DIGITS.get(account.get(5, 0))
+    if not isinstance(secret, bytes) or algorithm is None or digits is None:
+        raise ValueError(BAD_KEY)
+    return TotpKey(_clean_secret(base64.b32encode(secret).decode()), digits, PERIOD, algorithm)
+
+
 def parse_key(value: str) -> TotpKey:
-    """Kunci dari aplikasi tujuan: base32, atau alamat `otpauth://totp/...`."""
+    """
+    Kunci dari aplikasi tujuan: base32, alamat `otpauth://totp/...`, atau ekspor Google
+    Authenticator `otpauth-migration://...` berisi satu akun.
+    """
     value = value.strip()
+    if value.lower().startswith(MIGRATION_PREFIX):
+        return _from_migration(value)
     if not value.lower().startswith("otpauth://"):
         return TotpKey(_clean_secret(value))
     try:

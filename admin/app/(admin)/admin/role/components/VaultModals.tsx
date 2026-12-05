@@ -88,7 +88,7 @@ export function VaultFormModal({ roleId, account, onClose }: { roleId: string; a
           disabled={removeTotp}
           onChange={(e) => setTotpKey(e.target.value)}
           placeholder={account?.has_totp ? "Sudah tersimpan" : "Opsional"}
-          helperText="Kunci huruf-angka atau alamat otpauth:// yang diberikan aplikasi saat mengaktifkan OTP."
+          helperText="Kunci huruf-angka atau alamat otpauth:// saat mengaktifkan OTP, atau teks otpauth-migration:// dari Transfer kode Google Authenticator (ekspor satu akun saja). Bukan kode 6 angka."
         />
         {account?.has_totp && (
           <label className="flex items-center gap-2 text-sm text-muted cursor-pointer">

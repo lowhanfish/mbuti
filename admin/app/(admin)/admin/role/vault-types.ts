@@ -50,7 +50,7 @@ export interface VaultInput {
   username: string;
   /** Saat mengubah: kosong berarti tidak diganti */
   password: string;
-  /** Kunci authenticator aplikasi tujuan (base32 atau alamat otpauth://); kosong berarti tidak diganti */
+  /** Kunci authenticator aplikasi tujuan (base32, alamat otpauth://, atau ekspor Google Authenticator otpauth-migration:// berisi satu akun); kosong berarti tidak diganti */
   totp_key: string;
   /** Saat mengubah: hapus kunci authenticator yang tersimpan */
   remove_totp: boolean;

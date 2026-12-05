@@ -3007,7 +3007,8 @@ export interface VaultInput {
   other_urls: string[];  // maks 5
   username: string;      // 1–200
   password: string;      // wajib saat menambah; "" saat mengubah berarti tidak diganti; maks 500
-  totp_key: string;      // opsional: base32 atau otpauth://totp/…; "" berarti tidak diganti
+  totp_key: string;      // opsional: base32, otpauth://totp/…, atau otpauth-migration://… (ekspor Google
+                         // Authenticator, tepat satu akun TOTP); "" berarti tidak diganti
   remove_totp: boolean;
   code: string;          // kode verifikasi dua langkah pengguna MBUTI
 }

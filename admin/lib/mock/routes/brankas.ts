@@ -112,8 +112,8 @@ const readInput = (ctx: MockContext, scope: Scope, current: MockVaultAccount | n
       return fail(422, "Alamat berubah ke situs lain: isi ulang kunci authenticator atau hapus.");
     }
   }
-  if (totpKey && !/^(otpauth:\/\/totp\/.+|[a-z2-7\s=-]{16,})$/i.test(totpKey)) {
-    return fail(422, "Kunci authenticator tidak dikenal. Tempel kunci huruf dan angka, atau alamat otpauth://.");
+  if (totpKey && !/^(otpauth:\/\/totp\/.+|otpauth-migration:\/\/offline\?data=.+|[a-z2-7\s=-]{16,})$/i.test(totpKey)) {
+    return fail(422, "Kunci authenticator tidak dikenal. Tempel kunci huruf dan angka, alamat otpauth://, atau hasil ekspor Google Authenticator (otpauth-migration://).");
   }
   return {
     name,

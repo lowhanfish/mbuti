@@ -1,6 +1,7 @@
 """TOTP, enkripsi, dan alamat brankas."""
 
 import base64
+from urllib.parse import quote
 
 import pytest
 
@@ -97,3 +98,53 @@ def test_origin_is_normalised(value, expected):
 def test_ambiguous_address_is_refused(value):
     with pytest.raises(ValueError):
         origin_of(value)
+
+
+def _field(number: int, value: bytes | int) -> bytes:
+    """Satu kolom protobuf, untuk membuat ekspor Google Authenticator tiruan."""
+
+    def varint(n: int) -> bytes:
+        out = b""
+        while True:
+            byte, n = n & 0x7F, n >> 7
+            out += bytes([byte | (0x80 if n else 0)])
+            if not n:
+                return out
+
+    if isinstance(value, int):
+        return varint(number << 3) + varint(value)
+    return varint(number << 3 | 2) + varint(len(value)) + value
+
+
+def _migration(*accounts: tuple[bytes, str, int]) -> str:
+    payload = b"".join(
+        _field(
+            1,
+            _field(1, secret)
+            + _field(2, name.encode())
+            + _field(3, b"BKN")
+            + _field(4, 1)
+            + _field(5, 1)
+            + _field(6, kind),
+        )
+        for secret, name, kind in accounts
+    ) + _field(2, 1)
+    return "otpauth-migration://offline?data=" + quote(base64.b64encode(payload).decode())
+
+
+def test_google_authenticator_export_with_one_account():
+    secret = b"12345678901234567890"
+    key = totp.parse_key(_migration((secret, "MyASN:198500000000000000", 2)))
+    # Kunci RFC 6238: kode pada detik ke-59 adalah 94287082 (8 angka), 287082 untuk 6 angka
+    assert key == totp.TotpKey("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ")
+    assert key.code_at(59) == "287082"
+
+
+def test_google_authenticator_export_refuses_many_accounts_and_hotp():
+    secret = b"12345678901234567890"
+    with pytest.raises(ValueError, match="berisi 2 akun \\(MyASN, Gmail\\)"):
+        totp.parse_key(_migration((secret, "MyASN", 2), (secret, "Gmail", 2)))
+    with pytest.raises(ValueError, match="HOTP"):
+        totp.parse_key(_migration((secret, "MyASN", 1)))
+    with pytest.raises(ValueError, match="tidak dikenal"):
+        totp.parse_key("otpauth-migration://offline?data=%%%")
