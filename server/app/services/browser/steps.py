@@ -34,6 +34,8 @@ def describe(step: dict) -> str:
         return f"Centang {name}"
     if action == "read":
         return f"Baca {step['label'] or name}"
+    if action == "hover":
+        return f"Arahkan kursor ke {name}"
     if (step.get("target") or {}).get("role") == "link":
         return f"Buka tautan {name}"
     return f"Tekan tombol {name}"

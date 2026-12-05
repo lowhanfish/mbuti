@@ -43,6 +43,9 @@ class MockApp:
         self.captcha = False
         # Badge reCAPTCHA v3: hanya menilai di latar, tidak meminta apa pun
         self.captcha_badge = False
+        # Halaman depan seperti ASN Digital: tombol Login (div biasa) baru tampil saat kursor
+        # berada di atas bagian utama, dan ada tautan ke situs lain
+        self.hover_gate = False
         self.reject = False
         # Tombol biasa yang diam-diam mengirim data
         self.hidden_write = False
@@ -143,6 +146,18 @@ class _Handler(BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length") or 0)
         return {k: v[0] for k, v in parse_qs(self.rfile.read(size).decode()).items()}
 
+    def _hover_landing(self) -> str:
+        return _page(
+            "Beranda Publik",
+            """<style>.tombol{opacity:0;display:inline-block;padding:24px}
+            .utama:hover .tombol{opacity:1;cursor:pointer}</style>
+            <div class="utama"><p>Selamat datang di aplikasi tiruan</p>
+            <div class="tombol" id="lg"><span>Login</span></div></div>
+            <a href="http://majalah.invalid/edisi">Majalah Digital</a>
+            <script>document.getElementById("lg").addEventListener("click",
+              () => { location.href = "/masuk?form=1"; });</script>""",
+        )
+
     def _login_page(self, error: str = "") -> str:
         alert = f'<p role="alert">{error}</p>' if error else ""
         captcha = (
@@ -181,7 +196,11 @@ class _Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         state = self.app.sessions.get(self._token())
         if path in ("/", "/masuk"):
-            return self._go("/beranda") if state else self._send(self._login_page())
+            if state:
+                return self._go("/beranda")
+            if self.app.hover_gate and "form" not in urlsplit(self.path).query:
+                return self._send(self._hover_landing())
+            return self._send(self._login_page())
         if path == "/kode":
             return self._send(self._code_page())
         if not state:

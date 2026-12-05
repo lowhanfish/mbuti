@@ -350,6 +350,15 @@ class Session:
         await self._act(self.locate(element).check(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.pause()
 
+    async def hover(self, element: dict | None, text: str = "") -> None:
+        """Arahkan kursor; menu yang baru tampil saat kursor di atasnya ikut muncul."""
+        if element is not None:
+            locator = self.locate(element)
+        else:
+            locator = self.page.get_by_text(text).filter(visible=True).first
+        await self._act(locator.hover(timeout=settings.BROWSER_TIMEOUT_MS))
+        await self.pause()
+
     async def click(self, element: dict) -> None:
         await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.settle()

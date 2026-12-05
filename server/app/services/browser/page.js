@@ -101,11 +101,11 @@
   document.querySelectorAll("a[target], form[target]").forEach((el) => el.removeAttribute("target"));
 
   let ref = 0;
-  const describe = (el) => {
+  const describe = (el, forced) => {
     ref += 1;
     el.setAttribute("data-mbuti-ref", String(ref));
     const tag = el.tagName.toLowerCase();
-    const role = roleOf(el);
+    const role = forced || roleOf(el);
     const type = (el.getAttribute("type") || "").toLowerCase();
     const secret = el.getAttribute("data-mbuti-secret") || "";
     const info = { ref, tag, role, type, name: nameOf(el, role), selector: selectorOf(el), secret };
@@ -121,7 +121,29 @@
 
   const query =
     "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=menuitem], [role=tab], [onclick]";
-  const elements = [...new Set(document.querySelectorAll(query))].filter(visible).slice(0, LIMIT).map(describe);
+  const semantic = [...new Set(document.querySelectorAll(query))].filter(visible);
+  // Tombol buatan dari div/span (mis. menu yang muncul saat kursor di atasnya): kursornya
+  // berbentuk tangan, tulisannya pendek, dan tidak berada di dalam tombol atau tautan lain
+  const opaque = (el) => {
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      if (getComputedStyle(node).opacity === "0") return false;
+    }
+    return true;
+  };
+  const pointer = [...document.querySelectorAll("div, span, li, img, svg")].filter((el) => {
+    if (el.closest(query) || !visible(el) || getComputedStyle(el).cursor !== "pointer") return false;
+    const text = clean(el.innerText || el.getAttribute("aria-label") || el.getAttribute("alt"), 200);
+    if (!text || text.length > 60) return false;
+    // Hanya elemen terluar dengan tulisan itu
+    const parent = el.parentElement;
+    if (parent && clean(parent.innerText, 200) === text && getComputedStyle(parent).cursor === "pointer") return false;
+    return opaque(el);
+  });
+  // Pembungkus beberapa tombol bukan tombol
+  const buttons = pointer.filter((el) => !pointer.some((other) => other !== el && el.contains(other)));
+  const elements = [...semantic.map((el) => [el]), ...buttons.map((el) => [el, "button"])]
+    .slice(0, LIMIT)
+    .map(([el, forced]) => describe(el, forced));
   const readables = [...document.querySelectorAll(
     "main, h1, h2, h3, table, dl, output, ul[id], ol[id], [role=main], [role=list], [role=table], [role=grid], [role=tabpanel], [role=status], [role=alert]"
   )]

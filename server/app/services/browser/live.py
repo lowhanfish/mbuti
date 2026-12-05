@@ -37,7 +37,7 @@ MAX_HISTORY = 60
 READ_LIMIT = 2000
 # Potongan hasil baca yang diulangkan kepada model agar bisa menyusun jawaban
 RECALL_LIMIT = 800
-ACTIONS = ("fill", "select", "check", "click", "read", "ask", "done", "fail")
+ACTIONS = ("fill", "select", "check", "click", "hover", "read", "ask", "done", "fail")
 
 # Jawaban atas pertanyaan tentang fungsi tombol
 BUTTON_CHOICES = (
@@ -100,6 +100,9 @@ Pilih TEPAT SATU tindakan per jawaban, memakai nomor elemen pada halaman sekaran
 Tindakan:
 - fill: isi kolom teks. select: pilih satu pilihan. check: centang kotak atau pilih tombol radio.
   click: tekan tombol atau tautan.
+- hover: arahkan kursor tanpa menekan, untuk memunculkan menu atau tombol yang baru tampil saat
+  kursor di atasnya. Pakai element, atau text = tulisan yang terlihat di layar bila bagian itu
+  tidak bernomor. Tidak mengubah data.
 - read: baca bagian halaman yang menjawab perintah (text = nama datanya). Daftar yang tidak
   berbentuk tabel dibaca lewat bagian utama halaman (main).
 - ask: bertanya kepada pemilik (question = pertanyaannya, wajib). choices = nomor elemen yang
@@ -119,6 +122,9 @@ Sumber nilai untuk fill dan select:
 
 Aturan:
 - Masuk dulu bila halaman meminta, lalu kerjakan perintah secepatnya tanpa menjelajah hal lain.
+- Jangan membuka tautan unduhan, panduan, majalah, berita, atau situs lain kecuali perintah
+  memintanya. Bila tombol yang dicari (mis. Login atau Masuk) belum terlihat, coba hover pada
+  bagian utama halaman (logo, judul, atau gambar besar) lalu lihat lagi.
 - Bahan dari langkah lain hanya pelengkap. Bila bahan menyebut aturan atau data tidak ditemukan
   di dokumen, itu bukan alasan berhenti atau bertanya: carilah di aplikasi ini. fail dan ask
   karena tidak menemukan jalan hanya sesudah Anda mencoba di aplikasi.
@@ -264,6 +270,16 @@ def shortcut(actions: list[dict], command: str) -> list[dict]:
             break
         kept.append(step)
     return kept
+
+
+def _hover_on_text(text: str) -> dict:
+    """Bagian halaman tanpa nomor elemen: kursor diarahkan ke tulisannya."""
+    target = {"role": "text", "name": text, "selector": "", "tag": ""}
+    return new_step("hover", None, text=text, target=target)
+
+
+def _text_hover(step: dict) -> bool:
+    return step["action"] == "hover" and (step.get("target") or {}).get("role") == "text"
 
 
 def _question(answer: dict) -> str:
@@ -686,6 +702,11 @@ class Work:
             session.gate.reset()
             await session.check(element)
             return new_step("check", element), ""
+        if action == "hover":
+            session.gate.reset()
+            await session.hover(element)
+            session.check_page()
+            return new_step("hover", element), ""
         if action == "read":
             try:
                 found = await session.locate(element).inner_text(
@@ -709,6 +730,8 @@ class Work:
             await getattr(session, step["action"])(element, step["text"])
         elif step["action"] == "check":
             await session.check(element)
+        elif step["action"] == "hover":
+            await session.hover(element)
         elif step["login"]:
             return await _login_only(session, element) and await session.login_click(element)
         elif step["permit"]:
@@ -733,6 +756,13 @@ class Work:
             observation = await session.observe()
             if observation["captcha"]:
                 raise Stop(CAPTCHA)
+            if _text_hover(step):
+                try:
+                    await session.hover(None, step["text"])
+                except Refused:
+                    break
+                done.append(step)
+                continue
             element = match_element(observation, step["target"])
             if element is None:
                 # Sesi tersimpan masih berlaku: langkah masuk tidak diperlukan
@@ -802,6 +832,15 @@ class Work:
         while memory["path_pos"] < len(path):
             await session.hooks.checkpoint()
             step = path[memory["path_pos"]]
+            if _text_hover(step):
+                try:
+                    await session.hover(None, step["text"])
+                except Refused:
+                    await self.leave_path(step)
+                    return None
+                memory["path_pos"] += 1
+                await self.finish_step(step)
+                continue
             element, observation = await find_target(session, step)
             if element is None:
                 # Sesi tersimpan masih berlaku: langkah masuk tidak diperlukan
@@ -941,9 +980,16 @@ class Work:
                 element = known.get(answer.get("element"))
                 if element is not None:
                     element = match_element(current, element, reading=action == "read")
-                if element is None:
+                text = " ".join(str(answer.get("text") or "").split())[:80]
+                if element is None and action == "hover" and text:
+                    session.gate.reset()
+                    await session.hover(None, text)
+                    session.check_page()
+                    step, found = _hover_on_text(session.redact(text)), ""
+                elif element is None:
                     raise Refused("Nomor elemen tidak ada di halaman.")
-                step, found = await self.execute(answer, element, current)
+                else:
+                    step, found = await self.execute(answer, element, current)
             except Refused as exc:
                 reason = session.redact(str(exc))
                 memory["history"].append(f"- DITOLAK: {reason}")

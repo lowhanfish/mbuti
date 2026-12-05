@@ -74,6 +74,8 @@ class ScriptedModel:
             # `name` = pertanyaan, `source` = nama elemen pilihan, `value` = topik
             picked = [self._ref(item, user) for item in source or []]
             return {"action": "ask", "question": name, "choices": picked, "topic": value or "data"}
+        if action == "hover-text":
+            return {"action": "hover", "text": name}
         if action == "read-first":
             # Bagian yang namanya berubah menurut isi dicari lewat jenisnya
             found = re.search(rf"^\[(\d+)\] {name} ", user, re.MULTILINE)
