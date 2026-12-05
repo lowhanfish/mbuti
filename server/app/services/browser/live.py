@@ -116,7 +116,9 @@ Tindakan:
 Sumber nilai untuk fill dan select:
 - source "secret": key "username", "password", "totp" (kode dari aplikasi authenticator), atau
   "otp" (kode yang dikirim lewat SMS atau email). Hanya untuk masuk. Program yang mengisinya;
-  Anda tidak pernah melihat nilainya. Pakai "totp" hanya bila rahasia itu tersedia.
+  Anda tidak pernah melihat nilainya. Pakai "totp" hanya bila rahasia itu tersedia. Kolom
+  "One-time code", "Kode OTP", atau "Authenticator code" tanpa keterangan dikirim lewat SMS atau
+  email berarti "totp" bila tersedia.
 - source "text": nilai yang berasal dari perintah, jawaban pemilik, atau bahan yang diberikan.
   Jangan mengarang nilai.
 

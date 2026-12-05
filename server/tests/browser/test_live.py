@@ -134,6 +134,19 @@ async def test_secrets_are_only_for_logging_in(app):
     assert live.READ_FIRST in model.prompts[-1] and outcome.outputs == []
 
 
+async def test_an_unlabelled_one_time_code_uses_the_authenticator_key(app):
+    """Seperti SSO BKN: kolom kode tanpa keterangan SMS diisi dari kunci brankas, tanpa bertanya."""
+    app.second_step = "totp"
+    hooks = FakeHooks()
+    model = ScriptedModel(
+        *LOGIN, ("fill", "Kode verifikasi", "secret", "otp"), ("click", "Verifikasi"), *DONE
+    )
+    async with open_session(credentials(app, totp=True), hooks, captures=True) as browser:
+        outcome = await live.work(browser, model, COMMAND, "", [])
+    assert outcome.status == "succeeded" and hooks.asked_otp == 0
+    assert any(app.sessions.values())
+
+
 async def test_asks_the_owner_for_otp_and_for_directions_when_stuck(app):
     app.second_step = "sms"
     hooks = FakeHooks(otp=SMS_CODE)

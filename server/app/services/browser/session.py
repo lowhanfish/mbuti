@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import io
 import os
+import re
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -49,6 +50,8 @@ CAPTCHA = (
 )
 PAYMENT = "Pembayaran dan transfer tidak didukung. Putaran dihentikan."
 OUTSIDE = "Halaman di luar alamat yang terdaftar di brankas tidak dibuka."
+# Tanda kode dikirim (SMS, email, WhatsApp), bukan dari aplikasi authenticator
+SENT_CODE = re.compile(r"dikirim|terkirim|\bsent\b|\bsms\b|e-?mail|whats ?app", re.IGNORECASE)
 
 
 def outside(origin: str | None) -> str:
@@ -370,6 +373,15 @@ class Session:
             return self.creds.username
         if key == "password":
             return self.creds.password
+        if key == "otp" and self.creds.totp is not None:
+            # Kolom "One-time code" pada akun yang punya kunci authenticator hampir selalu meminta
+            # kode authenticator. Pemilik hanya ditanya bila halaman menyebut kode yang dikirim.
+            try:
+                text = await self.page.inner_text("body", timeout=settings.BROWSER_TIMEOUT_MS)
+            except PlaywrightError:
+                text = ""
+            if not SENT_CODE.search(text):
+                key = "totp"
         if key == "totp":
             if self.creds.totp is None:
                 raise Refused("Akun ini tidak punya kunci authenticator.")
