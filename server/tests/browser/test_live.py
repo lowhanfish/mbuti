@@ -290,11 +290,13 @@ async def test_a_passive_recaptcha_badge_is_not_a_captcha(app):
 async def test_a_button_that_appears_on_hover_is_found(app):
     """Seperti ASN Digital: Login berupa div yang baru tampil saat kursor di bagian utama."""
     app.hover_gate = True
-    script = (("hover-text", "Selamat datang"), ("click", "Login"), *LOGIN, *DONE)
+    script = (("hover-text", "Selamat datang"), ("click-name", "Login"), *LOGIN, *DONE)
     outcome, model, hooks = await command(app, script)
     assert outcome.status == "succeeded" and app.login_attempts == 1, outcome
     # Sebelum kursor diarahkan, tombol Login belum terlihat oleh model
     assert '"Login"' not in model.prompts[0] and '"Login"' in model.prompts[1]
+    # Tombol yang baru muncul disebut, agar model tidak mengarahkan kursor lagi
+    assert 'muncul: "Login"' in model.prompts[1]
     assert "Arahkan kursor ke Selamat datang" in [e[0] for e in hooks.events]
 
 

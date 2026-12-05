@@ -288,6 +288,13 @@ def _hover_on_text(text: str) -> dict:
     return new_step("hover", None, text=text, target=target)
 
 
+def _appeared(before: dict, after: dict) -> str:
+    """Nama elemen yang baru tampil sesudah kursor diarahkan."""
+    seen = {normal(e["name"]) for e in before["elements"]}
+    names = [e["name"] for e in after["elements"] if e["name"] and normal(e["name"]) not in seen]
+    return ", ".join(f'"{_clean(name)}"' for name in dict.fromkeys(names))[:300]
+
+
 def _text_hover(step: dict) -> bool:
     return step["action"] == "hover" and (step.get("target") or {}).get("role") == "text"
 
@@ -424,6 +431,11 @@ class Work:
                 del memory["outputs"][:-MAX_OUTPUTS]
             recall = _clean(found[:RECALL_LIMIT])
             memory["history"].append(f'- {line} (sudah terbaca: "{recall}")')
+        elif step["action"] == "hover" and found:
+            # Tanpa ini model mengira menunya belum muncul dan mengarahkan kursor lagi
+            memory["history"].append(
+                f"- {line}; muncul: {found}. Pilih dari situ, tidak perlu hover lagi."
+            )
         elif step["source"] == "text":
             memory["history"].append(f'- {line} dengan "{_clean(step["text"])}"')
         else:
@@ -997,15 +1009,23 @@ class Work:
                 if element is not None:
                     element = match_element(current, element, reading=action == "read")
                 text = " ".join(str(answer.get("text") or "").split())[:80]
+                if element is None and action == "click" and text:
+                    # Nomornya terlewat atau keliru, tetapi namanya menunjuk satu tombol
+                    same = [e for e in current["elements"] if normal(e["name"]) == normal(text)]
+                    element = same[0] if len(same) == 1 else None
                 if element is None and action == "hover" and text:
                     session.gate.reset()
                     await session.hover(None, text)
                     session.check_page()
                     step, found = _hover_on_text(session.redact(text)), ""
                 elif element is None:
-                    raise Refused("Nomor elemen tidak ada di halaman.")
+                    raise Refused(
+                        "Nomor elemen tidak ada di halaman; pilih nomor dari daftar Elemen."
+                    )
                 else:
                     step, found = await self.execute(answer, element, current)
+                if step is not None and not isinstance(step, Outcome) and step["action"] == "hover":
+                    found = session.redact(_appeared(current, await session.observe()))
             except Refused as exc:
                 reason = session.redact(str(exc))
                 memory["history"].append(f"- DITOLAK: {reason}")
