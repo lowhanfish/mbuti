@@ -134,11 +134,20 @@
       return { ref, tag, role: el.getAttribute("role") || tag, name: clean(el.innerText, 80), selector: selectorOf(el) };
     });
 
+  // reCAPTCHA v3 / tak terlihat hanya menilai di latar; badge-nya bukan teka-teki yang harus
+  // dikerjakan. Tantangannya, bila muncul, berupa iframe "bframe" yang tetap terdeteksi.
+  const passive = (el) =>
+    !!el.closest(".grecaptcha-badge") ||
+    el.getAttribute("data-size") === "invisible" ||
+    (el.tagName === "IFRAME" && /[?&]size=invisible\b/.test(el.getAttribute("src") || ""));
+
   const captcha = [
     ...document.querySelectorAll(
       'iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="challenges.cloudflare.com"], .g-recaptcha, .h-captcha, .cf-turnstile, [data-sitekey], input[name*="captcha" i], img[src*="captcha" i], [id*="captcha" i], [class*="captcha" i]'
     ),
-  ].some(visible);
+  ]
+    .filter((el) => !passive(el))
+    .some(visible);
 
   return {
     url: location.origin + location.pathname,

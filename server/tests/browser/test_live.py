@@ -267,6 +267,13 @@ async def test_captcha_is_not_passed(app):
     assert app.login_attempts == 0
 
 
+async def test_a_passive_recaptcha_badge_is_not_a_captcha(app):
+    """reCAPTCHA v3 (badge di pojok) tidak meminta apa pun; masuk tetap dilanjutkan."""
+    app.captcha_badge = True
+    outcome, _, _ = await command(app, (*LOGIN, *DONE))
+    assert outcome.status == "succeeded" and app.login_attempts == 1
+
+
 async def test_password_only_goes_into_a_password_field(app):
     script = (("fill", "Username", "secret", "password"), *DONE)
     outcome, model, _ = await command(app, script)

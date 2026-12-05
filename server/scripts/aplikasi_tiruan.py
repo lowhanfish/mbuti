@@ -41,6 +41,8 @@ class MockApp:
         # "", "totp", atau "sms"
         self.second_step = ""
         self.captcha = False
+        # Badge reCAPTCHA v3: hanya menilai di latar, tidak meminta apa pun
+        self.captcha_badge = False
         self.reject = False
         # Tombol biasa yang diam-diam mengirim data
         self.hidden_write = False
@@ -148,6 +150,12 @@ class _Handler(BaseHTTPRequestHandler):
             if self.app.captcha
             else ""
         )
+        if self.app.captcha_badge:
+            captcha += (
+                '<div class="grecaptcha-badge" style="width:256px;height:60px">'
+                '<div class="grecaptcha-logo"><iframe title="reCAPTCHA" style="width:256px;'
+                'height:60px" src="about:blank?k=uji&amp;size=invisible"></iframe></div></div>'
+            )
         return _page(
             "Masuk",
             f"""{alert}<form method="post" action="/masuk">
