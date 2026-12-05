@@ -430,6 +430,25 @@ async def test_only_login_token_requests_pass_the_gate(app, grant, ready):
     assert app.token_grants == ([grant] if ready else [])
 
 
+@pytest.mark.parametrize(
+    ("body", "result"),
+    [
+        ('{"refresh_token": "abc"}', "Halaman siap"),
+        ('{"refresh_token": "abc", "nama": "Budi"}', "Anda dikeluarkan"),
+    ],
+)
+async def test_an_app_session_refresh_passes_only_with_a_bare_token(app, body, result):
+    """Seperti ASN Digital: sesudah masuk, sesi aplikasi diperbarui lewat PUT /api/refresh."""
+    from urllib.parse import quote
+
+    async with open_session(credentials(app), FakeHooks()) as browser:
+        await browser.page.goto(f"{app.url}/sso?refresh={quote(body)}")
+        await asyncio.sleep(1)
+        assert await browser.page.inner_text("#isi") == result
+    # Isi yang membawa data lain tidak pernah sampai ke aplikasi
+    assert app.refreshes == ([body] if result == "Halaman siap" else [])
+
+
 async def test_pages_outside_the_registered_address_are_not_opened(app):
     with MockApp() as other:
         async with open_session(credentials(app), FakeHooks()) as browser:

@@ -10,6 +10,7 @@ Akun uji ada di `USERNAME` dan `PASSWORD` di bawah; nilai itu hanya berlaku di a
 
 import argparse
 import html
+import json
 import secrets
 import threading
 import time
@@ -50,6 +51,8 @@ class MockApp:
         self.hover_delay_ms = 0
         # grant_type permintaan token SSO yang sampai (halaman /sso)
         self.token_grants: list[str] = []
+        # Isi perpanjangan sesi aplikasi yang sampai (PUT /api/refresh)
+        self.refreshes: list[str] = []
         self.reject = False
         # Tombol biasa yang diam-diam mengirim data
         self.hidden_write = False
@@ -211,16 +214,25 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/kode":
             return self._send(self._code_page())
         if path == "/sso":
-            # Seperti aplikasi Keycloak: halaman baru tampil sesudah tokennya diperpanjang
-            grant = parse_qs(urlsplit(self.path).query).get("grant", ["refresh_token"])[0]
+            # Seperti ASN Digital: token SSO diperpanjang, lalu sesi aplikasi diperbarui lewat
+            # PUT /api/refresh; halaman baru tampil sesudah keduanya berhasil
+            query = parse_qs(urlsplit(self.path).query)
+            grant = query.get("grant", ["refresh_token"])[0]
+            refresh = query.get("refresh", [None])[0]
             return self._send(
                 _page(
                     "Aplikasi SSO",
-                    '<p id="isi">Memuat...</p><script>fetch("/realms/uji/protocol/'
-                    'openid-connect/token", {method: "POST", headers: {"Content-Type": '
-                    '"application/x-www-form-urlencoded"}, body: "grant_type=' + grant + '"})'
-                    '.then(r => { if (r.ok) document.getElementById("isi").textContent = '
-                    '"Halaman siap"; }).catch(() => null);</script>',
+                    '<p id="isi">Memuat...</p><script>'
+                    f"const refresh = {html.escape(json.dumps(refresh), quote=False)};"
+                    'const isi = t => { document.getElementById("isi").textContent = t; };'
+                    'fetch("/realms/uji/protocol/openid-connect/token", {method: "POST", '
+                    'headers: {"Content-Type": "application/x-www-form-urlencoded"}, '
+                    f'body: "grant_type={html.escape(grant)}"}})'
+                    ".then(r => { if (!r.ok) return; if (refresh === null) return isi("
+                    '"Halaman siap"); return fetch("/api/refresh", {method: "PUT", headers: '
+                    '{"Content-Type": "application/json"}, body: refresh}).then(x => isi('
+                    'x.ok ? "Halaman siap" : "Anda dikeluarkan")); })'
+                    '.catch(() => isi("Anda dikeluarkan"));</script>',
                 )
             )
         if not state:
@@ -330,6 +342,13 @@ class _Handler(BaseHTTPRequestHandler):
             <label><input type="checkbox" name="benar"> Data sudah benar</label>
             {extra}<button type="submit">{button}</button></form>""",
         )
+
+    def do_PUT(self) -> None:
+        if urlsplit(self.path).path == "/api/refresh":
+            size = int(self.headers.get("Content-Length") or 0)
+            self.app.refreshes.append(self.rfile.read(size).decode())
+            return self._send("{}")
+        return self._send(_page("Tidak ada", ""), 404)
 
     def do_POST(self) -> None:
         path = urlsplit(self.path).path

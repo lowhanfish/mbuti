@@ -6,13 +6,15 @@ lewat perantara lokal yang menyelesaikan nama host, menolak alamat jaringan inte
 menyambung ke alamat yang sudah diperiksa, sehingga DNS tidak bisa ditukar di tengah jalan.
 
 `RequestGate`: hanya mengizinkan permintaan yang mengubah data saat masuk atau pada langkah
-yang disetujui, dan menolak halaman di luar alamat terdaftar. Perpanjangan token login (SSO)
-selalu diteruskan: tanpa itu aplikasi dengan sesi tersimpan macet di layar pemuatnya.
+yang disetujui, dan menolak halaman di luar alamat terdaftar. Pesan login otomatis (token SSO
+dan perpanjangan sesi aplikasi) selalu diteruskan: tanpa itu aplikasi dengan sesi tersimpan
+macet di layar pemuatnya atau langsung mengeluarkan pengguna sesudah masuk.
 """
 
 import asyncio
 import contextlib
 import ipaddress
+import json
 import re
 import socket
 from collections.abc import Iterator
@@ -28,6 +30,11 @@ READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 TOKEN_PATH = re.compile(r"/(openid-connect|oauth2?)/token$")
 # Hanya perpanjangan dan penukaran token login; bukan pendaftaran atau pencabutan
 TOKEN_GRANTS = {"refresh_token", "authorization_code"}
+# Perpanjangan sesi milik aplikasi, mis. ASN Digital PUT /api/refresh {"refresh_token": ...}
+REFRESH_PATH = re.compile(r"/(refresh|refresh[-_]?token|token/refresh)/?$", re.IGNORECASE)
+# Isi yang boleh ada: hanya tanda login, tanpa data lain
+SESSION_FIELDS = {"refresh_token", "refreshtoken", "token", "grant_type", "client_id"}
+TOKEN_FIELDS = {"refresh_token", "refreshtoken", "token"}
 BUFFER = 65536
 HEADER_LIMIT = 65536
 CONNECT_SECONDS = 5
@@ -201,16 +208,43 @@ async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> N
     writer.close()
 
 
-def is_token_request(request) -> bool:
-    """Permintaan token login: menjaga sesi, tidak mengubah data aplikasi."""
-    if request.method.upper() != "POST" or not TOKEN_PATH.search(urlsplit(request.url).path):
+def _fields(body: str) -> dict[str, str] | None:
+    """Kolom isi berbentuk JSON datar atau formulir; None bila bentuknya lain."""
+    try:
+        found = json.loads(body)
+    except ValueError:
+        pairs = parse_qs(body, keep_blank_values=True)
+        if not pairs or any(len(values) != 1 for values in pairs.values()):
+            return None
+        return {key: values[0] for key, values in pairs.items()}
+    if not isinstance(found, dict) or not all(isinstance(v, str) for v in found.values()):
+        return None
+    return found
+
+
+def is_login_request(request) -> bool:
+    """
+    Pesan login otomatis yang menjaga sesi dan tidak mengubah data aplikasi: penukaran token
+    SSO, atau perpanjangan sesi yang isinya hanya tanda login.
+    """
+    method = request.method.upper()
+    path = urlsplit(request.url).path
+    token_path = method == "POST" and TOKEN_PATH.search(path)
+    refresh_path = method in ("POST", "PUT", "PATCH") and REFRESH_PATH.search(path)
+    if not (token_path or refresh_path):
         return False
     try:
         body = request.post_data or ""
     except (PlaywrightError, UnicodeDecodeError):
         return False
-    grants = parse_qs(body).get("grant_type", [])
-    return len(grants) == 1 and grants[0] in TOKEN_GRANTS
+    fields = _fields(body)
+    if not fields:
+        return False
+    grant = fields.get("grant_type")
+    if token_path:
+        return grant in TOKEN_GRANTS
+    keys = {key.lower() for key in fields}
+    return keys <= SESSION_FIELDS and bool(keys & TOKEN_FIELDS) and grant in (None, "refresh_token")
 
 
 def _is_top_level(request) -> bool:
@@ -258,7 +292,7 @@ class RequestGate:
                 await route.abort()
                 return
         if request.method.upper() not in READ_METHODS:
-            if registered and is_token_request(request):
+            if registered and is_login_request(request):
                 await route.continue_()
                 return
             if not (self._permitted and registered):

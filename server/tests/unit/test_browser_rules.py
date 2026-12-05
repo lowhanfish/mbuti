@@ -9,8 +9,8 @@ from app.services.browser.network import (
     RequestGate,
     allowed,
     connect_first,
+    is_login_request,
     is_public,
-    is_token_request,
     local_targets,
     request_origin,
     resolve,
@@ -133,7 +133,7 @@ def test_request_origin(url, origin):
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "body", "token"),
+    ("method", "path", "body", "login"),
     [
         ("POST", "/auth/realms/x/protocol/openid-connect/token", "grant_type=refresh_token", True),
         ("POST", "/oauth/token", "grant_type=authorization_code&code=1", True),
@@ -143,10 +143,22 @@ def test_request_origin(url, origin):
         ("POST", "/api/token", "grant_type=refresh_token", False),
         ("POST", "/oauth/token/hapus", "grant_type=refresh_token", False),
         ("PUT", "/oauth/token", "grant_type=refresh_token", False),
+        # Perpanjangan sesi milik aplikasi (ASN Digital)
+        ("PUT", "/api/refresh", '{"refresh_token": "abc"}', True),
+        ("POST", "/auth/refresh-token", '{"refreshToken": "abc"}', True),
+        ("POST", "/api/token/refresh", "refresh_token=abc", True),
+        ("PUT", "/api/refresh", '{"refresh_token": "abc", "nama": "Budi"}', False),
+        ("PUT", "/api/refresh", '{"client_id": "portal"}', False),
+        ("PUT", "/api/refresh", '{"refresh_token": "abc", "grant_type": "password"}', False),
+        ("PUT", "/api/refresh", '{"refresh_token": {"isi": 1}}', False),
+        ("PUT", "/api/refresh", "", False),
+        ("DELETE", "/api/refresh", '{"refresh_token": "abc"}', False),
+        ("PUT", "/api/data/refresh-cache", '{"refresh_token": "abc"}', False),
+        ("POST", "/api/pegawai", '{"refresh_token": "abc"}', False),
     ],
 )
-def test_only_login_token_requests_are_token_requests(method, path, body, token):
+def test_only_login_requests_pass_as_login(method, path, body, login):
     request = type(
         "Request", (), {"method": method, "url": f"https://sso.contoh.id{path}", "post_data": body}
     )()
-    assert is_token_request(request) is token
+    assert is_login_request(request) is login
