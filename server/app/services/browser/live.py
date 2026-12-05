@@ -32,6 +32,10 @@ from app.services.browser.steps import describe, name_of, new_step
 
 # Tindakan yang ditolak berturut-turut sebelum putaran dianggap buntu
 MAX_ERRORS = 6
+# Model terkuat dipakai sekian langkah sesudah role tersendat
+STRONG_STEPS = 3
+MAX_DECISIONS = 80
+MAX_OPENED = 100
 MAX_REPEATS = 3
 MAX_OUTPUTS = 10
 MAX_QUESTIONS = 8
@@ -231,18 +235,27 @@ def new_memory() -> dict:
         # Semua tindakan yang berhasil, bahan jalan pintas; tidak disimpan bila `savable` salah
         "actions": [],
         "savable": True,
+        # Nama butir yang sudah ditekan, agar tidak dibuka lagi tanpa sengaja
+        "opened": [],
+        # Pilihan model tiap langkah, untuk menelusuri sebab putaran yang buntu
+        "decisions": [],
+        # Sisa langkah yang memakai model terkuat (sesudah diingatkan atau ditolak berulang)
+        "strong_left": 0,
     }
 
 
-Ask = Callable[[str, str, dict], Awaitable[dict]]
+# (system, user, schema, strong=False): strong meminta model terkuat
+Ask = Callable[..., Awaitable[dict]]
 
 
 def _clean(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›")
 
 
-def element_line(session: Session, item: dict) -> str:
+def element_line(session: Session, item: dict, opened: frozenset[str] = frozenset()) -> str:
     parts = [f'[{item["ref"]}] {item["role"]} "{item["name"]}"']
+    if normal(item["name"]) in opened:
+        parts.append("(sudah dibuka)")
     if item.get("type") and item["type"] not in ("text",):
         parts.append(f"type={item['type']}")
     if item.get("secret"):
@@ -367,6 +380,7 @@ def user_prompt(
     manual: list[str],
     notes: list[str],
     history: list[str],
+    opened: frozenset[str] = frozenset(),
 ) -> str:
     available = ["username", "password"] + (["totp"] if session.creds.totp else []) + ["otp"]
     lines = [f"Perintah: {_clean(command)}"]
@@ -386,7 +400,7 @@ def user_prompt(
         f"Alamat: {session.redact(observation['url'])}",
         f"Judul: {session.redact(_clean(observation['title']))}",
         "Elemen:",
-        *[element_line(session, item) for item in observation["elements"]],
+        *[element_line(session, item, opened) for item in observation["elements"]],
         "Bagian yang bisa dibaca:",
         *[element_line(session, item) for item in observation["readables"]],
         "Teks halaman:",
@@ -1002,6 +1016,8 @@ class Work:
 
         while memory["calls"] < settings.BROWSER_LIVE_MAX_STEPS * (1 + memory["stuck"]):
             await hooks.checkpoint()
+            # Disimpan tiap langkah agar keadaannya bisa dilihat selagi putaran berjalan
+            await hooks.remember(memory)
             observation = await session.observe()
             if observation["captcha"]:
                 raise Stop(CAPTCHA)
@@ -1014,9 +1030,34 @@ class Work:
                 self.manual,
                 self.notes,
                 memory["history"],
+                frozenset(memory["opened"]),
             )
-            answer = await self.ask(SYSTEM, prompt, SCHEMA)
+            strong = memory["strong_left"] > 0 or errors >= 2
+            memory["strong_left"] = max(0, memory["strong_left"] - 1)
+            answer = await self.ask(SYSTEM, prompt, SCHEMA, strong=strong)
             memory["calls"] += 1
+            picked = next(
+                (
+                    item
+                    for item in [*observation["elements"], *observation["readables"]]
+                    if item["ref"] == answer.get("element")
+                ),
+                None,
+            )
+            memory["decisions"].append(
+                {
+                    "no": memory["calls"],
+                    "model": "kuat" if strong else "sedang",
+                    "action": str(answer.get("action") or ""),
+                    "element": answer.get("element"),
+                    "name": session.redact((picked or {}).get("name", ""))[:120],
+                    "text": session.redact(str(answer.get("text") or ""))[:120],
+                    "reason": session.redact(
+                        str(answer.get("reason") or answer.get("question") or "")
+                    )[:200],
+                }
+            )
+            del memory["decisions"][:-MAX_DECISIONS]
             await hooks.checkpoint()
             action = answer.get("action")
             if action == "fail" or action not in ACTIONS:
@@ -1121,6 +1162,7 @@ class Work:
                 if str(exc) in (NO_PAYMENT, SKIPPED, ALREADY_SENT):
                     await self.event(reason, "blocked")
                 errors += 1
+                memory["decisions"][-1]["refused"] = reason[:200]
                 if errors >= MAX_ERRORS:
                     return await self.stuck(f"{MAX_ERRORS} tindakan ditolak: {reason}")
                 continue
@@ -1144,8 +1186,14 @@ class Work:
             if seen[mark] == MAX_REPEATS:
                 # Diingatkan dulu agar mencoba cara lain; baru dihentikan bila tetap mengulang
                 memory["history"].append(f"- {REPEAT_WARNING}")
+                memory["strong_left"] = STRONG_STEPS
             if seen[mark] >= MAX_REPEATS + 2:
                 return await self.stuck(REPEATING)
+            if step["action"] == "click" and not step.get("login"):
+                name = normal(name_of(step))
+                if name and name not in memory["opened"]:
+                    memory["opened"].append(name)
+                    del memory["opened"][:-MAX_OPENED]
             await self.finish_step(step, found)
 
         return await self.stuck(EXHAUSTED)

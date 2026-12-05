@@ -55,6 +55,7 @@ class ScriptedModel:
     def __init__(self, *script: tuple):
         self.script = list(script)
         self.prompts: list[str] = []
+        self.strong: list[bool] = []
 
     @staticmethod
     def _ref(name: str, user: str) -> int:
@@ -62,8 +63,9 @@ class ScriptedModel:
         assert found, f"Elemen {name!r} tidak ada di halaman:\n{user}"
         return int(found.group(1))
 
-    async def __call__(self, system: str, user: str, schema: dict) -> dict:
+    async def __call__(self, system: str, user: str, schema: dict, strong: bool = False) -> dict:
         self.prompts.append(user)
+        self.strong.append(strong)
         if not self.script:
             return {"action": "done"}
         action, name, source, value = (*self.script.pop(0), "", "", "")[:4]

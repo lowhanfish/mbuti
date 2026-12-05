@@ -162,3 +162,16 @@ def test_only_login_requests_pass_as_login(method, path, body, login):
         "Request", (), {"method": method, "url": f"https://sso.contoh.id{path}", "post_data": body}
     )()
     assert is_login_request(request) is login
+
+
+def test_an_opened_item_is_marked_on_the_page():
+    from app.services.browser.live import element_line
+
+    class Plain:
+        def redact(self, text):
+            return text
+
+    item = {"ref": 4, "role": "button", "name": "S-2 Magister"}
+    marked = element_line(Plain(), item, frozenset({"s-2 magister"}))
+    assert marked == '[4] button "S-2 Magister" (sudah dibuka)'
+    assert element_line(Plain(), item) == '[4] button "S-2 Magister"'

@@ -319,7 +319,7 @@ class Usage:
 def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
     """Satu panggilan per tindakan; biayanya langsung masuk tugas dan langkahnya."""
 
-    async def ask(system: str, user: str, schema: dict) -> dict:
+    async def ask(system: str, user: str, schema: dict, strong: bool = False) -> dict:
         for attempt in range(MODEL_RETRIES):
             try:
                 async with sessions() as session:
@@ -335,8 +335,11 @@ def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
                         ),
                         job.agent_id,
                         llm,
-                        # Kerja di aplikasi butuh penalaran: model terkuat lebih dulu
-                        [models["thorough"], models["balanced"], models["fallback"]],
+                        # Model sedang cukup cepat untuk langkah biasa; yang terkuat dipakai
+                        # saat role tersendat (live.STRONG_STEPS)
+                        [models["thorough"], models["balanced"], models["fallback"]]
+                        if strong
+                        else [models["balanced"], models["fallback"]],
                         system,
                         user,
                         schema,

@@ -172,8 +172,13 @@ async def test_a_repeated_action_is_warned_then_asks_for_directions(app):
     script = (*LOGIN, *[("click", "Data Pegawai")] * 7)
     outcome, model, _ = await command(app, script)
     assert outcome.status == "waiting_answer" and "mengulang" in outcome.pending["question"]
-    # Sebelum dihentikan, role diingatkan untuk mencoba cara lain
-    assert any("PERINGATAN: tindakan terakhir sudah diulang" in p for p in model.prompts)
+    # Sebelum dihentikan, role diingatkan untuk mencoba cara lain, dengan model terkuat
+    warned = [i for i, p in enumerate(model.prompts) if "PERINGATAN: tindakan terakhir" in p]
+    assert warned and model.strong[warned[0]] and not model.strong[0]
+    # Butir yang sudah ditekan tercatat, dan pilihan model tercatat
+    assert outcome.memory["opened"] == ["data pegawai"]
+    decisions = outcome.memory["decisions"]
+    assert decisions[-1]["action"] == "click" and decisions[-1]["name"] == "Data Pegawai"
 
 
 @pytest.mark.parametrize(
