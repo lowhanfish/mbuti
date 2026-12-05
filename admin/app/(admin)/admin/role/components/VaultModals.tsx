@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, CodeInput, Input, Modal, Textarea, codeReady } from "../../../_components/ui";
 import { formatDateTime } from "../../kerja-aplikasi/components/RunParts";
+import QrKeyScanner from "./QrKeyScanner";
 import { useConfirmVaultAccount, useDeleteVaultAccount, useSaveVaultAccount, useSetVaultModes, useVaultAccessLog, useVaultCode } from "../hooks/vault";
 import { VAULT_MAX_OTHER_URLS, type VaultAccount, type VaultCode, type VaultMode } from "../vault-types";
 
@@ -88,8 +89,9 @@ export function VaultFormModal({ roleId, account, onClose }: { roleId: string; a
           disabled={removeTotp}
           onChange={(e) => setTotpKey(e.target.value)}
           placeholder={account?.has_totp ? "Sudah tersimpan" : "Opsional"}
-          helperText="Kunci huruf-angka atau alamat otpauth:// saat mengaktifkan OTP, atau teks otpauth-migration:// dari Transfer kode Google Authenticator (ekspor satu akun saja). Bukan kode 6 angka."
+          helperText="Pindai QR yang muncul saat mengaktifkan OTP (atau QR Transfer kode Google Authenticator, satu akun saja), atau tempel kunci huruf-angka. Bukan kode 6 angka."
         />
+        <QrKeyScanner onKey={setTotpKey} disabled={removeTotp} />
         {account?.has_totp && (
           <label className="flex items-center gap-2 text-sm text-muted cursor-pointer">
             <input type="checkbox" checked={removeTotp} onChange={(e) => setRemoveTotp(e.target.checked)} className="w-4 h-4 accent-[var(--color-brand)]" />

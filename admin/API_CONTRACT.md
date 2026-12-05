@@ -3008,7 +3008,9 @@ export interface VaultInput {
   username: string;      // 1–200
   password: string;      // wajib saat menambah; "" saat mengubah berarti tidak diganti; maks 500
   totp_key: string;      // opsional: base32, otpauth://totp/…, atau otpauth-migration://… (ekspor Google
-                         // Authenticator, tepat satu akun TOTP); "" berarti tidak diganti
+                         // Authenticator, tepat satu akun TOTP); "" berarti tidak diganti.
+                         // Formulir bisa mengisinya dari QR (kamera atau gambar) yang dibaca di
+                         // peramban; gambar dan video tidak pernah dikirim ke server.
   remove_totp: boolean;
   code: string;          // kode verifikasi dua langkah pengguna MBUTI
 }
