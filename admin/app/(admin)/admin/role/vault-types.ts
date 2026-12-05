@@ -15,15 +15,24 @@ export interface VaultAccount {
   /** Gagal masuk 2 kali: tidak dipakai sampai password diganti atau dikonfirmasi */
   login_failed: boolean;
   password_changed_at: string;
-  last_used_at: string | null;
+  /** Masuk ke aplikasi: `ask` minta izin dulu, `auto` langsung */
+  access_mode: VaultMode;
+  /** Kirim, simpan, hapus: `ask` minta persetujuan tiap tombol, `auto` langsung */
+  change_mode: VaultMode;
+  last_accessed_at: string | null;
   created_at: string;
   updated_at: string;
 }
+
+/** Bawaannya `ask`; hanya penanggung jawab yang menyimpan akun yang boleh memilih `auto` (PLANNING 0.17) */
+export type VaultMode = "ask" | "auto";
 
 export type VaultBlocker = "" | "viewer" | "no_responsible" | "not_responsible" | "two_factor_off";
 
 export interface VaultAccess {
   can_manage: boolean;
+  /** Pemilik, admin, atau penanggung jawab: melihat catatan akses dan mencabut pilihan otomatis */
+  can_view_log: boolean;
   /** Alasan brankas tidak bisa diubah; kosong bila bisa */
   blocker: VaultBlocker;
   responsible_name: string | null;
@@ -49,6 +58,25 @@ export interface VaultInput {
   code: string;
 }
 
+export interface VaultModesInput {
+  access_mode: VaultMode;
+  change_mode: VaultMode;
+  /** Wajib bila ada yang diubah ke `auto` */
+  code: string;
+}
+
+/** Satu kali role membuka akun ini untuk sebuah tugas */
+export interface VaultAccessEntry {
+  id: string;
+  created_at: string;
+  /** `ask`: diizinkan dulu oleh `approved_by_name`; `auto`: langsung */
+  mode: VaultMode;
+  task_id: string | null;
+  task_title: string;
+  requested_by_name: string | null;
+  approved_by_name: string | null;
+}
+
 export interface VaultCode {
   code: string;
   /** Detik sebelum kode berganti */
@@ -65,3 +93,5 @@ export const VAULT_BLOCKER_TEXT: Record<Exclude<VaultBlocker, "">, string> = {
   not_responsible: "Hanya penanggung jawab role yang dapat mengubah brankas.",
   two_factor_off: "Aktifkan verifikasi dua langkah di Akun Saya untuk mengubah brankas.",
 };
+
+export const VAULT_MODE_TEXT: Record<VaultMode, string> = { ask: "Tanya dulu", auto: "Otomatis" };

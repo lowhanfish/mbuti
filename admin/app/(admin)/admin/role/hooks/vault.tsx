@@ -5,7 +5,7 @@ import { fetchData } from "@/lib/api_secure";
 import { swallAlert } from "@/lib/show_swall";
 import { useUrlStore } from "@/store/useUrlStore";
 import type { ApiResponse } from "@/types/global";
-import type { VaultAccount, VaultCode, VaultInput, VaultResponse } from "../vault-types";
+import type { VaultAccessEntry, VaultAccount, VaultCode, VaultInput, VaultModesInput, VaultResponse } from "../vault-types";
 
 const QUERY_KEY = "brankas";
 
@@ -79,4 +79,24 @@ export const useVaultCode = (roleId: string) => {
     mutationFn: ({ id, code }: { id: string; code: string }) =>
       fetchData<ApiResponse<VaultCode>>(`${base}/${id}/kode`, { method: "POST", body: { code } }),
   });
+};
+
+export const useSetVaultModes = (roleId: string) => {
+  const base = useBase(roleId);
+  const changed = useChanged(roleId);
+  return useMutation({
+    gcTime: 0,
+    mutationFn: ({ id, ...body }: VaultModesInput & { id: string }) =>
+      fetchData<ApiResponse<VaultAccount>>(`${base}/${id}/pilihan`, { method: "POST", body }),
+    onSuccess: () => changed("pilihan akun disimpan"),
+  });
+};
+
+export const useVaultAccessLog = (roleId: string, accountId: string) => {
+  const base = useBase(roleId);
+  const { data, isLoading, isError, error } = useQuery({
+    queryFn: () => fetchData<ApiResponse<VaultAccessEntry[]>>(`${base}/${accountId}/akses`),
+    queryKey: [QUERY_KEY, roleId, "akses", accountId],
+  });
+  return { Entries: data?.data, isLoading, isError, error };
 };

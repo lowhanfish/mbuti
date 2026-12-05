@@ -5,14 +5,14 @@ import React, { useState } from "react";
 import { formatDate } from "@/utilities/labels";
 import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Skeleton } from "../../../../_components/ui";
 import { Icon } from "../../../../_components/admin-icons";
-import { VaultActionModal, VaultCodeModal, VaultFormModal } from "../../components/VaultModals";
+import { VaultAccessModal, VaultActionModal, VaultCodeModal, VaultFormModal, VaultModesModal } from "../../components/VaultModals";
 import { useResponseVault } from "../../hooks/vault";
 import type { ResponseInterface } from "../../types";
-import { VAULT_BLOCKER_TEXT, VAULT_MAX_ACCOUNTS, type VaultAccount } from "../../vault-types";
+import { VAULT_BLOCKER_TEXT, VAULT_MAX_ACCOUNTS, VAULT_MODE_TEXT, type VaultAccount } from "../../vault-types";
 
 type Dialog =
   | { kind: "form"; account: VaultAccount | null }
-  | { kind: "delete" | "confirm" | "code"; account: VaultAccount }
+  | { kind: "delete" | "confirm" | "code" | "modes" | "log"; account: VaultAccount }
   | null;
 
 export default function TabBrankas({ role }: { role: ResponseInterface }) {
@@ -21,6 +21,7 @@ export default function TabBrankas({ role }: { role: ResponseInterface }) {
   const close = () => setDialog(null);
   const accounts = Vault?.accounts ?? [];
   const canManage = Boolean(Vault?.access.can_manage);
+  const canViewLog = Boolean(Vault?.access.can_view_log);
   const blocker = Vault?.access.blocker;
 
   return (
@@ -79,9 +80,32 @@ export default function TabBrankas({ role }: { role: ResponseInterface }) {
                   {a.other_urls.length > 0 && <p className="text-[11px] text-faint break-all">Juga: {a.other_urls.join(", ")}</p>}
                   <p className="text-[11px] text-faint">
                     {a.username ? <>Username <strong className="text-muted">{a.username}</strong> · </> : null}
-                    Password diganti {formatDate(a.password_changed_at)}
+                    Password diganti {formatDate(a.password_changed_at)} ·{" "}
+                    {a.last_accessed_at ? `Terakhir diakses ${formatDate(a.last_accessed_at)}` : "Belum pernah diakses"}
                   </p>
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    <Badge variant={a.access_mode === "auto" ? "warning" : "neutral"} size="sm">
+                      Akses: {VAULT_MODE_TEXT[a.access_mode]}
+                    </Badge>
+                    <Badge variant={a.change_mode === "auto" ? "warning" : "neutral"} size="sm">
+                      Ubah data: {VAULT_MODE_TEXT[a.change_mode]}
+                    </Badge>
+                  </div>
                 </div>
+                {(canManage || canViewLog) && (
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    {canViewLog && (
+                      <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "log", account: a })}>
+                        Catatan akses
+                      </Button>
+                    )}
+                    {(canManage || a.access_mode === "auto" || a.change_mode === "auto") && (
+                      <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "modes", account: a })}>
+                        Pilihan
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {canManage && (
                   <div className="flex flex-wrap gap-2 shrink-0">
                     {a.locked || a.login_failed ? (
@@ -110,6 +134,8 @@ export default function TabBrankas({ role }: { role: ResponseInterface }) {
         <VaultActionModal roleId={role.id} account={dialog.account} action={dialog.kind} onClose={close} />
       )}
       {dialog?.kind === "code" && <VaultCodeModal roleId={role.id} account={dialog.account} onClose={close} />}
+      {dialog?.kind === "modes" && <VaultModesModal roleId={role.id} account={dialog.account} canManage={canManage} onClose={close} />}
+      {dialog?.kind === "log" && <VaultAccessModal roleId={role.id} account={dialog.account} onClose={close} />}
     </div>
   );
 }

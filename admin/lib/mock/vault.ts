@@ -1,3 +1,5 @@
+import type { VaultAccessEntry, VaultMode } from "@/app/(admin)/admin/role/vault-types";
+
 /** Brankas akun data contoh. Password tidak disimpan di peramban, hanya penandanya. */
 export interface MockVaultAccount {
   id: string;
@@ -12,7 +14,11 @@ export interface MockVaultAccount {
   /** Penanggung jawab saat akun disimpan atau dikonfirmasi */
   responsible_member_id: string;
   password_changed_at: string;
-  last_used_at: string | null;
+  access_mode: VaultMode;
+  change_mode: VaultMode;
+  last_accessed_at: string | null;
+  /** Terbaru di depan */
+  access_log: VaultAccessEntry[];
   created_at: string;
   updated_at: string;
 }

@@ -13,7 +13,7 @@ import { documentsForAgent, searchDocuments } from "./knowledge";
 import { findRelation } from "./lookup";
 import type { MockAgent, MockDatabase, MockRelation } from "./seed";
 import { modelOption, monthUsage, settingsOf } from "./settings";
-import { finishRun, logEvent, resumeLive, startLiveRun } from "./browser";
+import { finishRun, logEvent, recordAccess, resumeLive, startLiveRun } from "./browser";
 
 export interface MockTask {
   id: string;
@@ -669,13 +669,16 @@ export const decideApproval = (
   const follow = approval.follow_up;
   if (follow.type === "browser_run") {
     const run = db.browser_runs.find((r) => r.id === follow.run_id);
+    const access = run?.pending?.kind === "access";
     if (decision === "approved" && run) {
-      resumeLive(run, `Disetujui ${who}.`, at);
+      if (access) recordAccess(db, run, memberId, at);
+      resumeLive(run, access ? `Akses diizinkan ${who}.` : `Disetujui ${who}.`, at);
       task.status = "running";
     } else {
       if (run) {
-        logEvent(run, `Ditolak ${who}. Tidak ada yang dikirim.`, "blocked", at);
-        finishRun(run, "stopped", "Ditolak. Tidak ada yang dikirim.", at);
+        const message = access ? "Akses ke akun brankas ditolak." : "Ditolak. Tidak ada yang dikirim.";
+        logEvent(run, `${message} (${who})`, "blocked", at);
+        finishRun(run, "stopped", message, at);
       }
       halt(db, task, "failed", "Tugas ditolak dan dihentikan.", at);
     }

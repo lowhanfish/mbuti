@@ -17,9 +17,7 @@ ALGORITHMS = {"SHA1": hashlib.sha1, "SHA256": hashlib.sha256, "SHA512": hashlib.
 # 80 bit, batas terkecil yang lazim dipakai aplikasi
 MIN_SECRET_BYTES = 10
 MAX_SECRET_BYTES = 128
-BAD_KEY = (
-    "Kunci authenticator tidak dikenal. Tempel kunci huruf dan angka, atau alamat otpauth://."
-)
+BAD_KEY = "Kunci authenticator tidak dikenal. Tempel kunci huruf dan angka, atau alamat otpauth://."
 
 
 @dataclass(frozen=True)

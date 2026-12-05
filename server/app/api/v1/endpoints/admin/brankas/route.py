@@ -8,6 +8,8 @@ from app.api.v1.common import ApiResponse
 from app.api.v1.endpoints.admin.brankas import service
 from app.api.v1.endpoints.admin.brankas.schema import (
     CodeBody,
+    ModesBody,
+    VaultAccessEntry,
     VaultAccountItem,
     VaultCode,
     VaultData,
@@ -84,3 +86,25 @@ async def show_code(
 ) -> ApiResponse[VaultCode]:
     data = await service.show_code(session, member, role_id, account_id, body.code)
     return ApiResponse(data=data)
+
+
+@router.post("/{account_id}/pilihan", response_model=ApiResponse[VaultAccountItem])
+async def set_modes(
+    role_id: str,
+    account_id: str,
+    body: ModesBody,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[VaultAccountItem]:
+    data = await service.set_modes(session, member, role_id, account_id, body)
+    return ApiResponse(message="Pilihan akun disimpan.", data=data)
+
+
+@router.get("/{account_id}/akses", response_model=ApiResponse[list[VaultAccessEntry]])
+async def access_log(
+    role_id: str,
+    account_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> ApiResponse[list[VaultAccessEntry]]:
+    return ApiResponse(data=await service.access_log(session, member, role_id, account_id))

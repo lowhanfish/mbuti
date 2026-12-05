@@ -8,6 +8,7 @@ from app.models.agent import (
     AgentSkill,
     FlowHuman,
     FlowPosition,
+    SkillProposal,
     ToolRequest,
 )
 from app.models.akuntabilitas import (
@@ -23,7 +24,7 @@ from app.models.akuntabilitas import (
 from app.models.audit import AuditLog
 from app.models.auth import AuthToken, RefreshSession, User, UserTwoFactor
 from app.models.biaya import LlmCall, OrganizationSettings
-from app.models.brankas import VaultAccount
+from app.models.brankas import VaultAccessLog, VaultAccount
 from app.models.browser import (
     AppFile,
     AppNote,
@@ -99,10 +100,12 @@ __all__ = [
     "TaskAttachment",
     "TaskEvent",
     "TaskStep",
+    "SkillProposal",
     "ToolRequest",
     "Unit",
     "User",
     "UserTwoFactor",
+    "VaultAccessLog",
     "VaultAccount",
     "WorkShift",
 ]

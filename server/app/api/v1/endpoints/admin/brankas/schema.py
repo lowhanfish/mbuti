@@ -12,7 +12,11 @@ MAX_ACCOUNTS = 20
 MAX_OTHER_URLS = 5
 MAX_PASSWORD = 500
 
+MAX_ACCESS_LOG = 20
+
 Blocker = Literal["", "viewer", "no_responsible", "not_responsible", "two_factor_off"]
+# "ask": role bertanya dulu; "auto": langsung. Bawaannya "ask" (PLANNING 0.17 butir 3)
+Mode = Literal["ask", "auto"]
 
 
 class CodeBody(RequestModel):
@@ -91,13 +95,17 @@ class VaultAccountItem(BaseModel):
     locked: bool
     login_failed: bool
     password_changed_at: datetime.datetime
-    last_used_at: datetime.datetime | None
+    access_mode: Mode
+    change_mode: Mode
+    last_accessed_at: datetime.datetime | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
 
 class VaultAccess(BaseModel):
     can_manage: bool
+    # Pemilik, admin, atau penanggung jawab: melihat catatan akses dan mencabut "otomatis"
+    can_view_log: bool
     blocker: Blocker
     responsible_name: str | None
 
@@ -111,3 +119,20 @@ class VaultCode(BaseModel):
     code: str
     expires_in: int
     period: int
+
+
+class ModesBody(CodeBody):
+    """Mengubah ke "auto" perlu kode; mengembalikan ke "ask" tidak."""
+
+    access_mode: Mode
+    change_mode: Mode
+
+
+class VaultAccessEntry(BaseModel):
+    id: str
+    created_at: datetime.datetime
+    mode: Mode
+    task_id: str | None
+    task_title: str
+    requested_by_name: str | None
+    approved_by_name: str | None

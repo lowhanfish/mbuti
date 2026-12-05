@@ -19,6 +19,9 @@ from app.api.v1.endpoints.admin.pembentukan.schema import (
     FormationMessage,
     MaterialDocument,
     MaterialsRequest,
+    ProposalCreate,
+    ProposalDecision,
+    SkillProposalItem,
     ToolCatalogItem,
     ToolRequestItem,
     VersionDetail,
@@ -41,11 +44,13 @@ from app.models import (
     Document,
     DocumentVersion,
     Membership,
+    SkillProposal,
     ToolRequest,
     User,
 )
 from app.models.base import utcnow
 from app.services import budget
+from app.services.formation import usulan
 from app.services.formation.job import clean_skills, replace_skills, skill_view
 from app.services.formation.versions import finalize, new_revision, open_revision, skills_of
 from app.services.organisation import lock_organization, require_membership
@@ -55,6 +60,7 @@ from app.workers.formation import run_formation
 logger = logging.getLogger("mbuti.formation")
 
 FORBIDDEN = "Hanya admin dan penanggung jawab role yang dapat membentuk role ini."
+PROPOSAL_NOT_FOUND = "Usulan cara kerja tidak ditemukan."
 NO_OPEN = "Tidak ada revisi yang sedang disusun. Mulai revisi baru terlebih dahulu."
 STILL_OPEN = "Masih ada revisi yang sedang disusun. Lanjutkan atau buang revisi itu."
 BUSY = "Role masih memproses putaran sebelumnya. Tunggu sebentar."
@@ -656,3 +662,100 @@ async def tool_requests(session: AsyncSession, organization_id: uuid.UUID) -> li
         )
         for request, name in rows
     ]
+
+
+# Usulan cara kerja baru (PLANNING 0.17)
+
+
+async def _proposal_items(
+    session: AsyncSession, proposals: list[SkillProposal]
+) -> list[SkillProposalItem]:
+    member_ids = {
+        m for p in proposals for m in (p.requested_by_member_id, p.decided_by_member_id) if m
+    }
+    names = (
+        dict(
+            (
+                await session.execute(
+                    select(Membership.id, User.full_name)
+                    .join(User, User.id == Membership.user_id)
+                    .where(Membership.id.in_(member_ids))
+                )
+            ).all()
+        )
+        if member_ids
+        else {}
+    )
+    return [
+        SkillProposalItem(
+            id=str(p.id),
+            code=p.code,
+            topic=p.topic,
+            status=p.status,
+            round_no=p.round_no,
+            note=p.note,
+            name=p.name,
+            description=p.description,
+            steps=p.steps,
+            tools=p.tools,
+            sources=p.sources,
+            flags=p.flags,
+            from_internet=p.from_internet,
+            error_message=p.error_message,
+            requested_by_name=names.get(p.requested_by_member_id),
+            decided_by_name=names.get(p.decided_by_member_id),
+            decided_at=p.decided_at,
+            via_whatsapp=p.number_id is not None,
+            created_at=p.created_at,
+        )
+        for p in proposals
+    ]
+
+
+async def read_proposals(
+    session: AsyncSession, member: CurrentMember, role_id: str
+) -> list[SkillProposalItem]:
+    agent = await _agent(session, member, role_id)
+    proposals = list(
+        await session.scalars(
+            select(SkillProposal)
+            .where(SkillProposal.agent_id == agent.id)
+            .order_by(SkillProposal.created_at.desc())
+            .limit(50)
+        )
+    )
+    return await _proposal_items(session, proposals)
+
+
+async def create_proposal(
+    session: AsyncSession, member: CurrentMember, role_id: str, body: ProposalCreate
+) -> SkillProposalItem:
+    agent = await _former(session, member, role_id)
+    proposal = await usulan.start(session, agent, member.membership, body.topic)
+    await session.commit()
+    usulan.enqueue(proposal.id)
+    return (await _proposal_items(session, [proposal]))[0]
+
+
+async def decide_proposal(
+    session: AsyncSession,
+    member: CurrentMember,
+    role_id: str,
+    proposal_id: str,
+    body: ProposalDecision,
+) -> SkillProposalItem:
+    agent = await _former(session, member, role_id)
+    proposal = await session.scalar(
+        select(SkillProposal).where(
+            SkillProposal.id == parse_id(proposal_id, PROPOSAL_NOT_FOUND),
+            SkillProposal.agent_id == agent.id,
+        )
+    )
+    if proposal is None:
+        raise NotFoundException(PROPOSAL_NOT_FOUND)
+    await usulan.decide(session, proposal, member.membership, body.decision, body.note)
+    redraft = proposal.status == "drafting"
+    await session.commit()
+    if redraft:
+        usulan.enqueue(proposal.id)
+    return (await _proposal_items(session, [proposal]))[0]

@@ -7,7 +7,7 @@ ditutup dari dalam.
 """
 
 import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo
 
 from app.services.engine import compose
@@ -156,6 +156,8 @@ class RoleBrief:
     output_format: str
     output_template: str
     acceptance_criteria: list[str]
+    # Cara kerja baru yang disepakati pengguna role (PLANNING 0.17): (nama, [langkah])
+    learned: list[tuple[str, list[str]]] = field(default_factory=list)
 
 
 MONTHS = (
@@ -204,6 +206,12 @@ def system_prompt(
         "",
         f"Bentuk hasil: {OUTPUT_FORMAT[role.output_format]}",
     ]
+    if role.learned:
+        # Disepakati pengguna role; dipakai bila tugasnya sesuai
+        lines += ["", "Cara kerja tambahan yang sudah disepakati (pakai bila tugasnya sesuai):"]
+        for name, steps in role.learned:
+            lines.append(f"- {_data(name)}:")
+            lines += [f"  {i}. {_data(step)}" for i, step in enumerate(steps, 1)]
     if role.output_template:
         lines += ["Templat:", role.output_template]
     missing_rule, data_rule, status_rule = compose.RULES[mode]

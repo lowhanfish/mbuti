@@ -124,7 +124,7 @@ async def test_analysis_questions_and_final(world, sign_in, run_jobs, queued_ver
     assert data["round_no"] == 1 and data["card"]["skills"]
     first = data["card"]["skills"][0]
     assert {t["requested"]: t["support"] for t in first["tools"]} == {
-        "Excel": "upcoming",
+        "Excel": "supported",
         "Kalkulator": "unsupported",
     }
     assert first["support"] == "unsupported"
@@ -247,7 +247,7 @@ async def test_card_edit_maps_tools_and_keeps_keys(world, sign_in, run_jobs):
     assert response.status_code == 200, response.text
     card = response.json()["data"]["card"]
     assert card["skills"][0]["key"] == skills[0]["key"]
-    assert [t["support"] for t in card["skills"][0]["tools"]] == ["upcoming", "substitute"]
+    assert [t["support"] for t in card["skills"][0]["tools"]] == ["supported", "substitute"]
     assert card["skills"][-1]["steps"] == [{"text": "Rekap", "approval": True}]
     assert card["summary"] == data["card"]["summary"]
 
@@ -340,7 +340,16 @@ async def test_catalog_and_usage_today(world, sign_in, run_jobs, database):
     client = await sign_in("a_owner")
     catalog = (await client.get("/api/v1/admin/alat/katalog")).json()["data"]
     supported = {item["key"] for item in catalog if item["support"] == "supported"}
-    assert supported == {"read.document", "read.image", "search.web"}
+    # E1 ditambah alat E3 (surat, PDF, spreadsheet) dan E4 (aplikasi lewat browser)
+    assert supported == {
+        "read.document",
+        "read.image",
+        "search.web",
+        "document.docx",
+        "document.pdf",
+        "data.xlsx",
+        "browser.app",
+    }
 
     role = await create_role(client)
     await analysed(client, run_jobs, role["id"], tools=())

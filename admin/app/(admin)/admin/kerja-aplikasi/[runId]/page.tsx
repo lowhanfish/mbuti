@@ -37,6 +37,7 @@ function Values({ title, values }: { title: string; values: NamedValue[] }) {
 
 const PENDING_TITLE = {
   approval: "Menunggu persetujuan",
+  access: "Minta izin akses",
   otp: "Menunggu kode OTP",
   question: "Role bertanya",
   button: "Fungsi tombol",
@@ -59,13 +60,13 @@ function Pending({ run }: { run: RunDetail }) {
         <p className="text-sm text-ink">{pending.question}</p>
         <Values title="Yang akan dikirim" values={pending.values} />
         {/* Persetujuan diputuskan sesudah halamannya dilihat; kode OTP dibatasi waktu, jadi isiannya di atas */}
-        {pending.kind !== "otp" && screenshot}
+        {pending.kind !== "otp" && pending.kind !== "access" && screenshot}
         {!run.can_decide ? (
           <p className="text-sm text-muted">Keputusan ada pada penanggung jawab role, pemilik, atau admin.</p>
-        ) : pending.kind === "approval" ? (
+        ) : pending.kind === "approval" || pending.kind === "access" ? (
           <div className="flex flex-wrap gap-2">
             <Button loading={decide.isPending && decide.variables === "approved"} onClick={() => decide.mutate("approved")}>
-              Setujui dan lanjutkan
+              {pending.kind === "access" ? "Izinkan" : "Setujui dan lanjutkan"}
             </Button>
             <Button variant="outline" loading={decide.isPending && decide.variables === "rejected"} onClick={() => decide.mutate("rejected")}>
               Tolak

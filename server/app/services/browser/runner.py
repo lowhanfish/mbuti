@@ -218,6 +218,8 @@ class Job:
     notes: list[str] = field(default_factory=list)
     # {sidik tombol: fungsi} dari catatan aplikasi
     rules: dict[str, str] = field(default_factory=dict)
+    # Brankas: mengubah data otomatis, tanpa persetujuan per tombol
+    auto_change: bool = False
 
 
 async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
@@ -253,7 +255,14 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
             await app_work.sync(session, task, run)
             email = await notice(session, run, reason)
             await session.commit()
+        elif accounts.needs_access(account, run):
+            question = accounts.ask_access(run, account, task)
+            await add_event(session, run, "Menunggu izin akses ke akun brankas.", "waiting")
+            await app_work.sync(session, task, run)
+            email = await notice(session, run, question)
+            await session.commit()
         else:
+            await accounts.record_access(session, run, account, task)
             user_id = None
             if run.created_by_member_id:
                 member = await session.get(Membership, run.created_by_member_id)
@@ -283,6 +292,7 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
                 memory=memory,
                 notes=[note.text for note in notes],
                 rules={n.button_key: n.verdict for n in notes if n.button_key},
+                auto_change=account.change_mode == "auto",
             )
             await session.commit()
             return job
@@ -403,6 +413,7 @@ async def _drive(job: Job, hooks: DbHooks, ask, manual: list[str]) -> Result:
                 job.notes,
                 job.rules,
                 job.memory,
+                job.auto_change,
             )
         except Stop as stop:
             await hooks.event(stop.message, "failed", None, await browser.screenshot())
@@ -482,8 +493,6 @@ async def _finish(
                 accounts.keep_session(account, None)
             elif result.state is not None:
                 accounts.keep_session(account, result.state)
-            if outcome.status == "succeeded":
-                account.last_used_at = utcnow()
         # Dihentikan pengguna saat langkah terakhir berjalan: keputusannya tidak ditimpa
         if run.status not in ("running", "waiting_otp"):
             await session.commit()

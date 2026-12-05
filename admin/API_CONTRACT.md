@@ -1460,6 +1460,12 @@ export interface Skill {
   /** Status terlemah di antara alat-alatnya */
   support: ToolSupport;
   substitute_note: string;
+  /** formation: dari pembentukan; learned: cara kerja baru yang disepakati (16.12) */
+  origin: "formation" | "learned";
+  /** Untuk learned: sumber internet yang dipakai */
+  sources: { title: string; url: string; domain: string; retrieved_at: string }[];
+  /** Untuk learned: kode usulannya, mis. "C004" */
+  proposal_code: string | null;
 }
 
 export interface CardFinding {
@@ -2034,6 +2040,59 @@ jelas; temuan gambar memakai pola tetap; halaman PDF bergambar dan lampiran PDF 
 disimpan sebagai data URL di peramban; sumber internet fiktif dengan domain `.test`; usulan yang disetujui tidak
 mengambil ulang halaman; lampiran dibaca semua langkah `work` tanpa melihat `payload_spec`; temuan tidak mengisi
 `criteria_results`; analisis tidak pernah gagal.
+
+### 16.12 Cara kerja baru yang disepakati (PLANNING 0.17)
+
+| Method | Path | Akses | Body | `data` |
+|---|---|---|---|---|
+| GET | `/admin/role/{id}/pembentukan/usulan` | Semua | | `SkillProposalInterface[]` (terbaru dulu) |
+| POST | `/admin/role/{id}/pembentukan/usulan` | Pembentuk | `{ topic: string }` (5–500 huruf) | `SkillProposalInterface` (202, `drafting`) |
+| POST | `/admin/role/{id}/pembentukan/usulan/{pid}/putuskan` | Pembentuk | `{ decision: "approved" \| "revise" \| "rejected", note?: string }` | `SkillProposalInterface` |
+
+```ts
+export type ProposalStatus = "drafting" | "ready" | "approved" | "rejected" | "failed";
+
+export interface SkillProposalInterface {
+  id: string;
+  /** "C" + nomor urut, sama dengan kode di WhatsApp */
+  code: string;
+  topic: string;
+  status: ProposalStatus;
+  /** Naik setiap diminta perbaikan */
+  round_no: number;
+  /** Catatan perbaikan terakhir */
+  note: string;
+  name: string;
+  description: string;
+  steps: SkillStep[];
+  /** Hanya alat dari katalog */
+  tools: ToolRef[];
+  /** Sumber internet yang benar-benar dipakai, bernomor */
+  sources: { no: number; title: string; url: string; domain: string; snippet: string; retrieved_at: string }[];
+  /** Kalimat yang perlu diperiksa: perintah tersembunyi, rahasia akun, tautan, program, kirim data ke luar */
+  flags: { text: string; why: string }[];
+  from_internet: boolean;
+  error_message: string | null;
+  requested_by_name: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  via_whatsapp: boolean;
+  created_at: string;
+}
+```
+
+- Diminta dari halaman role ("Minta dibuatkan") atau dari diskusi WhatsApp (role menawarkan, pengguna setuju).
+  Disusun di antrean pekerjaan: alat katalog diutamakan; bila perlu role mencari di internet dan menyebut sumbernya.
+  Hanya teks; isi sumber diperlakukan sebagai data, bukan perintah. Biaya dicatat (`skill_draft`) dan ikut batas
+  biaya organisasi.
+- Baru disimpan bila **disepakati** pembentuk role: `approved` membuat versi Final baru (sumber `manual`, catatan
+  "Keterampilan baru C004: ...") dengan keterampilan `origin: learned`; bila ada revisi terbuka, ikut ditambahkan ke
+  sana. `revise` butuh catatan minimal 5 huruf dan menyusun ulang (`round_no` + 1). Keputusan hanya pada `ready`;
+  selain itu 409.
+- Pembentukan ulang dan suntingan kartu hanya mengganti keterampilan `formation`; keterampilan `learned` tetap dan
+  diurutkan sesudahnya. Saat bekerja, langkahnya masuk ke prompt role sebagai "Cara kerja tambahan yang sudah
+  disepakati".
+- Jejak audit: `role.cara_kerja` (meminta, memutuskan; lewat aplikasi atau WhatsApp).
 
 ## 17. Tugas rutin, kalender kerja, dan cuti (E2)
 
@@ -2894,6 +2953,8 @@ Alamat: `/admin/role/{role_id}/brankas`. Role organisasi lain dijawab `404`.
 | `POST /…/brankas/{account_id}/hapus` | `{ code }` | `null` |
 | `POST /…/brankas/{account_id}/konfirmasi` | `{ code }` | `VaultAccount` |
 | `POST /…/brankas/{account_id}/kode` | `{ code }` | `VaultCode` |
+| `POST /…/brankas/{account_id}/pilihan` | `VaultModesInput` | `VaultAccount` |
+| `GET /…/brankas/{account_id}/akses` | | `VaultAccessEntry[]` (20 terakhir, terbaru dulu) |
 
 ```ts
 export interface VaultAccount {
@@ -2907,16 +2968,37 @@ export interface VaultAccount {
   locked: boolean;       // penanggung jawab berganti
   login_failed: boolean; // gagal masuk 2 kali; ganti password atau konfirmasi
   password_changed_at: string;
-  last_used_at: string | null;
+  access_mode: VaultMode; // masuk ke aplikasi
+  change_mode: VaultMode; // kirim, simpan, hapus
+  last_accessed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type VaultMode = "ask" | "auto"; // bawaan "ask" (tanya dulu)
+
+export interface VaultModesInput {
+  access_mode: VaultMode;
+  change_mode: VaultMode;
+  code: string;          // wajib bila ada yang diubah ke "auto"
+}
+
+export interface VaultAccessEntry {
+  id: string;
+  created_at: string;
+  mode: VaultMode;       // "ask": diizinkan approved_by_name; "auto": langsung
+  task_id: string | null;
+  task_title: string;
+  requested_by_name: string | null;
+  approved_by_name: string | null;
 }
 
 export type VaultBlocker = "" | "viewer" | "no_responsible" | "not_responsible" | "two_factor_off";
 
 export interface VaultResponse {
   accounts: VaultAccount[]; // urut nama
-  access: { can_manage: boolean; blocker: VaultBlocker; responsible_name: string | null };
+  // can_view_log: pemilik, admin, atau penanggung jawab (catatan akses, mencabut "auto")
+  access: { can_manage: boolean; can_view_log: boolean; blocker: VaultBlocker; responsible_name: string | null };
 }
 
 export interface VaultInput {
@@ -2954,8 +3036,23 @@ bukan pemantau, memakai verifikasi dua langkahnya sendiri. Selain itu `403`; kod
   tidak ditampilkan (`409`) sampai penanggung jawab baru menekan `konfirmasi`. `hapus` tetap bisa.
 - Maksimal 20 akun per role. Menghapus role menghapus isi brankasnya.
 - `kode` tanpa kunci authenticator: `409`. Setiap tampilan dicatat (`brankas.kode`).
-- Jejak audit: `brankas.tambah`, `brankas.ubah`, `brankas.hapus`, `brankas.konfirmasi`, `brankas.kode`.
+- Jejak audit: `brankas.tambah`, `brankas.ubah`, `brankas.hapus`, `brankas.konfirmasi`, `brankas.kode`,
+  `brankas.pilihan`.
 - Batas laju kode salah sama dengan 21.1, dihitung per akun pengguna.
+
+**Pilihan per akun** (PLANNING 0.17 butir 3, dibangun 5 Desember 2026).
+
+- `access_mode`: `ask` membuat role minta izin sebelum membuka aplikasi (persetujuan tugas, juga lewat WhatsApp,
+  bentuk `access` di 22.5); satu izin berlaku untuk seluruh putaran. `auto` langsung masuk, termasuk OTP
+  authenticator.
+- `change_mode`: `ask` meminta persetujuan setiap tombol yang mengubah data (22.6); `auto` menekannya tanpa
+  persetujuan. Pembayaran tetap tidak pernah ditekan, dan tombol tanpa nama tetap ditanyakan fungsinya.
+- Bawaannya `ask`. Mengubah ke `auto` hanya oleh penanggung jawab role yang menyimpan akun itu (akun tidak
+  `locked`), dengan kode verifikasi dua langkah. Mengembalikan ke `ask` boleh oleh penanggung jawab, pemilik, atau
+  admin tanpa kode; pemantau dan anggota lain `403`.
+- Saat penanggung jawab baru mengonfirmasi akun (`konfirmasi`), kedua pilihan kembali ke `ask`.
+- **Catatan akses**: setiap putaran yang membuka akun dicatat sekali (kapan, tugas, pemberi tugas, cara akses, dan
+  yang mengizinkan), dan `last_accessed_at` diperbarui. Hanya untuk `can_view_log`; selain itu `403`.
 
 ---
 
@@ -2987,7 +3084,7 @@ export interface RunEvent {
 }
 
 export interface RunPending {
-  kind: "approval" | "otp" | "question" | "button";
+  kind: "approval" | "access" | "otp" | "question" | "button";
   question: string;
   values: NamedValue[];   // approval: yang diisikan sebelum tombol ditekan
   choices: RunChoice[];   // question dan button
@@ -3128,6 +3225,8 @@ lain dijawab `404`.
 Selagi menunggu jawaban atau persetujuan, peramban ditutup dan tugas `waiting_approval`; tidak ada batas waktu.
 Sesudah diputuskan, program membuka aplikasi lagi, mengulang tindakan yang tidak mengirim apa pun, lalu role meneruskan.
 
+- **Izin akses** (`app`, `pending.kind` `access`): akun brankas dengan cara akses `ask` (21.3). Ditanyakan sebelum
+  peramban dibuka, sekali per putaran. Menolak menghentikan tugas; tidak ada akses yang dicatat.
 - **Persetujuan** (`app`): diminta kepada penanggung jawab role lewat persetujuan tugas; hanya `approved` atau
   `rejected` (`revise` dijawab `422`). Menolak menghentikan tugas. Berlaku untuk **satu kali** menekan tombol itu dengan
   isian yang sama; isian atau tombol berbeda diminta lagi. `putuskan` pada putaran sama dengan memutuskan
@@ -3146,7 +3245,7 @@ Sesudah diputuskan, program membuka aplikasi lagi, mengulang tindakan yang tidak
 | Tombol | Yang terjadi |
 |---|---|
 | Membayar atau mentransfer | Tidak pernah ditekan |
-| Bernama kirim, simpan, hapus, dan sejenisnya | Selalu minta persetujuan, apa pun isi catatan |
+| Bernama kirim, simpan, hapus, dan sejenisnya | Minta persetujuan, apa pun isi catatan, kecuali akun brankasnya memilih `change_mode` `auto` (21.3) |
 | Mengirim formulir atau data tanpa nama seperti itu | Ditanyakan sekali: pencarian atau cetak, mengubah data, atau jangan ditekan. Jawabannya diingat sebagai catatan `button`; bila layar atau formulirnya berubah, ditanyakan lagi |
 
 - Di luar formulir masuk, penjaga jaringan menahan setiap permintaan yang mengubah data, juga yang dipicu tombol biasa,
@@ -3299,6 +3398,10 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   teks; penerimaannya dicatat. **Unduhan berkas** (hasil tugas, berkas pengetahuan, berkas dari aplikasi) dicatat:
   siapa, apa, kapan.
 
+- **Cara kerja baru (kode `C`)**: usulan cara kerja (16.12) yang dibicarakan lewat WhatsApp dikirim ke nomor itu
+  dengan langkah, alat, sumber internet, dan tanda "Perlu diperiksa". Jawaban: `#SETUJU-C004`, `#REVISI-C004 ...`,
+  `#TOLAK-C004`, balasan (reply) ke pesannya, atau cukup "simpan" bila hanya satu usulan yang menunggu. Kata
+  "simpan" tidak pernah dianggap persetujuan kode `K`.
 - **Kode OTP aplikasi** (brankas tidak berubah): saat putaran kerja di aplikasi `waiting_otp`, penanggung jawab role
   menerima pesan "Kode OTP diperlukan O1A2B3" (kode `O` + 6 hex dari ID putaran). Jawaban: `#OTP-O1A2B3 123456`,
   atau balasan (reply) berisi angka saja. Hanya penanggung jawab role, pemilik, atau admin; putaran harus sedang

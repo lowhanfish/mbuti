@@ -1,3 +1,3 @@
-from app.models.brankas.account import VaultAccount
+from app.models.brankas.account import VaultAccessLog, VaultAccount
 
-__all__ = ["VaultAccount"]
+__all__ = ["VaultAccessLog", "VaultAccount"]

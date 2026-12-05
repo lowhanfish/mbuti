@@ -40,3 +40,16 @@ def run_formation(self, revision_id: str) -> None:
             return
         # Jeda bertambah agar kuota yang habis tidak dicoba terus-menerus
         raise self.retry(countdown=min(exc.seconds * (self.request.retries + 1), 1800)) from exc
+
+
+@celery_app.task(name="app.workers.formation.draft_skill", bind=True, max_retries=MAX_RETRIES)
+def draft_skill(self, proposal_id: str) -> None:
+    """Menyusun usulan cara kerja baru (PLANNING 0.17)."""
+    from app.services.formation.usulan import draft  # noqa: PLC0415
+
+    try:
+        _run(lambda sessions: draft(sessions, uuid.UUID(proposal_id), get_llm_provider()))
+    except RetryLater as exc:
+        if self.request.retries >= MAX_RETRIES:
+            return
+        raise self.retry(countdown=min(exc.seconds * (self.request.retries + 1), 1800)) from exc

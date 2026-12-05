@@ -48,7 +48,25 @@ export function SkillView({ skill, highlight = false }: { skill: Skill; highligh
             Berubah
           </Badge>
         )}
+        {skill.origin === "learned" && (
+          <Badge size="sm" variant="info">
+            Disepakati{skill.proposal_code ? ` · ${skill.proposal_code}` : ""}
+          </Badge>
+        )}
       </div>
+      {skill.sources && skill.sources.length > 0 && (
+        <p className="text-[11px] text-muted">
+          Sumber:{" "}
+          {skill.sources.map((s, i) => (
+            <React.Fragment key={s.url}>
+              {i > 0 && ", "}
+              <a href={s.url} target="_blank" rel="noreferrer noopener" className="text-brand hover:underline">
+                {s.domain || s.title}
+              </a>
+            </React.Fragment>
+          ))}
+        </p>
+      )}
       <ol className="space-y-1">
         {skill.steps.map((st, i) => (
           <li key={i} className="flex items-start gap-2 text-xs text-ink">

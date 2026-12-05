@@ -1142,6 +1142,19 @@ melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
    - isinya langsung masuk brankas terenkripsi, tidak pernah tersimpan di catatan pesan atau dikirim ke model AI;
    - MBUTI menyarankan menghapus pesan itu dari ponsel, karena pesan WhatsApp tersimpan di ponsel dan cadangannya.
 
+**Sudah dibangun (5 Desember 2026): tahap 1, cara kerja baru (butir 2).**
+- Diminta dari halaman role (kartu "Cara kerja baru") atau dari diskusi WhatsApp: role menawarkan menyusunnya,
+  lalu usulan diberi kode `C` (mis. C004) seperti kode `K` untuk persetujuan.
+- Disusun AI di antrean pekerjaan: alat katalog diutamakan; bila perlu mencari di internet, dan sumbernya (judul,
+  alamat, tanggal diambil) ditampilkan. Hanya teks. Kalimat yang perlu diperiksa ditandai: perintah tersembunyi,
+  rahasia akun, tautan, program atau perintah komputer, mengirim data ke luar. Biaya ikut batas organisasi.
+- Disepakati lewat WhatsApp (`#SETUJU-C004`, balasan ke pesannya, atau cukup "simpan") atau di aplikasi
+  (Simpan / Perbaiki / Tolak). Perbaikan menyusun ulang dengan catatan pengguna. Yang boleh memutuskan: pembentuk
+  role (pemilik, admin, penanggung jawab role).
+- Yang disetujui menjadi versi Final baru dengan keterampilan bertanda "Disepakati · C004" beserta sumbernya, tidak
+  hilang saat pembentukan ulang, dan dipakai role saat bekerja. Dicatat di jejak audit.
+- Rinciannya di `admin/API_CONTRACT.md` bagian 16.12 dan 23.1.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
@@ -1167,7 +1180,7 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 
 **Belum, urut dari yang paling dekat**
 
-1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): keterampilan dari internet, pilihan otomatis atau tanya dulu
+1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): ~~keterampilan dari internet~~ (sudah, 5 Desember), pilihan otomatis atau tanya dulu
    per isian brankas, uji OTP authenticator dengan aplikasi sungguhan, WhatsApp sebagai masukan perintah, alat video
    sumber terbuka. Sudah final.
 2. **WhatsApp resmi (Cloud API):** adapter ada dan diuji dengan klien tiruan; akun Meta, nomor, templat pesan di luar

@@ -41,7 +41,45 @@ export interface Skill {
   /** Status terlemah di antara alat-alatnya */
   support: ToolSupport;
   substitute_note: string;
+  /** formation: dari pembentukan; learned: cara kerja baru yang disepakati (PLANNING 0.17) */
+  origin?: "formation" | "learned";
+  /** Sumber internet untuk cara kerja yang dipelajari */
+  sources?: { title: string; url: string; domain: string; retrieved_at: string }[];
+  proposal_code?: string | null;
 }
+
+export type ProposalStatus = "drafting" | "ready" | "approved" | "rejected" | "failed";
+
+/** Usulan cara kerja baru (kode C001), disusun AI dan disimpan bila disepakati. */
+export interface SkillProposalInterface {
+  id: string;
+  code: string;
+  topic: string;
+  status: ProposalStatus;
+  round_no: number;
+  note: string;
+  name: string;
+  description: string;
+  steps: SkillStep[];
+  tools: ToolRef[];
+  sources: { no: number; title: string; url: string; domain: string; snippet: string; retrieved_at: string }[];
+  flags: { text: string; why: string }[];
+  from_internet: boolean;
+  error_message: string | null;
+  requested_by_name: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  via_whatsapp: boolean;
+  created_at: string;
+}
+
+export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, { label: string; variant: "info" | "warning" | "success" | "neutral" | "danger" }> = {
+  drafting: { label: "Sedang disusun", variant: "info" },
+  ready: { label: "Menunggu disepakati", variant: "warning" },
+  approved: { label: "Disimpan", variant: "success" },
+  rejected: { label: "Tidak disimpan", variant: "neutral" },
+  failed: { label: "Gagal disusun", variant: "danger" },
+};
 
 export interface CardFinding {
   id: string;

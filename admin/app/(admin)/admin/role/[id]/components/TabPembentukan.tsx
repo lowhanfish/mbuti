@@ -10,6 +10,7 @@ import { REVISION_SOURCE_LABEL, REVISION_STATUS_LABEL, isOpenRevision } from "..
 import { useFormation, useStartRevision, useToolRequests } from "../../hooks/formation";
 import type { ResponseInterface } from "../../types";
 import { SkillView } from "../bentuk/components/StepKartu";
+import SkillProposals from "./SkillProposals";
 
 export default function TabPembentukan({ role }: { role: ResponseInterface }) {
   const router = useRouter();
@@ -87,6 +88,7 @@ export default function TabPembentukan({ role }: { role: ResponseInterface }) {
             )}
           </CardContent>
         </Card>
+        <SkillProposals roleId={role.id} roleName={role.name} canEdit={formation.can_edit} />
         {requests.length > 0 && (
           <Card>
             <CardHeader>

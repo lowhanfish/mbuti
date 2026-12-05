@@ -46,6 +46,7 @@ BUTTON_CHOICES = (
     (3, "Jangan ditekan", "skip"),
 )
 NO_PAYMENT = "Pembayaran dan transfer tidak didukung, jadi tombol itu tidak ditekan."
+AUTO_PERMIT = "otomatis (brankas: mengubah data otomatis)"
 SKIPPED = "Pemilik meminta tombol itu tidak ditekan. Cari jalan lain, atau jelaskan di jawaban."
 ALREADY_SENT = (
     "Tombol itu sudah ditekan dengan isian yang sama dan tidak ditekan lagi. Periksa hasilnya "
@@ -348,8 +349,11 @@ class Work:
         notes: list[str],
         rules: dict[str, str],
         memory: dict,
+        auto_change: bool = False,
     ):
         self.session = session
+        # Pilihan brankas "mengubah data: otomatis" dari pemilik akun (PLANNING 0.17 butir 3)
+        self.auto_change = auto_change
         self.ask = ask
         self.command = command
         self.material = material
@@ -494,7 +498,11 @@ class Work:
     # ---------- menekan tombol ----------
 
     async def send(self, element: dict, key: str) -> None:
-        """Tekan satu tombol yang sudah disetujui, dan catat agar tidak pernah diulang."""
+        """
+        Tekan satu tombol yang sudah disetujui, atau yang boleh otomatis menurut brankas, dan
+        catat agar tidak pernah diulang.
+        """
+        permitted = "sesudah disetujui" if self._approved_for(key) else AUTO_PERMIT
         hooks = self.session.hooks
         name = self.session.redact(element.get("name") or "tanpa nama")
         # Bila worker mati sekarang, putaran tidak dilanjutkan
@@ -511,12 +519,12 @@ class Work:
         self.memory.update(pressing=False, trail=[], replayable=False)
         self.memory["outputs"].append({"label": "Pesan aplikasi", "value": message})
         self.memory["history"].append(
-            f'- Tombol "{_clean(name)}" SUDAH DITEKAN sesudah disetujui. Pesan aplikasi: '
+            f'- Tombol "{_clean(name)}" SUDAH DITEKAN {permitted}. Pesan aplikasi: '
             f'"{_clean(message)}". Jangan menekannya lagi untuk isian yang sama.'
         )
         self.typed.clear()
         await hooks.remember(self.memory)
-        await self.event(f'Tombol "{name}" ditekan sesudah disetujui. {message}')
+        await self.event(f'Tombol "{name}" ditekan {permitted}. {message}')
         await self.take_files()
 
     # ---------- berkas ----------
@@ -600,13 +608,14 @@ class Work:
         if any(s["key"] == key and s["values"] == self.values() for s in self.memory["sent"]):
             raise Refused(ALREADY_SENT)
         name = element.get("name", "")
-        # Catatan bukan izin: tombol bernama kirim atau hapus selalu minta persetujuan
+        # Catatan bukan izin: tombol bernama kirim atau hapus minta persetujuan, kecuali
+        # pemilik akun memilih "mengubah data: otomatis" di brankas
         named = risk == "delete" or bool(SEND.search(name) or DELETE.search(name))
         rule = None if named else self.rules.get(key)
         if rule == "skip":
             raise Refused(SKIPPED)
         if (risk != "none" and named) or rule == "change":
-            if self._approved_for(key):
+            if self._approved_for(key) or self.auto_change:
                 await self.send(element, key)
                 return None
             return await self.pause_approval(element, key, risk)
@@ -626,7 +635,7 @@ class Work:
                 return new_step("click", element)
             # Kirimannya sudah ditahan penjaga
             if named:
-                if self._approved_for(key):
+                if self._approved_for(key) or self.auto_change:
                     await self.send(element, key)
                     return None
                 return await self.pause_approval(element, key, "submit")
@@ -974,6 +983,7 @@ async def work(
     notes: list[str] | None = None,
     rules: dict[str, str] | None = None,
     memory: dict | None = None,
+    auto_change: bool = False,
 ) -> Outcome:
     """
     `Outcome.message` berisi jawaban role atau pertanyaannya, `Outcome.note` catatan tentang
@@ -988,4 +998,5 @@ async def work(
         notes or [],
         rules or {},
         {**new_memory(), **(memory or {})},
+        auto_change,
     ).run()

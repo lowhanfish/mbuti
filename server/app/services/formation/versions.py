@@ -105,6 +105,9 @@ async def new_revision(
                             "support",
                             "substitute_note",
                             "sort_order",
+                            "origin",
+                            "sources",
+                            "proposal_code",
                         )
                     },
                 )

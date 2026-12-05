@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { Button, CodeInput, Input, Modal, Textarea, codeReady } from "../../../_components/ui";
-import { useConfirmVaultAccount, useDeleteVaultAccount, useSaveVaultAccount, useVaultCode } from "../hooks/vault";
-import { VAULT_MAX_OTHER_URLS, type VaultAccount, type VaultCode } from "../vault-types";
+import { formatDateTime } from "../../kerja-aplikasi/components/RunParts";
+import { useConfirmVaultAccount, useDeleteVaultAccount, useSaveVaultAccount, useSetVaultModes, useVaultAccessLog, useVaultCode } from "../hooks/vault";
+import { VAULT_MAX_OTHER_URLS, type VaultAccount, type VaultCode, type VaultMode } from "../vault-types";
 
 const ErrorText = ({ error }: { error: unknown }) =>
   error instanceof Error ? (
@@ -216,6 +217,140 @@ export function VaultCodeModal({ roleId, account, onClose }: { roleId: string; a
           </div>
         </form>
       )}
+    </Modal>
+  );
+}
+
+const MODE_OPTIONS: Record<"access" | "change", Record<VaultMode, { label: string; hint: string }>> = {
+  access: {
+    ask: { label: "Tanya dulu", hint: "Role minta izin lewat WhatsApp atau aplikasi sebelum masuk. Sesudah diizinkan, sisanya berjalan sendiri." },
+    auto: { label: "Otomatis", hint: "Role langsung masuk, termasuk kode OTP authenticator." },
+  },
+  change: {
+    ask: { label: "Tanya dulu", hint: "Setiap tombol kirim, simpan, atau hapus menunggu persetujuan." },
+    auto: { label: "Otomatis", hint: "Role langsung menekan tombol yang mengubah data. Pembayaran tetap tidak didukung." },
+  },
+};
+
+function ModeChoice({
+  legend,
+  options,
+  value,
+  onChange,
+  autoAllowed,
+}: {
+  legend: string;
+  options: Record<VaultMode, { label: string; hint: string }>;
+  value: VaultMode;
+  onChange: (mode: VaultMode) => void;
+  autoAllowed: boolean;
+}) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-semibold text-ink mb-2">{legend}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(["ask", "auto"] as const).map((key) => {
+          const disabled = key === "auto" && !autoAllowed && value !== "auto";
+          return (
+            <label
+              key={key}
+              className={`rounded-2xl border p-3 transition-all ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"} ${
+                value === key ? "border-brand bg-brand-soft/60 shadow-[0_0_0_3px_rgba(124,77,255,.12)]" : "border-line bg-surface hover:border-brand/40"
+              }`}
+            >
+              <input type="radio" className="sr-only" checked={value === key} disabled={disabled} onChange={() => onChange(key)} />
+              <span className="block text-sm font-semibold text-ink">{options[key].label}</span>
+              <span className="block text-[11px] text-muted leading-snug mt-0.5">{options[key].hint}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Pilihan per akun. Hanya penanggung jawab yang menyimpan akun (`canManage`) boleh memilih
+ * "Otomatis", dengan kode verifikasi; pemilik dan admin hanya bisa mencabutnya.
+ */
+export function VaultModesModal({ roleId, account, canManage, onClose }: { roleId: string; account: VaultAccount; canManage: boolean; onClose: () => void }) {
+  const save = useSetVaultModes(roleId);
+  const [access, setAccess] = useState<VaultMode>(account.access_mode);
+  const [change, setChange] = useState<VaultMode>(account.change_mode);
+  const [code, setCode] = useState("");
+  const autoAllowed = canManage && !account.locked;
+  const raising = (access === "auto" && account.access_mode !== "auto") || (change === "auto" && account.change_mode !== "auto");
+  const unchanged = access === account.access_mode && change === account.change_mode;
+
+  return (
+    <Modal isOpen onClose={onClose} title={`Pilihan akun ${account.name}`} description="Bawaannya tanya dulu. Setiap akses tetap dicatat, dan pilihan bisa diubah atau dicabut kapan saja.">
+      <form
+        className="space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate({ id: account.id, access_mode: access, change_mode: change, code: raising ? code : "" }, { onSuccess: onClose });
+        }}
+      >
+        <ModeChoice legend="Cara akses" options={MODE_OPTIONS.access} value={access} onChange={setAccess} autoAllowed={autoAllowed} />
+        <ModeChoice legend="Mengubah data" options={MODE_OPTIONS.change} value={change} onChange={setChange} autoAllowed={autoAllowed} />
+        {!autoAllowed && (
+          <p className="text-[11px] text-muted">
+            {account.locked ? "Konfirmasi akun ini dulu sebelum memilih otomatis." : "Hanya penanggung jawab role yang menyimpan akun ini yang boleh memilih otomatis."}
+          </p>
+        )}
+        {raising && (
+          <>
+            <p className="text-[11px] text-muted leading-snug">
+              Akun pribadi mencatat semua tindakan atas nama pemiliknya, dan aturan sebagian aplikasi melarang akses otomatis. Pastikan Anda berhak memilih ini.
+            </p>
+            <CodeInput label="Kode verifikasi MBUTI Anda" value={code} onValueChange={setCode} recovery autoFocus />
+          </>
+        )}
+        <ErrorText error={save.error} />
+        <div className="flex justify-end gap-3">
+          <Button variant="ghost" onClick={onClose}>
+            Batal
+          </Button>
+          <Button type="submit" loading={save.isPending} disabled={unchanged || (raising && !codeReady(code))}>
+            Simpan
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Dua puluh akses terakhir: kapan, untuk tugas apa, dan atas izin siapa. */
+export function VaultAccessModal({ roleId, account, onClose }: { roleId: string; account: VaultAccount; onClose: () => void }) {
+  const { Entries, isLoading, isError, error } = useVaultAccessLog(roleId, account.id);
+  return (
+    <Modal isOpen onClose={onClose} title={`Catatan akses ${account.name}`} description="Setiap kali role membuka akun ini untuk sebuah tugas.">
+      {isError ? (
+        <ErrorText error={error} />
+      ) : isLoading || !Entries ? (
+        <p className="text-sm text-muted">Memuat...</p>
+      ) : Entries.length === 0 ? (
+        <p className="text-sm text-muted">Belum pernah diakses.</p>
+      ) : (
+        <ul className="divide-y divide-line/70 max-h-96 overflow-y-auto">
+          {Entries.map((e) => (
+            <li key={e.id} className="py-2.5 space-y-0.5">
+              <p className="text-sm text-ink break-words">{e.task_title || "Tugas tanpa judul"}</p>
+              <p className="text-[11px] text-faint">
+                {formatDateTime(e.created_at)}
+                {e.requested_by_name ? ` · diminta ${e.requested_by_name}` : ""}
+                {" · "}
+                {e.mode === "auto" ? "otomatis" : `diizinkan ${e.approved_by_name ?? "anggota yang sudah keluar"}`}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex justify-end pt-4">
+        <Button variant="ghost" onClick={onClose}>
+          Tutup
+        </Button>
+      </div>
     </Modal>
   );
 }

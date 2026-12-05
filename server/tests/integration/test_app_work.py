@@ -60,8 +60,13 @@ class BrowserLlm:
         return Generation(await self.model(system, user, schema), 1000, 100)
 
 
-async def prepare(world, app, *, password: str = PASSWORD) -> tuple[str, str]:
-    """Role yang ditanggung `a_member` beserta satu akun brankas."""
+async def prepare(
+    world, app, *, password: str = PASSWORD, access: str = "auto", change: str = "ask"
+) -> tuple[str, str]:
+    """
+    Role yang ditanggung `a_member` beserta satu akun brankas. Uji kerja di aplikasi memakai
+    cara akses otomatis; "tanya dulu" diuji di test_vault_modes.py.
+    """
     [agent] = await add_agents(world, "a", "Rani")
     async with world.sessions() as session:
         await session.execute(
@@ -76,6 +81,8 @@ async def prepare(world, app, *, password: str = PASSWORD) -> tuple[str, str]:
             name="Aplikasi Tiruan",
             responsible_member_id=world.members["a_member"].id,
             password_changed_at=world.members["a_member"].joined_at,
+            access_mode=access,
+            change_mode=change,
         )
         for column, value in (
             ("url", f"{app.url}/masuk"),

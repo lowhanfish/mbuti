@@ -1,8 +1,13 @@
 """Akun brankas yang boleh dipakai program, beserta sesi tersimpannya."""
 
 import json
+import uuid
 
-from app.models import Agent, Membership, VaultAccount
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Agent, BrowserRun, Membership, Task, VaultAccessLog, VaultAccount
+from app.models.base import utcnow
 from app.services.vault import secrets
 from app.services.vault.addresses import origin_of
 
@@ -11,6 +16,58 @@ LOCKED = "Akun brankas perlu dikonfirmasi penanggung jawab di tab Brankas."
 BLOCKED = (
     "Akun brankas ini gagal masuk sebelumnya. Ganti passwordnya atau konfirmasi di tab Brankas."
 )
+
+
+# Kunci di `BrowserRun.inputs`: anggota yang mengizinkan akses untuk putaran ini
+ACCESS_OK = "izin_akses"
+
+
+def needs_access(account: VaultAccount, run: BrowserRun) -> bool:
+    """Cara akses "tanya dulu" dan putaran ini belum diizinkan."""
+    return account.access_mode != "auto" and not (run.inputs or {}).get(ACCESS_OK)
+
+
+def ask_access(run: BrowserRun, account: VaultAccount, task: Task) -> str:
+    """Putaran menunggu izin akses; satu kali izin berlaku untuk seluruh putaran."""
+    question = (
+        f'Boleh saya akses {account.name} untuk mengerjakan tugas "{task.title}"? '
+        "Sesudah diizinkan, saya masuk sendiri."
+    )
+    run.status = "waiting_approval"
+    run.pending = {"kind": "access", "question": question, "values": [], "choices": []}
+    run.message = "Menunggu izin akses."
+    run.claimed_at = None
+    return question
+
+
+def allow_access(run: BrowserRun, member_id: uuid.UUID) -> None:
+    run.inputs = {**(run.inputs or {}), ACCESS_OK: str(member_id)}
+
+
+async def record_access(
+    session: AsyncSession, run: BrowserRun, account: VaultAccount, task: Task
+) -> None:
+    """Dicatat sekali per putaran, saat program pertama kali membuka akunnya."""
+    seen = await session.scalar(
+        select(VaultAccessLog.id).where(VaultAccessLog.run_id == run.id).limit(1)
+    )
+    if seen:
+        return
+    allowed = (run.inputs or {}).get(ACCESS_OK)
+    session.add(
+        VaultAccessLog(
+            organization_id=run.organization_id,
+            account_id=account.id,
+            agent_id=run.agent_id,
+            task_id=run.task_id,
+            run_id=run.id,
+            task_title=(task.title or "")[:300],
+            requested_by_member_id=run.created_by_member_id,
+            approved_by_member_id=uuid.UUID(allowed) if allowed else None,
+            mode="ask" if allowed else "auto",
+        )
+    )
+    account.last_accessed_at = utcnow()
 
 
 def is_locked(account: VaultAccount, responsible: Membership | None) -> bool:

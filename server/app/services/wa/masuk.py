@@ -12,15 +12,27 @@ penjelasan.
 
 import datetime
 import logging
+import re
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
-from app.core.exceptions import AppException
-from app.models import Agent, Approval, Task, WaDelegation, WaMessage, WaRequest
+from app.core.exceptions import AppException, ConflictException
+from app.models import (
+    Agent,
+    Approval,
+    SkillProposal,
+    Task,
+    User,
+    WaDelegation,
+    WaMessage,
+    WaRequest,
+)
 from app.models.base import utcnow
+from app.services import audit
 from app.services.engine import approvals
+from app.services.formation import usulan
 from app.services.wa import (
     diskusi,
     kabar,
@@ -196,7 +208,9 @@ async def handle(
         request_id = session.info.pop("wa_request_id", None)
         if request_id:
             message.request_id = request_id
-        outbox.queue(
+        proposal_id = session.info.pop("wa_proposal_id", None)
+        message.proposal_id = proposal_id
+        sent = outbox.queue(
             session,
             organization_id,
             phone,
@@ -204,8 +218,12 @@ async def handle(
             reply_to_ref=inbound.provider_ref or None,
             request_id=request_id,
         )
+        sent.proposal_id = proposal_id
         outbox.flush_later(session)
+        drafting = session.info.pop("skill_enqueue", None)
         await session.commit()
+    if drafting:
+        usulan.enqueue(drafting)
     outbox.trigger_delivery()
     return reply
 
@@ -258,6 +276,16 @@ async def _read(session: AsyncSession, member_id, phone: str, inbound: Inbound) 
                 str(request.shown.get("question", "")),
             )
         )
+    for proposal in await usulan.open_for_member(session, member_id):
+        agent = await session.get(Agent, proposal.agent_id)
+        jobs.append(
+            pahami.Job(
+                proposal.code,
+                f"Cara kerja baru: {proposal.name}"[:80],
+                agent.name if agent else "",
+                "Simpan sebagai keterampilan baru?",
+            )
+        )
     replied = None
     if inbound.reply_to_ref:
         replied = await session.scalar(
@@ -284,11 +312,78 @@ async def _read(session: AsyncSession, member_id, phone: str, inbound: Inbound) 
     return understood or parse.read(inbound.text)
 
 
+SAVE_WORDS = {"simpan", "disimpan", "simpankan"}
+
+
+async def _proposal(
+    session: AsyncSession, member, inbound: Inbound, intent: parse.Intent
+) -> tuple[str, str] | None:
+    """
+    Pesan tentang usulan cara kerja (C001): lewat kode, balasan pada pesan usulannya, atau tanpa
+    kode bila hanya ada satu usulan dan tidak ada persetujuan pekerjaan yang menunggu. None bila
+    pesannya bukan tentang usulan.
+    """
+    words = set(re.findall(r"[a-z]+", inbound.text.lower()))
+    proposal = None
+    if intent.code and intent.code.startswith("C"):
+        proposal = await usulan.by_code(session, member.organization_id, intent.code)
+        if proposal is None:
+            return f"Kode {intent.code} tidak dikenal.", "clarify"
+    elif inbound.reply_to_ref:
+        replied = await session.scalar(
+            select(WaMessage.proposal_id).where(
+                WaMessage.provider_ref == inbound.reply_to_ref, WaMessage.direction == "out"
+            )
+        )
+        if replied:
+            proposal = await session.get(SkillProposal, replied)
+    if proposal is None and not intent.code:
+        ready = await usulan.open_for_member(session, member.id)
+        saving = bool(words & SAVE_WORDS)
+        if len(ready) == 1 and (
+            saving
+            or (
+                intent.kind == "decision"
+                and not await permintaan.open_for_member(session, member.id)
+            )
+        ):
+            proposal = ready[0]
+    if proposal is None:
+        return None
+    session.info["wa_proposal_id"] = proposal.id
+    agent = await session.get(Agent, proposal.agent_id)
+    decision = intent.decision if intent.kind == "decision" else None
+    if decision is None and words & SAVE_WORDS and not words & parse.CONDITIONAL:
+        decision = "approved"
+    if decision is None:
+        if proposal.status == "ready" and agent is not None:
+            return usulan.describe(proposal, agent, "Ini usulan cara kerjanya."), "view"
+        return f"Cara kerja {proposal.code} sedang tidak menunggu keputusan.", "closed"
+    try:
+        said = await usulan.decide(session, proposal, member, decision, intent.note)
+    except ConflictException as exc:
+        return exc.message, "refused"
+    # Keputusan lewat WhatsApp masuk jejak audit seperti keputusan lewat aplikasi
+    audit.add_entry(
+        session,
+        action="role.cara_kerja",
+        organization_id=member.organization_id,
+        user=await session.get(User, member.user_id),
+        target=f"{proposal.code} lewat WhatsApp: {VERB.get(decision, decision)}",
+    )
+    if proposal.status == "drafting":
+        session.info["skill_enqueue"] = proposal.id
+    return said, "decision"
+
+
 async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:
     answered = await _otp(session, member, inbound)
     if answered:
         return answered
     intent = await _read(session, member.id, number.phone, inbound)
+    about_proposal = await _proposal(session, member, inbound, intent)
+    if about_proposal:
+        return about_proposal
     member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
     request, problem = await _target(session, member_id, inbound, intent)
     if problem:

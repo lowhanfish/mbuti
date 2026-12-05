@@ -11,6 +11,7 @@ import type {
   FinalRequest,
   FormationInterface,
   MaterialsRequest,
+  SkillProposalInterface,
   ToolRequestInterface,
   VersionDetailInterface,
   VersionInterface,
@@ -107,5 +108,45 @@ export const useRestoreVersion = (id: string) => {
       swallAlert("revisi dari versi lama dibuat", "success");
     },
     onError: (err: Error) => swallAlert(`gagal dipulihkan: ${err.message}`, "error"),
+  });
+};
+
+/** Usulan cara kerja baru; dimuat ulang selama ada yang masih disusun. */
+export const useSkillProposals = (id: string) => {
+  const url = useUrlStore((state) => state.URL.APP);
+  const { data, isLoading } = useQuery({
+    queryFn: () => fetchData<ApiResponse<SkillProposalInterface[]>>(`${url}${BASE}/${id}/pembentukan/usulan`),
+    queryKey: ["role", "usulan", id],
+    enabled: Boolean(id),
+    refetchInterval: (query) => (query.state.data?.data?.some((p) => p.status === "drafting") ? 3000 : false),
+  });
+  return { Proposals: data?.data ?? [], isLoading };
+};
+
+export const useRequestSkill = (id: string) => {
+  const url = useUrlStore((state) => state.URL.APP);
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: { topic: string }) =>
+      fetchData<ApiResponse<SkillProposalInterface>>(`${url}${BASE}/${id}/pembentukan/usulan`, { method: "POST", body }),
+    onSuccess: (res) => {
+      invalidate();
+      swallAlert(res.message ?? "cara kerja sedang disusun", "success");
+    },
+    onError: (err: Error) => swallAlert(`cara kerja gagal diminta: ${err.message}`, "error"),
+  });
+};
+
+export const useDecideSkill = (id: string) => {
+  const url = useUrlStore((state) => state.URL.APP);
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ proposalId, ...body }: { proposalId: string; decision: "approved" | "revise" | "rejected"; note?: string }) =>
+      fetchData<ApiResponse<SkillProposalInterface>>(`${url}${BASE}/${id}/pembentukan/usulan/${proposalId}/putuskan`, { method: "POST", body }),
+    onSuccess: (res) => {
+      invalidate();
+      swallAlert(res.message ?? "tersimpan", "success");
+    },
+    onError: (err: Error) => swallAlert(`gagal: ${err.message}`, "error"),
   });
 };

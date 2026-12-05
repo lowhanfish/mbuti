@@ -11,8 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentMember
 from app.api.v1.common import parse_id
 from app.api.v1.endpoints.admin.brankas.schema import (
+    MAX_ACCESS_LOG,
     MAX_ACCOUNTS,
+    ModesBody,
     VaultAccess,
+    VaultAccessEntry,
     VaultAccountItem,
     VaultCode,
     VaultData,
@@ -26,7 +29,7 @@ from app.core.exceptions import (
 )
 from app.core.totp import TotpKey, parse_key
 from app.db.transaction import commit_or_raise_unique_conflict
-from app.models import Agent, Membership, User, VaultAccount
+from app.models import Agent, Membership, User, VaultAccessLog, VaultAccount
 from app.models.base import utcnow
 from app.services import two_factor
 from app.services.browser.accounts import is_locked
@@ -37,6 +40,10 @@ ROLE_NOT_FOUND = "Role tidak ditemukan."
 NOT_FOUND = "Akun brankas tidak ditemukan."
 NAME_TAKEN = "Nama aplikasi sudah dipakai di brankas role ini."
 LOCKED = "Konfirmasi akun ini terlebih dahulu."
+NOT_ALLOWED_LOG = "Catatan akses hanya untuk penanggung jawab role, pemilik, atau admin."
+NOT_ALLOWED_ASK = (
+    "Hanya penanggung jawab role, pemilik, atau admin yang dapat mencabut pilihan ini."
+)
 BLOCKED = {
     "viewer": "Pemantau tidak dapat mengubah brankas.",
     "no_responsible": "Role ini belum punya penanggung jawab.",
@@ -88,7 +95,12 @@ async def _scope(
         blocker = "two_factor_off"
     else:
         blocker = ""
-    access = VaultAccess(can_manage=not blocker, blocker=blocker, responsible_name=name)
+    sees = member.access_role in ("owner", "admin") or (
+        responsible is not None and responsible.id == member.membership.id
+    )
+    access = VaultAccess(
+        can_manage=not blocker, can_view_log=sees, blocker=blocker, responsible_name=name
+    )
     return Scope(member, agent, responsible, access)
 
 
@@ -113,9 +125,7 @@ async def _account(session: AsyncSession, scope: Scope, account_id: str) -> Vaul
 
 
 def _item(scope: Scope, account: VaultAccount) -> VaultAccountItem:
-    sees_username = scope.member.access_role in ("owner", "admin") or (
-        scope.responsible is not None and scope.responsible.id == scope.member.membership.id
-    )
+    sees_username = scope.access.can_view_log
     return VaultAccountItem(
         id=str(account.id),
         name=account.name,
@@ -127,7 +137,9 @@ def _item(scope: Scope, account: VaultAccount) -> VaultAccountItem:
         locked=is_locked(account, scope.responsible),
         login_failed=account.login_blocked_at is not None,
         password_changed_at=account.password_changed_at,
-        last_used_at=account.last_used_at,
+        access_mode=account.access_mode,
+        change_mode=account.change_mode,
+        last_accessed_at=account.last_accessed_at,
         created_at=account.created_at,
         updated_at=account.updated_at,
     )
@@ -269,6 +281,9 @@ async def confirm_account(
     scope = await _manage(session, member, role_id)
     account = await _account(session, scope, account_id)
     await two_factor.require_code(session, member.user.id, code)
+    if account.responsible_member_id != member.membership.id:
+        # Pilihan "otomatis" milik penanggung jawab sebelumnya tidak ikut berpindah
+        account.access_mode = account.change_mode = "ask"
     account.responsible_member_id = member.membership.id
     account.login_blocked_at = None
     account.updated_at = utcnow()
@@ -290,3 +305,67 @@ async def show_code(
     await session.commit()
     now = time.time()
     return VaultCode(code=key.code_at(now), expires_in=key.seconds_left(now), period=key.period)
+
+
+async def set_modes(
+    session: AsyncSession, member: CurrentMember, role_id: str, account_id: str, body: ModesBody
+) -> VaultAccountItem:
+    """
+    Hanya pemilik akun (penanggung jawab yang menyimpannya) yang boleh memilih "otomatis", dengan
+    kode authenticator. Mencabut ke "tanya dulu" boleh juga oleh pemilik atau admin organisasi.
+    """
+    scope = await _scope(session, member, role_id, lock=True)
+    account = await _account(session, scope, account_id)
+    raising = (body.access_mode == "auto" and account.access_mode != "auto") or (
+        body.change_mode == "auto" and account.change_mode != "auto"
+    )
+    if raising:
+        if scope.access.blocker:
+            raise ForbiddenException(BLOCKED[scope.access.blocker])
+        if is_locked(account, scope.responsible):
+            raise ConflictException(LOCKED)
+        await two_factor.require_code(session, member.user.id, body.code)
+    elif not scope.access.can_view_log:
+        raise ForbiddenException(NOT_ALLOWED_ASK)
+    account.access_mode, account.change_mode = body.access_mode, body.change_mode
+    account.updated_at = utcnow()
+    await session.commit()
+    return _item(scope, account)
+
+
+async def access_log(
+    session: AsyncSession, member: CurrentMember, role_id: str, account_id: str
+) -> list[VaultAccessEntry]:
+    scope = await _scope(session, member, role_id)
+    if not scope.access.can_view_log:
+        raise ForbiddenException(NOT_ALLOWED_LOG)
+    account = await _account(session, scope, account_id)
+    logs = list(
+        await session.scalars(
+            select(VaultAccessLog)
+            .where(VaultAccessLog.account_id == account.id)
+            .order_by(VaultAccessLog.created_at.desc())
+            .limit(MAX_ACCESS_LOG)
+        )
+    )
+    ids = {i for log in logs for i in (log.requested_by_member_id, log.approved_by_member_id) if i}
+    names: dict = {}
+    if ids:
+        rows = await session.execute(
+            select(Membership.id, User.full_name)
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.id.in_(ids))
+        )
+        names = dict(rows.all())
+    return [
+        VaultAccessEntry(
+            id=str(log.id),
+            created_at=log.created_at,
+            mode=log.mode,
+            task_id=str(log.task_id) if log.task_id else None,
+            task_title=log.task_title,
+            requested_by_name=names.get(log.requested_by_member_id),
+            approved_by_name=names.get(log.approved_by_member_id),
+        )
+        for log in logs
+    ]

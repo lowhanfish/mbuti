@@ -58,7 +58,7 @@ class RunChoice(BaseModel):
 
 
 class RunPending(BaseModel):
-    kind: Literal["approval", "otp", "question", "button"]
+    kind: Literal["approval", "access", "otp", "question", "button"]
     question: str
     values: list[NamedValue]
     choices: list[RunChoice] = []

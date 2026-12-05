@@ -2,6 +2,7 @@ import {
   VAULT_MAX_ACCOUNTS,
   VAULT_MAX_OTHER_URLS,
   type VaultAccess,
+  type VaultMode,
   type VaultAccount,
   type VaultCode,
   type VaultInput,
@@ -43,6 +44,7 @@ const scopeOf = (ctx: MockContext): Scope | MockResponse => {
     agent,
     access: {
       can_manage: blocker === "",
+      can_view_log: ["owner", "admin"].includes(self.access_role) || owner?.id === self.id,
       blocker,
       responsible_name: ctx.db.users.find((u) => u.id === owner?.user_id)?.full_name ?? null,
     },
@@ -64,7 +66,9 @@ const toAccount = (scope: Scope, a: MockVaultAccount): VaultAccount => {
     locked: a.responsible_member_id !== scope.agent.owner_member_id,
     login_failed: Boolean(a.login_failed),
     password_changed_at: a.password_changed_at,
-    last_used_at: a.last_used_at,
+    access_mode: a.access_mode,
+    change_mode: a.change_mode,
+    last_accessed_at: a.last_accessed_at,
     created_at: a.created_at,
     updated_at: a.updated_at,
   };
@@ -156,7 +160,10 @@ export const brankasRoutes: MockRoute[] = [
         ...fields,
         responsible_member_id: scope.self.id,
         password_changed_at: now,
-        last_used_at: null,
+        access_mode: "ask",
+        change_mode: "ask",
+        last_accessed_at: null,
+        access_log: [],
         created_at: now,
         updated_at: now,
       };
@@ -201,6 +208,8 @@ export const brankasRoutes: MockRoute[] = [
       if (failed(scope)) return scope;
       const account = findAccount(ctx, scope);
       if (!account) return fail(404, "Akun brankas tidak ditemukan.");
+      // Pilihan otomatis milik penanggung jawab sebelumnya tidak ikut berpindah
+      if (account.responsible_member_id !== scope.self.id) Object.assign(account, { access_mode: "ask", change_mode: "ask" });
       account.responsible_member_id = scope.self.id;
       account.login_failed = false;
       account.updated_at = nowIso();
@@ -220,6 +229,41 @@ export const brankasRoutes: MockRoute[] = [
       const expires_in = 30 - (Math.floor(Date.now() / 1000) % 30);
       const step = Math.floor(Date.now() / 30000);
       return ok<VaultCode>({ code: String((step * 7919) % 1_000_000).padStart(6, "0"), expires_in, period: 30 });
+    },
+  },
+  {
+    method: "POST",
+    path: `${BASE}/:account_id/pilihan`,
+    handler: (ctx) => {
+      const scope = scopeOf(ctx);
+      if (failed(scope)) return scope;
+      const account = findAccount(ctx, scope);
+      if (!account) return fail(404, "Akun brankas tidak ditemukan.");
+      const b = (ctx.body ?? {}) as { access_mode?: unknown; change_mode?: unknown; code?: unknown };
+      const valid = (v: unknown): v is VaultMode => v === "ask" || v === "auto";
+      if (!valid(b.access_mode) || !valid(b.change_mode)) return fail(422, "Pilihan tidak dikenal.");
+      const raising = (b.access_mode === "auto" && account.access_mode !== "auto") || (b.change_mode === "auto" && account.change_mode !== "auto");
+      if (raising) {
+        const managed = manage(ctx);
+        if (failed(managed)) return managed;
+        if (account.responsible_member_id !== scope.self.id) return fail(409, "Konfirmasi akun ini terlebih dahulu.");
+      } else if (!scope.access.can_view_log) {
+        return fail(403, "Hanya penanggung jawab role, pemilik, atau admin yang dapat mencabut pilihan ini.");
+      }
+      Object.assign(account, { access_mode: b.access_mode, change_mode: b.change_mode, updated_at: nowIso() });
+      return ok(toAccount(scope, account), "Pilihan akun disimpan.");
+    },
+  },
+  {
+    method: "GET",
+    path: `${BASE}/:account_id/akses`,
+    handler: (ctx) => {
+      const scope = scopeOf(ctx);
+      if (failed(scope)) return scope;
+      if (!scope.access.can_view_log) return fail(403, "Catatan akses hanya untuk penanggung jawab role, pemilik, atau admin.");
+      const account = findAccount(ctx, scope);
+      if (!account) return fail(404, "Akun brankas tidak ditemukan.");
+      return ok(account.access_log.slice(0, 20));
     },
   },
 ];

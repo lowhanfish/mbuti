@@ -21,19 +21,23 @@ import time
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import ConflictException
 from app.models import (
     Agent,
     AgentRelation,
     AgentSkill,
     Approval,
     LlmCall,
+    Membership,
     Task,
     TaskStep,
     ToolRequest,
     WaMessage,
+    WaNumber,
     WaRequest,
 )
 from app.models.base import utcnow
+from app.services.formation import usulan
 from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
 from app.services.tools.catalog import CATALOG, map_tool
@@ -84,12 +88,24 @@ e. MBUTI belum menyediakan (status direncanakan atau tidak ada): katakan masih d
 Hanya pakai daftar keterampilan yang diberikan; jangan menganggap role punya keterampilan yang
 tidak tercantum.
 
+Cara kerja baru: bila yang diminta bisa dikerjakan dengan alat yang ada (atau dipelajari dari
+internet) tetapi Anda belum punya cara kerjanya, tawarkan "mau saya susunkan cara kerja barunya?".
+Cara kerja hanya disimpan bila pemilik menyetujui usulannya nanti.
+
 needed: bila pemilik meminta kemampuan yang tidak dimiliki role mana pun (langkah d atau e), tulis
-kemampuan itu dalam 1 sampai 3 kata (mis. "video"); selain itu kosong."""
+kemampuan itu dalam 1 sampai 3 kata (mis. "video"); selain itu kosong.
+
+make_skill: bila pemilik MEMINTA atau MENYETUJUI agar Anda menyusun cara kerja atau keterampilan
+baru (mis. "buatkan cara kerja untuk ...", "ya, susunkan"), tulis apa yang harus disusun dalam satu
+kalimat; selain itu kosong. Jangan diisi bila pemilik hanya bertanya."""
 
 SCHEMA = {
     "type": "OBJECT",
-    "properties": {"answer": {"type": "STRING"}, "needed": {"type": "STRING"}},
+    "properties": {
+        "answer": {"type": "STRING"},
+        "needed": {"type": "STRING"},
+        "make_skill": {"type": "STRING"},
+    },
     "required": ["answer", "needed"],
 }
 
@@ -274,12 +290,33 @@ async def answer(
     if needed:
         await _note_needed(session, agent, needed)
     lines = [f"*{agent.name}:* {reply}"]
+    topic = " ".join(str(generation.data.get("make_skill") or "").split())[:500]
+    if topic:
+        lines.append(await _start_skill(session, agent, request, topic))
     if request.status == "open" and _needs_reminder(history, request.code):
         lines.append(
             f"\n_{request.code} masih menunggu keputusan Anda. Balas saja, mis. oke lanjut atau "
             "tolong perbaiki ..._"
         )
     return "\n".join(lines)
+
+
+async def _start_skill(session: AsyncSession, agent: Agent, request: WaRequest, topic: str) -> str:
+    """Usulan cara kerja baru dari diskusi; disusun worker, lalu dikirim untuk disepakati."""
+    member = await session.get(Membership, request.member_id)
+    number = await session.get(WaNumber, request.number_id) if request.number_id else None
+    if member is None:
+        return ""
+    try:
+        proposal = await usulan.start(session, agent, member, topic, number)
+    except ConflictException as exc:
+        return f"\n_Cara kerja baru belum bisa disusun: {exc.message}_"
+    # Antrean dikirim sesudah commit oleh `masuk.handle`
+    session.info["skill_enqueue"] = proposal.id
+    return (
+        f"\n_Saya susun dulu cara kerjanya ({proposal.code}). Nanti saya kirim untuk Anda periksa; "
+        "baru disimpan bila Anda setuju._"
+    )
 
 
 async def _note_needed(session: AsyncSession, agent: Agent, needed: str) -> None:

@@ -1,0 +1,135 @@
+"""Brankas: cara akses dan mengubah data per akun, serta catatan akses (PLANNING 0.17 butir 3)."""
+
+import uuid
+from types import SimpleNamespace
+
+from sqlalchemy import select
+
+from app.models import BrowserRun, VaultAccessLog, VaultAccount
+from app.services.browser import accounts, runner
+from tests.integration.tasks import ScriptedLlm, create_task, decide, detail, pending, run
+from tests.integration.test_app_work import prepare
+from tests.integration.test_vault import clock, enable, set_responsible  # noqa: F401
+
+ADMIN = "/api/v1/admin"
+APP = SimpleNamespace(url="https://app.contoh.test")
+
+
+async def _account(world, account_id: str) -> VaultAccount:
+    async with world.sessions() as session:
+        return await session.get(VaultAccount, uuid.UUID(account_id))
+
+
+async def test_ask_first_then_the_access_is_logged(
+    world, sign_in, database, queued_runs, queued_tasks
+):
+    agent, account_id = await prepare(world, APP, access="ask")
+    owner = await sign_in("a_member")
+    task_id = await create_task(
+        owner, agent, title="Laporan harian", brief="Isi laporan harian.", app_account_id=account_id
+    )
+    await run(database, task_id, ScriptedLlm())
+    run_id = queued_runs.pop(0)
+
+    # Tanya dulu: putaran berhenti sebelum peramban dibuka
+    assert await runner._claim(world.sessions, uuid.UUID(run_id)) is None
+    task = await detail(owner, task_id)
+    [approval] = pending(task)
+    assert "Boleh saya akses Aplikasi Tiruan" in approval["question"], approval
+    shown = (await owner.get(f"{ADMIN}/kerja-aplikasi/{run_id}")).json()["data"]["pending"]
+    assert shown["kind"] == "access"
+    logs = await owner.get(f"{ADMIN}/role/{agent}/brankas/{account_id}/akses")
+    assert logs.status_code == 200 and logs.json()["data"] == []
+
+    decided = await decide(owner, approval["id"], "approved")
+    assert decided.status_code == 200, decided.text
+    assert queued_runs == [run_id]
+    job = await runner._claim(world.sessions, uuid.UUID(run_id))
+    assert job is not None and job.auto_change is False
+
+    [entry] = (await owner.get(f"{ADMIN}/role/{agent}/brankas/{account_id}/akses")).json()["data"]
+    assert entry["mode"] == "ask" and entry["task_title"] == "Laporan harian"
+    assert entry["approved_by_name"] and entry["requested_by_name"]
+    assert (await _account(world, account_id)).last_accessed_at is not None
+    # Klaim berikutnya dalam putaran yang sama tidak dicatat dua kali
+    async with world.sessions() as session:
+        row = await session.get(BrowserRun, uuid.UUID(run_id))
+        row.status = "queued"
+        await session.commit()
+    assert await runner._claim(world.sessions, uuid.UUID(run_id)) is not None
+    async with world.sessions() as session:
+        assert len((await session.scalars(select(VaultAccessLog))).all()) == 1
+    viewer = await sign_in("a_viewer")
+    hidden = await viewer.get(f"{ADMIN}/role/{agent}/brankas/{account_id}/akses")
+    assert hidden.status_code == 403
+
+
+async def test_rejecting_access_stops_the_task(world, sign_in, database, queued_runs, queued_tasks):
+    agent, account_id = await prepare(world, APP, access="ask")
+    owner = await sign_in("a_member")
+    task_id = await create_task(
+        owner, agent, title="Laporan", brief="Isi laporan.", app_account_id=account_id
+    )
+    await run(database, task_id, ScriptedLlm())
+    run_id = queued_runs.pop(0)
+    await runner._claim(world.sessions, uuid.UUID(run_id))
+    [approval] = pending(await detail(owner, task_id))
+    assert (await decide(owner, approval["id"], "rejected")).status_code == 200
+    task = await detail(owner, task_id)
+    assert task["status"] == "failed" and queued_runs == []
+    async with world.sessions() as session:
+        row = await session.get(BrowserRun, uuid.UUID(run_id))
+        assert row.status == "stopped" and accounts.ACCESS_OK not in row.inputs
+        assert (await session.scalar(select(VaultAccessLog.id))) is None
+
+
+async def test_automatic_access_and_changes(world, sign_in, database, queued_runs, queued_tasks):
+    agent, account_id = await prepare(world, APP, access="auto", change="auto")
+    owner = await sign_in("a_member")
+    task_id = await create_task(
+        owner, agent, title="Kirim laporan", brief="Kirim laporan.", app_account_id=account_id
+    )
+    await run(database, task_id, ScriptedLlm())
+    job = await runner._claim(world.sessions, uuid.UUID(queued_runs.pop(0)))
+    assert job is not None and job.auto_change is True
+    async with world.sessions() as session:
+        log = await session.scalar(select(VaultAccessLog))
+        assert log.mode == "auto" and log.approved_by_member_id is None
+
+
+async def test_only_the_account_owner_turns_on_automatic(world, sign_in, clock):  # noqa: F811
+    agent, account_id = await prepare(world, APP, access="ask")
+    url = f"{ADMIN}/role/{agent}/brankas/{account_id}/pilihan"
+    member, admin = await sign_in("a_member"), await sign_in("a_admin")
+    auto = {"access_mode": "auto", "change_mode": "auto", "code": ""}
+
+    assert (await member.post(url, json=auto)).status_code == 403  # belum dua langkah
+    secret, _ = await enable(member, clock)
+    wrong = await member.post(url, json=auto)
+    assert (wrong.status_code, wrong.json()["code"]) == (422, "two_factor_invalid")
+    assert (await admin.post(url, json={**auto, "code": "000000"})).status_code == 403
+    done = await member.post(url, json={**auto, "code": clock.code(secret)})
+    assert done.status_code == 200, done.text
+    item = done.json()["data"]
+    assert (item["access_mode"], item["change_mode"]) == ("auto", "auto")
+
+    # Admin boleh mencabut tanpa kode; pemantau tidak
+    viewer = await sign_in("a_viewer")
+    ask = {"access_mode": "ask", "change_mode": "auto", "code": ""}
+    assert (await viewer.post(url, json=ask)).status_code == 403
+    revoked = await admin.post(url, json=ask)
+    assert revoked.status_code == 200 and revoked.json()["data"]["access_mode"] == "ask"
+
+    # Penanggung jawab berganti: pilihan otomatis kembali ke tanya dulu saat dikonfirmasi
+    owner = await sign_in("a_owner")
+    await set_responsible(world, agent, "a_owner")
+    owner_secret, _ = await enable(owner, clock)
+    confirmed = await owner.post(
+        f"{ADMIN}/role/{agent}/brankas/{account_id}/konfirmasi",
+        json={"code": clock.code(owner_secret)},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert (confirmed.json()["data"]["access_mode"], confirmed.json()["data"]["change_mode"]) == (
+        "ask",
+        "ask",
+    )

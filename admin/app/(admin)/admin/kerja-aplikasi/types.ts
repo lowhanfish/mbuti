@@ -23,10 +23,10 @@ export interface RunChoice {
 
 /**
  * `question`: role ragu dan bertanya. `button`: sebuah tombol mengirim data dan pemilik menentukan
- * fungsinya.
+ * fungsinya. `access`: akun brankas bercara akses "tanya dulu", role minta izin sebelum masuk.
  */
 export interface RunPending {
-  kind: "approval" | "otp" | "question" | "button";
+  kind: "approval" | "access" | "otp" | "question" | "button";
   question: string;
   values: NamedValue[];
   /** Kosong selain untuk `question` dan `button` */

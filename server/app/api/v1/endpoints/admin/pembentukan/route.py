@@ -12,6 +12,9 @@ from app.api.v1.endpoints.admin.pembentukan.schema import (
     FinalRequest,
     Formation,
     MaterialsRequest,
+    ProposalCreate,
+    ProposalDecision,
+    SkillProposalItem,
     StartRequest,
     ToolCatalogItem,
     ToolRequestItem,
@@ -117,6 +120,48 @@ async def discard(
 ) -> ApiResponse[None]:
     await service.discard(session, member, role_id)
     return ApiResponse(message="Revisi dibuang.", data=None)
+
+
+@router.get("/{role_id}/pembentukan/usulan", response_model=ApiResponse[list[SkillProposalItem]])
+async def read_proposals(
+    role_id: str, member: CurrentMember = Member, session: AsyncSession = Session
+) -> ApiResponse[list[SkillProposalItem]]:
+    return ApiResponse(data=await service.read_proposals(session, member, role_id))
+
+
+@router.post(
+    "/{role_id}/pembentukan/usulan",
+    response_model=ApiResponse[SkillProposalItem],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def create_proposal(
+    role_id: str,
+    body: ProposalCreate,
+    member: CurrentMember = Member,
+    session: AsyncSession = Session,
+) -> ApiResponse[SkillProposalItem]:
+    data = await service.create_proposal(session, member, role_id, body)
+    return ApiResponse(statusCode=202, message=f"Cara kerja {data.code} sedang disusun.", data=data)
+
+
+@router.post(
+    "/{role_id}/pembentukan/usulan/{proposal_id}/putuskan",
+    response_model=ApiResponse[SkillProposalItem],
+)
+async def decide_proposal(
+    role_id: str,
+    proposal_id: str,
+    body: ProposalDecision,
+    member: CurrentMember = Member,
+    session: AsyncSession = Session,
+) -> ApiResponse[SkillProposalItem]:
+    data = await service.decide_proposal(session, member, role_id, proposal_id, body)
+    message = {
+        "approved": f"Cara kerja {data.code} disimpan sebagai keterampilan baru.",
+        "revise": f"Cara kerja {data.code} disusun ulang.",
+        "rejected": f"Cara kerja {data.code} tidak disimpan.",
+    }[body.decision]
+    return ApiResponse(message=message, data=data)
 
 
 @router.get("/{role_id}/versi", response_model=ApiResponse[list[VersionItem]])

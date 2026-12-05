@@ -1,4 +1,4 @@
-import type { AnswerRequest, CardUpdateRequest, FinalRequest, MaterialsRequest, Skill } from "@/app/(admin)/admin/role/formation-types";
+import type { AnswerRequest, CardUpdateRequest, FinalRequest, MaterialsRequest, Skill, SkillProposalInterface } from "@/app/(admin)/admin/role/formation-types";
 import { isFailure, newId, nowIso, requireMember, text } from "../context";
 import {
   ANALYSIS_MS,
@@ -80,7 +80,101 @@ const cleanSkill = (raw: unknown, index: number): Skill | null => {
   };
 };
 
+/** Usulan cara kerja baru (PLANNING 0.17). Di mode contoh langsung tersusun, tanpa model AI. */
+const proposals: MockProposal[] = [];
+let proposalSeq = 0;
+type MockProposal = SkillProposalInterface & { agent_id: string };
+const toItem = ({ agent_id: owner, ...item }: MockProposal): SkillProposalInterface => (void owner, item);
+
+const userName = (db: MockDatabase, memberId: string) =>
+  db.users.find((u) => u.id === db.memberships.find((m) => m.id === memberId)?.user_id)?.full_name ?? null;
+
+const draftProposal = (topic: string, note: string): Partial<SkillProposalInterface> => ({
+  name: topic.replace(/^cara kerja\s*/i, "").replace(/^./, (c) => c.toUpperCase()).slice(0, 120),
+  description: `Cara kerja contoh untuk: ${topic}${note ? ` (perbaikan: ${note})` : ""}.`,
+  steps: [
+    { text: "Kumpulkan bahan dari tugas dan dokumen yang dirujuk.", approval: false },
+    { text: "Susun draf mengikuti templat organisasi.", approval: false },
+    { text: "Periksa ulang ejaan dan data sebelum diserahkan.", approval: false },
+  ],
+  tools: [mapTool("pdf")],
+  sources: [
+    {
+      no: 1,
+      title: "Contoh panduan dari internet",
+      url: "https://contoh.test/panduan",
+      domain: "contoh.test",
+      snippet: "",
+      retrieved_at: nowIso(),
+    },
+  ],
+  flags: [],
+  from_internet: true,
+  status: "ready",
+});
+
 export const pembentukanRoutes: MockRoute[] = [
+  {
+    method: "GET",
+    path: `${BASE}/:id/pembentukan/usulan`,
+    handler: (ctx) => {
+      const found = viewable(ctx);
+      if (isGuardFailure(found)) return found;
+      return ok(proposals.filter((p) => p.agent_id === found.agent.id).map(toItem));
+    },
+  },
+  {
+    method: "POST",
+    path: `${BASE}/:id/pembentukan/usulan`,
+    handler: (ctx) => {
+      const found = requireEditor(ctx);
+      if (isGuardFailure(found)) return found;
+      const topic = text((ctx.body as { topic?: unknown } | null)?.topic, 500);
+      if (topic.length < 5) return fail(422, "Sebutkan cara kerja apa yang ingin dibuat.");
+      proposalSeq += 1;
+      const item = {
+        id: newId("usl"),
+        agent_id: found.agent.id,
+        code: `C${String(proposalSeq).padStart(3, "0")}`,
+        topic,
+        round_no: 1,
+        note: "",
+        error_message: null,
+        requested_by_name: userName(ctx.db, found.self.id),
+        decided_by_name: null,
+        decided_at: null,
+        via_whatsapp: false,
+        created_at: nowIso(),
+        ...(draftProposal(topic, "") as Required<Pick<SkillProposalInterface, "name" | "description" | "steps" | "tools" | "sources" | "flags" | "from_internet" | "status">>),
+      };
+      proposals.unshift(item);
+      return ok(toItem(item), `Cara kerja ${item.code} sedang disusun.`, 202);
+    },
+  },
+  {
+    method: "POST",
+    path: `${BASE}/:id/pembentukan/usulan/:pid/putuskan`,
+    handler: (ctx) => {
+      const found = requireEditor(ctx);
+      if (isGuardFailure(found)) return found;
+      const item = proposals.find((p) => p.id === ctx.params.pid && p.agent_id === found.agent.id);
+      if (!item) return fail(404, "Usulan cara kerja tidak ditemukan.");
+      if (item.status !== "ready") return fail(409, `Cara kerja ${item.code} sudah diputuskan.`);
+      const body = (ctx.body ?? {}) as { decision?: string; note?: unknown };
+      const note = text(body.note, 1000);
+      if (body.decision === "revise") {
+        if (note.length < 5) return fail(409, "Tuliskan perbaikannya (minimal 5 karakter).");
+        Object.assign(item, draftProposal(item.topic, note), { round_no: item.round_no + 1, note });
+      } else {
+        item.status = body.decision === "approved" ? "approved" : "rejected";
+        item.decided_by_name = userName(ctx.db, found.self.id);
+        item.decided_at = nowIso();
+      }
+      const data = toItem(item);
+      const message = { approved: "disimpan sebagai keterampilan baru", revise: "disusun ulang", rejected: "tidak disimpan" }[body.decision ?? "rejected"] ?? "diputuskan";
+      return ok(data, `Cara kerja ${item.code} ${message}.`);
+    },
+  },
   {
     method: "GET",
     path: `${BASE}/:id/pembentukan`,

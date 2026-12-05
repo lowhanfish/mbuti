@@ -6,6 +6,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     String,
@@ -17,6 +18,8 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 
 from app.db.base import Base
 from app.models.base import created_at, created_by, updated_at, uuid_pk
+
+PROPOSAL_STATUSES = ("drafting", "ready", "approved", "rejected", "failed")
 
 REVISION_STATUSES = (
     "draft",
@@ -100,6 +103,7 @@ class AgentSkill(Base):
     __table_args__ = (
         UniqueConstraint("revision_id", "key", name="uq_agent_skills_key"),
         CheckConstraint(f"support IN {TOOL_SUPPORTS}", name="support"),
+        CheckConstraint("origin IN ('formation', 'learned')", name="origin"),
     )
 
     id = uuid_pk()
@@ -121,6 +125,11 @@ class AgentSkill(Base):
     support = Column(String(12), nullable=False, default="supported")
     substitute_note = Column(String(400), nullable=False, default="")
     sort_order = Column(Integer, nullable=False, default=0)
+    # formation: dari pembentukan role; learned: cara kerja baru yang disepakati (PLANNING 0.17)
+    origin = Column(String(12), nullable=False, default="formation", server_default="formation")
+    # Untuk learned: [{title, url, domain, retrieved_at}] dan kode usulannya
+    sources = Column(JSONB, nullable=False, default=list, server_default="[]")
+    proposal_code = Column(String(12), nullable=True)
 
 
 class AgentFormationMessage(Base):
@@ -180,3 +189,65 @@ class ToolRequest(Base):
     requested = Column(String(80), nullable=False)
     status = Column(String(10), nullable=False, default="open")
     created_at = created_at()
+
+
+class SkillProposal(Base):
+    """
+    Usulan cara kerja baru untuk sebuah role (PLANNING 0.17): disusun AI dari alat yang ada, dan
+    bila perlu dari internet, lalu disimpan hanya bila disepakati pengguna role. Kodenya C001,
+    C002, dan seterusnya, dan bisa diputuskan lewat WhatsApp seperti persetujuan pekerjaan.
+    """
+
+    __tablename__ = "skill_proposals"
+    __table_args__ = (CheckConstraint(f"status IN {PROPOSAL_STATUSES}", name="status"),)
+
+    id = uuid_pk()
+    seq = Column(Integer, Identity(), nullable=False)
+    organization_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    agent_id = Column(
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    requested_by_member_id = Column(
+        UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True
+    )
+    # Nomor WhatsApp tempat usulan dibicarakan; kosong bila dari aplikasi
+    number_id = Column(
+        UUID(as_uuid=True), ForeignKey("wa_numbers.id", ondelete="SET NULL"), nullable=True
+    )
+    topic = Column(String(500), nullable=False)
+    status = Column(String(10), nullable=False, default="drafting", index=True)
+    # Putaran penyusunan; naik setiap diminta perbaikan
+    round_no = Column(Integer, nullable=False, default=1)
+    # Catatan perbaikan dari pengguna untuk putaran berikutnya
+    note = Column(String(1000), nullable=False, default="")
+    name = Column(String(120), nullable=False, default="")
+    description = Column(String(600), nullable=False, default="")
+    # [{text, approval}]
+    steps = Column(JSONB, nullable=False, default=list)
+    # [{key, requested, name, support, note}], hanya dari katalog
+    tools = Column(JSONB, nullable=False, default=list)
+    # [{no, title, url, domain, snippet, retrieved_at}]
+    sources = Column(JSONB, nullable=False, default=list)
+    # Kalimat yang tampak seperti perintah tersembunyi atau program: [{text, why}]
+    flags = Column(JSONB, nullable=False, default=list)
+    from_internet = Column(Boolean, nullable=False, default=False)
+    error_message = Column(String(300), nullable=True)
+    decided_by_member_id = Column(
+        UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+    # Versi role tempat keterampilan ini disimpan
+    revision_id = Column(
+        UUID(as_uuid=True), ForeignKey("agent_revisions.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at = created_at()
+    updated_at = updated_at()
+
+    @property
+    def code(self) -> str:
+        return f"C{self.seq:03d}"

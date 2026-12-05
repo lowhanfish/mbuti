@@ -205,15 +205,23 @@ async def decide(
 ) -> None:
     """Keputusan atas tombol yang akan ditekan. Tugas dan putaran sudah dikunci."""
     name = await engine.member_name(session, member.id)
+    access = (run.pending or {}).get("kind") == "access"
     if decision != "approved":
-        await records.add_event(session, run, f"Ditolak {name}. Tombol tidak ditekan.", "blocked")
-        records.close(run, "stopped", "Ditolak. Tombol tidak ditekan.")
+        message = "Akses ke akun brankas ditolak." if access else "Ditolak. Tombol tidak ditekan."
+        await records.add_event(session, run, f"{message} ({name})", "blocked")
+        records.close(run, "stopped", message)
         await engine.halt(session, task, "failed", "Tugas ditolak dan dihentikan.")
         return
     if run.status != "waiting_approval":
         raise ConflictException(NOT_WAITING)
     await _usable(session, task, run)
     pending = run.pending
+    if access:
+        # Satu izin untuk seluruh putaran; tombol yang mengubah data tetap mengikuti brankas
+        accounts.allow_access(run, member.id)
+        await records.add_event(session, run, f"Akses diizinkan {name}.", "done")
+        _resume(task, run, run.memory)
+        return
     approved = {k: pending[k] for k in ("key", "values", "target")}
     await records.add_event(session, run, f"Disetujui {name}.", "done")
     run.approved_by_member_id = member.id

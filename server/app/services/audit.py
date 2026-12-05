@@ -90,6 +90,12 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
         "role.bentuk", "Menjawab tanya jawab role"
     ),
     ("POST", "/role/{role_id}/pembentukan/batal"): Action("role.bentuk", "Membuang revisi role"),
+    ("POST", "/role/{role_id}/pembentukan/usulan"): Action(
+        "role.cara_kerja", "Meminta cara kerja baru untuk role"
+    ),
+    ("POST", "/role/{role_id}/pembentukan/usulan/{proposal_id}/putuskan"): Action(
+        "role.cara_kerja", "Memutuskan usulan cara kerja role"
+    ),
     ("POST", "/role/{role_id}/pembentukan/final"): Action("role.final", "Mem-Final versi role"),
     ("POST", "/role/{role_id}/versi/{version_id}/pulihkan"): Action(
         "role.pulihkan", "Memulihkan versi role"
@@ -106,6 +112,9 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
     ),
     ("POST", "/role/{role_id}/brankas/{account_id}/kode"): Action(
         "brankas.kode", "Melihat kode authenticator"
+    ),
+    ("POST", "/role/{role_id}/brankas/{account_id}/pilihan"): Action(
+        "brankas.pilihan", "Mengubah pilihan otomatis atau tanya dulu akun brankas"
     ),
     ("POST", "/kerja-aplikasi/{run_id}/putuskan"): Action(
         "aplikasi.putuskan", "Memutuskan kerja di aplikasi"

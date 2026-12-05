@@ -5,7 +5,9 @@ import type { MockDatabase } from "./seed";
 
 export interface MockGate {
   at: number;
-  kind: "question" | "button" | "approval";
+  kind: "question" | "button" | "approval" | "access";
+  /** Untuk `access`: pertanyaan izin yang menyebut nama akun */
+  question?: string;
 }
 
 export interface MockAppPath {
@@ -94,6 +96,27 @@ export const finishRun = (run: MockBrowserRun, status: RunStatus, message: strin
   run.finished_at = iso(at);
 };
 
+/** Catat satu akses akun brankas: sekali per putaran (PLANNING 0.17 butir 3) */
+export const recordAccess = (db: MockDatabase, run: MockBrowserRun, approvedBy: string | null, at: number) => {
+  const account = db.vault_accounts.find((a) => a.id === run.account_id);
+  if (!account) return;
+  const task = db.tasks.find((t) => t.id === run.task_id);
+  const nameOf = (memberId: string | null) => {
+    const member = db.memberships.find((m) => m.id === memberId);
+    return db.users.find((u) => u.id === member?.user_id)?.full_name ?? null;
+  };
+  account.access_log.unshift({
+    id: newId("akses"),
+    created_at: iso(at),
+    mode: approvedBy ? "ask" : "auto",
+    task_id: run.task_id,
+    task_title: task?.title ?? "",
+    requested_by_name: nameOf(run.created_by_member_id),
+    approved_by_name: nameOf(approvedBy),
+  });
+  account.last_accessed_at = iso(at);
+};
+
 /** Role membuka aplikasi dari arahan tugas, bertanya atau minta persetujuan bila perlu. */
 export const startLiveRun = (
   db: MockDatabase,
@@ -121,7 +144,12 @@ export const startLiveRun = (
   ];
   if (writes) {
     raw.push(["click", "Tekan tombol Simpan"]);
-    gates.push({ at: raw.length, kind: "approval" });
+    // Brankas "mengubah data: otomatis" menekan tanpa persetujuan
+    if (account?.change_mode !== "auto") gates.push({ at: raw.length, kind: "approval" });
+  }
+  // Brankas "cara akses: tanya dulu": izin diminta sebelum aplikasi dibuka
+  if (account?.access_mode !== "auto") {
+    gates.unshift({ at: 1, kind: "access", question: `Boleh saya akses ${name} untuk mengerjakan tugas ini? Sesudah diizinkan, saya masuk sendiri.` });
   }
   const run: MockBrowserRun = {
     id: newId("jalan"),
@@ -154,6 +182,7 @@ export const startLiveRun = (
     logEvent(run, "Mengikuti jalan pintas tersimpan.", "done", at);
   }
   db.browser_runs.push(run);
+  if (account?.access_mode === "auto") recordAccess(db, run, null, at);
   return run;
 };
 
@@ -197,7 +226,7 @@ const advanceLive = (run: MockBrowserRun, at: number) => {
   }
   const gate = run.gates?.[0];
   if (gate && gate.at === step.no) {
-    pauseLive(run, gate.kind, step, at);
+    pauseLive(run, gate, step, at);
     return;
   }
   logEvent(run, step.description, "done", at, step);
@@ -205,10 +234,14 @@ const advanceLive = (run: MockBrowserRun, at: number) => {
   run.ready_at = at + STEP_MS;
 };
 
-const pauseLive = (run: MockBrowserRun, kind: MockGate["kind"], step: MockStepPlan, at: number) => {
+const pauseLive = (run: MockBrowserRun, gate: MockGate, step: MockStepPlan, at: number) => {
+  const kind = gate.kind;
   const shot = mockShot("Menunggu pemilik", step.description);
   const base = { values: [], choices: [], screenshot_url: shot, expires_at: null };
-  if (kind === "approval") {
+  if (kind === "access") {
+    run.status = "waiting_approval";
+    run.pending = { ...base, kind, screenshot_url: null, question: gate.question ?? "Boleh saya akses akun ini?" };
+  } else if (kind === "approval") {
     run.status = "waiting_approval";
     run.pending = {
       ...base,
@@ -240,7 +273,8 @@ const pauseLive = (run: MockBrowserRun, kind: MockGate["kind"], step: MockStepPl
       ],
     };
   }
-  logEvent(run, kind === "approval" ? "Menunggu persetujuan sebelum menekan tombol." : "Menunggu jawaban pemilik.", "waiting", at, step);
+  const waiting = kind === "access" ? "Menunggu izin akses ke akun brankas." : kind === "approval" ? "Menunggu persetujuan sebelum menekan tombol." : "Menunggu jawaban pemilik.";
+  logEvent(run, waiting, "waiting", at, step);
 };
 
 /** Lanjutkan kerja di aplikasi sesudah dijawab atau disetujui */

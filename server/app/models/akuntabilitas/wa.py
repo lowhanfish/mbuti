@@ -158,6 +158,13 @@ class WaMessage(Base):
         UUID(as_uuid=True), ForeignKey("wa_requests.id", ondelete="SET NULL"), nullable=True
     )
     # Hasil pembacaan pesan masuk: decision, delegate, view, clarify, unverified, unknown, ...
+    # Pesan tentang usulan cara kerja (C001), bukan persetujuan pekerjaan
+    proposal_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("skill_proposals.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     outcome = Column(String(20), nullable=True)
     # Berkas yang ikut dikirim (pesan keluar): {path, file_name, media}; body menjadi keterangannya
     attachment = Column(JSONB, nullable=True)

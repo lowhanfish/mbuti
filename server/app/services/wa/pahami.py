@@ -46,6 +46,8 @@ Aturan:
   ditentukan, kosongkan.
 - format: bentuk yang diminta untuk view. pdf, docx (Word), atau xlsx (Excel) bila pemilik meminta
   berkas itu (mis. "konversi ke pdf", "kirim versi word-nya", "minta excelnya"); text bila tidak.
+- Kode C (mis. C001) adalah usulan cara kerja baru untuk role. "simpan", "oke simpan", "boleh
+  disimpan" berarti approve untuk usulan itu; perbaikan langkahnya berarti revise.
 - confidence: 0 sampai 1, seberapa yakin Anda pada maksud DAN kodenya.
 - Jangan pernah menebak persetujuan."""
 
@@ -74,7 +76,7 @@ class Job:
 
 
 def _prompt(text: str, jobs: list[Job], history: list[tuple[str, str]], replied: str | None) -> str:
-    lines = ["Pekerjaan yang menunggu keputusan pemilik:"]
+    lines = ["Pekerjaan dan usulan yang menunggu keputusan pemilik:"]
     lines += [f"- {j.code}: {j.title} | dari role {j.agent} | {j.question}" for j in jobs] or [
         "- (tidak ada)"
     ]

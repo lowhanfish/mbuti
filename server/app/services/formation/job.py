@@ -72,6 +72,9 @@ def skill_view(skill: AgentSkill) -> dict:
         "tools": skill.tools,
         "support": skill.support,
         "substitute_note": skill.substitute_note,
+        "origin": skill.origin or "formation",
+        "sources": skill.sources or [],
+        "proposal_code": skill.proposal_code,
     }
 
 
@@ -158,9 +161,30 @@ def keep_listed_tools(skills: list[dict], listed: list[str]) -> None:
 async def replace_skills(
     session: AsyncSession, revision: AgentRevision, skills: list[dict]
 ) -> None:
-    await session.execute(delete(AgentSkill).where(AgentSkill.revision_id == revision.id))
-    for order, skill in enumerate(skills):
+    """
+    Keterampilan hasil pembentukan diganti. Cara kerja yang dipelajari dan disepakati
+    (`origin = learned`, PLANNING 0.17) tetap ada, diletakkan sesudahnya, dan tidak digandakan
+    bila ikut terkirim dari kartu.
+    """
+    learned = list(
+        await session.scalars(
+            select(AgentSkill)
+            .where(AgentSkill.revision_id == revision.id, AgentSkill.origin == "learned")
+            .order_by(AgentSkill.sort_order)
+        )
+    )
+    keys = {s.key for s in learned}
+    names = {s.name.lower() for s in learned}
+    await session.execute(
+        delete(AgentSkill).where(
+            AgentSkill.revision_id == revision.id, AgentSkill.origin == "formation"
+        )
+    )
+    kept = [s for s in skills if s["key"] not in keys and s["name"].lower() not in names]
+    for order, skill in enumerate(kept):
         session.add(AgentSkill(revision_id=revision.id, sort_order=order, **skill))
+    for order, skill in enumerate(learned, len(kept)):
+        skill.sort_order = order
     await session.flush()
 
 

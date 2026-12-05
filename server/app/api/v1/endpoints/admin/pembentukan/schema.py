@@ -125,3 +125,44 @@ class ToolRequestItem(BaseModel):
     requested: str
     status: str
     created_at: datetime.datetime
+
+
+class ProposalStep(BaseModel):
+    text: str
+    approval: bool
+
+
+class SkillProposalItem(BaseModel):
+    """Usulan cara kerja baru (kode C001), PLANNING 0.17."""
+
+    id: str
+    code: str
+    topic: str
+    status: Literal["drafting", "ready", "approved", "rejected", "failed"]
+    round_no: int
+    note: str
+    name: str
+    description: str
+    steps: list[ProposalStep]
+    tools: list[dict[str, Any]]
+    # [{no, title, url, domain, snippet, retrieved_at}]
+    sources: list[dict[str, Any]]
+    # [{text, why}]
+    flags: list[dict[str, Any]]
+    from_internet: bool
+    error_message: str | None
+    requested_by_name: str | None
+    decided_by_name: str | None
+    decided_at: datetime.datetime | None
+    # Lewat WhatsApp atau aplikasi
+    via_whatsapp: bool
+    created_at: datetime.datetime
+
+
+class ProposalCreate(RequestModel):
+    topic: str = Field(min_length=5, max_length=500)
+
+
+class ProposalDecision(RequestModel):
+    decision: Literal["approved", "revise", "rejected"]
+    note: str = Field(default="", max_length=1000)

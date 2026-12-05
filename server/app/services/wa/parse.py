@@ -7,8 +7,11 @@ atau syarat ("tapi", "kecuali"), hasilnya `unknown` dan pemilik ditanya ulang.
 import re
 from dataclasses import dataclass
 
-TAG = re.compile(r"#\s*(setuju|revisi|tolak|serahkan|lihat)\b\s*[-_:]?\s*(k\d{3,})?", re.IGNORECASE)
-CODE = re.compile(r"\b(k\d{3,})\b", re.IGNORECASE)
+# K001: persetujuan pekerjaan; C001: usulan cara kerja baru (PLANNING 0.17)
+TAG = re.compile(
+    r"#\s*(setuju|revisi|tolak|serahkan|lihat)\b\s*[-_:]?\s*([kc]\d{3,})?", re.IGNORECASE
+)
+CODE = re.compile(r"\b([kc]\d{3,})\b", re.IGNORECASE)
 TAG_DECISION = {
     "setuju": "approved",
     "revisi": "revise",
