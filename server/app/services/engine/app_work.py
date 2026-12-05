@@ -173,6 +173,7 @@ async def sync(session: AsyncSession, task: Task | None, run: BrowserRun) -> Non
                 "values": pending.get("values", []),
                 "shot": pending.get("shot"),
                 "question_kind": pending["kind"] if question else None,
+                "app_kind": pending["kind"],
                 "choices": pending.get("choices", []),
             },
             announce=ANNOUNCE,

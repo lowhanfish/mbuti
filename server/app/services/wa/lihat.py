@@ -107,6 +107,13 @@ async def send_result(
     task = await session.get(Task, request.task_id)
     if step is None or task is None:
         return f"Hasil {request.code} tidak ditemukan. Buka di aplikasi.", "refused"
+    if permintaan.is_access(approval):
+        # Belum ada hasil: yang ditunggu hanya izin membuka akun
+        return (
+            f"{request.code} bukan hasil, melainkan permintaan izin.\n{approval.question}\n"
+            f"Balas *ya* untuk mengizinkan atau *tidak* untuk menolak.",
+            "view",
+        )
     documents = list(
         await session.scalars(
             select(ResultDocument)

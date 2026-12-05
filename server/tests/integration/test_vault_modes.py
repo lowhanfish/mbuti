@@ -5,11 +5,12 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from app.models import BrowserRun, VaultAccessLog, VaultAccount
+from app.models import BrowserRun, VaultAccessLog, VaultAccount, WaMessage, WaRequest
 from app.services.browser import accounts, runner
 from tests.integration.tasks import ScriptedLlm, create_task, decide, detail, pending, run
 from tests.integration.test_app_work import prepare
 from tests.integration.test_vault import clock, enable, set_responsible  # noqa: F401
+from tests.integration.test_whatsapp import NORM, say, verified
 
 ADMIN = "/api/v1/admin"
 APP = SimpleNamespace(url="https://app.contoh.test")
@@ -25,6 +26,7 @@ async def test_ask_first_then_the_access_is_logged(
 ):
     agent, account_id = await prepare(world, APP, access="ask")
     owner = await sign_in("a_member")
+    await verified(owner, database)
     task_id = await create_task(
         owner, agent, title="Laporan harian", brief="Isi laporan harian.", app_account_id=account_id
     )
@@ -33,6 +35,19 @@ async def test_ask_first_then_the_access_is_logged(
 
     # Tanya dulu: putaran berhenti sebelum peramban dibuka
     assert await runner._claim(world.sessions, uuid.UUID(run_id)) is None
+    # WhatsApp memuat pertanyaan izinnya, bukan kabar "ada hasil"
+    async with database() as session:
+        code = await session.scalar(select(WaRequest.code))
+        sent = await session.scalar(
+            select(WaMessage)
+            .where(WaMessage.direction == "out", WaMessage.phone == NORM)
+            .order_by(WaMessage.created_at.desc())
+            .limit(1)
+        )
+    assert "Boleh saya akses Aplikasi Tiruan" in sent.body and f"#SETUJU-{code}" in sent.body
+    assert "#REVISI" not in sent.body and "Ada hasil" not in sent.body, sent.body
+    reply = await say(database, f"#LIHAT-{code}")
+    assert "permintaan izin" in reply and "Boleh saya akses" in reply, reply
     task = await detail(owner, task_id)
     [approval] = pending(task)
     assert "Boleh saya akses Aplikasi Tiruan" in approval["question"], approval

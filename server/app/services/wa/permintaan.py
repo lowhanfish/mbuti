@@ -37,6 +37,11 @@ GENERIC = {"app", "app_question", "composed", "max_revisions"}
 OPEN = "open"
 
 
+def is_access(approval: Approval) -> bool:
+    """Izin memakai akun brankas: pertanyaannya hanya nama akun dan judul tugas, aman dikirim."""
+    return approval.reason == "app" and (approval.follow_up or {}).get("app_kind") == "access"
+
+
 def code_for(approval: Approval) -> str:
     return f"K{approval.seq:03d}"
 
@@ -78,6 +83,7 @@ def compose(
     link: str,
     decidable: bool,
     branch: str = "",
+    access: bool = False,
 ) -> str:
     """Hanya kode, ringkasan pendek, dan tautan. Isi dokumen tidak pernah masuk ke pesan."""
     lines = [
@@ -86,9 +92,15 @@ def compose(
         f"Dari: {agent_name}" if agent_name else "",
         summary,
         branch,
-        f"Periksa dokumennya di aplikasi: {link}",
+        f"Buka di aplikasi: {link}" if access else f"Periksa dokumennya di aplikasi: {link}",
     ]
-    if decidable:
+    if access:
+        lines += [
+            "Balas *ya* untuk mengizinkan atau *tidak* untuk menolak, atau tulis:",
+            f"#SETUJU-{code}",
+            f"#TOLAK-{code} <alasan>",
+        ]
+    elif decidable:
         lines += [
             "Balas pesan ini dengan kalimat Anda (setuju, minta revisi, atau tolak), atau tulis:",
             f"#SETUJU-{code}",
@@ -172,9 +184,10 @@ async def on_approval_created(
     agent = await session.get(Agent, maker.agent_id) if maker else None
     version = maker.attempt_no if maker else 1
     decidable = approval.reason in DECIDABLE
+    access = is_access(approval)
     summary = (
         "Ada hasil yang menunggu keputusan Anda."
-        if approval.reason in GENERIC
+        if approval.reason in GENERIC and not access
         else approval.question[:200]
     )
     code = code_for(approval)
@@ -189,6 +202,7 @@ async def on_approval_created(
         link_for(approval),
         decidable,
         branch,
+        access,
     )
     request = None
     if decidable:
