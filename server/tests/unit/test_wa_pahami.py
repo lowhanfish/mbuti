@@ -72,3 +72,24 @@ async def test_model_failure_falls_back_to_rules():
     failing = Scripted(error=ModelUnavailable("kuota habis"))
     assert await pahami.understand("coba lihat K004", JOBS, [], None, failing) is None
     assert await pahami.understand("hai", JOBS, [], None, Scripted({"status": "done"})) is None
+
+
+async def test_command_needs_confidence_and_roles_are_listed():
+    data = {
+        "intent": "command",
+        "code": "",
+        "note": "",
+        "confidence": 0.9,
+        "action": "rahasia",
+        "role": "Rani",
+        "title": "Caption acara",
+        "brief": "Buatkan caption.",
+        "app": "",
+    }
+    llm = Scripted(data)
+    intent = await pahami.understand("Rani buatkan caption", JOBS, [], None, llm, roles=["Rani"])
+    # Tindakan yang tidak dikenal menjadi tugas biasa
+    assert intent.kind == "command" and intent.command["action"] == "task"
+    assert "Role yang bisa diberi permintaan: Rani" in llm.prompts[0]
+    unsure = await pahami.understand("Rani?", JOBS, [], None, Scripted({**data, "confidence": 0.5}))
+    assert unsure.kind == "unknown"

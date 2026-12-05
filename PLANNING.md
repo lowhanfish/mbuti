@@ -1171,6 +1171,17 @@ melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
   "Terakhir dipakai" yang lama diganti "terakhir diakses".
 - Rinciannya di `admin/API_CONTRACT.md` bagian 21.3, 22.5, dan 22.6; migrasi `f5c9d1e7a842`.
 
+**Sudah dibangun (5 Desember 2026): tahap 3, WhatsApp sebagai masukan perintah (butir 1).**
+- Pesan bebas bisa berisi permintaan baru untuk sebuah role: **tugas** ("Rani, buatkan caption acara besok"),
+  **cara kerja baru**, atau **sambungan** ke aplikasi lain. Dipahami model hanya bila yakin.
+- Tugas dan cara kerja dirangkum dulu, lalu dijalankan sesudah pengirimnya membalas *ya* (atau dibatalkan dengan
+  *batal*, atau diperbaiki dengan pesan biasa). Tugas dibuat atas nama pengirim dengan batas biaya bawaan, dan
+  kabar selesai atau berhentinya dikirim ke nomor itu.
+- Cara kerja baru hanya oleh pemilik, admin, atau penanggung jawab role; pemantau tidak memberi perintah.
+- Sambungan baru **dicatat** untuk pengelola, karena fitur sambungan (MCP/API) belum ada. Persetujuan pemasangan
+  lewat WhatsApp oleh pengelola dibangun bersama fitur sambungan.
+- Rinciannya di `admin/API_CONTRACT.md` bagian 23.1; migrasi `a6d0e2f8b953`.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
@@ -1196,9 +1207,10 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 
 **Belum, urut dari yang paling dekat**
 
-1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): ~~keterampilan dari internet~~ (sudah, 5 Desember), ~~pilihan
-   otomatis atau tanya dulu per akun brankas~~ (sudah, 5 Desember), uji OTP authenticator dengan aplikasi sungguhan, WhatsApp sebagai masukan perintah, alat video
-   sumber terbuka. Sudah final.
+1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): ~~keterampilan dari internet~~, ~~pilihan otomatis atau
+   tanya dulu per akun brankas~~, ~~WhatsApp sebagai masukan perintah~~ (ketiganya sudah, 5 Desember; persetujuan
+   sambungan lewat WhatsApp menyusul bersama fitur sambungan), uji OTP authenticator dengan aplikasi sungguhan,
+   sambungan (MCP/API), alat video sumber terbuka. Sudah final.
 2. **WhatsApp resmi (Cloud API):** adapter ada dan diuji dengan klien tiruan; akun Meta, nomor, templat pesan di luar
    jendela 24 jam, dan tombol balasan belum. Tanda mengetik juga belum untuk kanal ini.
 3. **Model lokal sungguhan:** uji mutu pada pekerjaan administrasi dibanding Gemini; server Ollama di komputer lain;

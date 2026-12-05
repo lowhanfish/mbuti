@@ -1,7 +1,7 @@
 """
 Memahami pesan bebas pemilik dengan model AI: minta lihat hasil, setuju, revisi, tolak, serahkan,
-bertanya, atau belum jelas, beserta pekerjaan yang dimaksud. Tagar (#SETUJU-K014) tidak lewat
-sini; itu dibaca aturan pasti di `parse`.
+bertanya, meminta sesuatu yang baru (perintah), atau belum jelas, beserta pekerjaan yang
+dimaksud. Tagar (#SETUJU-K014) tidak lewat sini; itu dibaca aturan pasti di `parse`.
 
 Pengaman:
 - Persetujuan dan delegasi hanya diterima bila model yakin (`MIN_CONFIDENCE`); bila tidak, pemilik
@@ -23,10 +23,12 @@ from app.services.wa.parse import Intent
 logger = logging.getLogger("mbuti.wa")
 
 MIN_CONFIDENCE = 0.8
+COMMANDS = ("task", "skill", "connect")
 TIMEOUT_SECONDS = 20
 
-SYSTEM = """Anda membaca balasan WhatsApp dari pemilik pekerjaan kepada MBUTI, sistem kantor AI.
-Pemilik sedang diminta menyetujui hasil kerja role AI sebelum diteruskan. Tentukan maksud pesannya:
+SYSTEM = """Anda membaca pesan WhatsApp dari pengguna kepada MBUTI, sistem kantor AI. Pengguna
+bisa sedang diminta menyetujui hasil kerja role AI, atau memberi permintaan baru. Tentukan maksud
+pesannya:
 
 - view: ingin melihat, membaca, atau dikirimi hasil/berkas/isinya dulu (mis. "coba lihat",
   "kirim dong captionnya", "mana hasilnya", "aku mau baca dulu").
@@ -36,6 +38,14 @@ Pemilik sedang diminta menyetujui hasil kerja role AI sebelum diteruskan. Tentuk
 - delegate: menyerahkan semua langkah berikutnya tanpa ditanya lagi, dilihat di akhir.
 - question: bertanya atau mengajak berdiskusi tentang pekerjaan atau hasilnya tanpa memutuskan
   (mis. "ini bisa dijadikan video?", "kenapa judulnya begitu?", "menurutmu lebih baik yang mana?").
+- command: permintaan BARU yang bukan keputusan atas pekerjaan dalam daftar, ditujukan ke salah
+  satu role di daftar role. action:
+  - task: memberi tugas atau pekerjaan (mis. "Rani, buatkan caption acara besok").
+  - skill: meminta role mempelajari atau menyusun cara kerja, SOP, atau langkah baru.
+  - connect: meminta role disambungkan ke aplikasi atau layanan lain (mis. Google Drive).
+  Isi role (nama persis dari daftar role; kosong bila tidak disebut dan role lebih dari satu),
+  title (judul singkat 5 sampai 150 karakter), brief (arahan lengkap memakai kata-kata pengguna),
+  app (nama aplikasi untuk connect).
 - unclear: tidak jelas, basa-basi, atau mencampur maksud yang bertentangan.
 
 Aturan:
@@ -49,15 +59,30 @@ Aturan:
 - Kode C (mis. C001) adalah usulan cara kerja baru untuk role. "simpan", "oke simpan", "boleh
   disimpan" berarti approve untuk usulan itu; perbaikan langkahnya berarti revise.
 - confidence: 0 sampai 1, seberapa yakin Anda pada maksud DAN kodenya.
-- Jangan pernah menebak persetujuan."""
+- Pertanyaan tentang pekerjaan dalam daftar adalah question, bukan command.
+- Jangan pernah menebak persetujuan atau perintah."""
 
 SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "intent": {
             "type": "STRING",
-            "enum": ["view", "approve", "revise", "reject", "delegate", "question", "unclear"],
+            "enum": [
+                "view",
+                "approve",
+                "revise",
+                "reject",
+                "delegate",
+                "question",
+                "command",
+                "unclear",
+            ],
         },
+        "action": {"type": "STRING", "enum": ["task", "skill", "connect"]},
+        "role": {"type": "STRING"},
+        "title": {"type": "STRING"},
+        "brief": {"type": "STRING"},
+        "app": {"type": "STRING"},
         "code": {"type": "STRING"},
         "note": {"type": "STRING"},
         "format": {"type": "STRING", "enum": ["text", "pdf", "docx", "xlsx"]},
@@ -75,8 +100,15 @@ class Job:
     question: str
 
 
-def _prompt(text: str, jobs: list[Job], history: list[tuple[str, str]], replied: str | None) -> str:
-    lines = ["Pekerjaan dan usulan yang menunggu keputusan pemilik:"]
+def _prompt(
+    text: str,
+    jobs: list[Job],
+    history: list[tuple[str, str]],
+    replied: str | None,
+    roles: list[str],
+) -> str:
+    lines = ["Role yang bisa diberi permintaan: " + (", ".join(roles) or "(tidak ada)")]
+    lines.append("Pekerjaan dan usulan yang menunggu keputusan pemilik:")
     lines += [f"- {j.code}: {j.title} | dari role {j.agent} | {j.question}" for j in jobs] or [
         "- (tidak ada)"
     ]
@@ -109,7 +141,7 @@ def to_intent(data: dict, jobs: list[Job]) -> Intent:
         return Intent(
             "view", code=code, wanted=wanted if wanted in ("pdf", "docx", "xlsx") else None
         )
-    if kind in ("approve", "delegate") and confidence < MIN_CONFIDENCE:
+    if kind in ("approve", "delegate", "command") and confidence < MIN_CONFIDENCE:
         return Intent("unknown", code=code, why="model belum yakin")
     if kind == "approve":
         return Intent("decision", "approved", code)
@@ -117,6 +149,15 @@ def to_intent(data: dict, jobs: list[Job]) -> Intent:
         return Intent("delegate", code=code, note=note)
     if kind in ("revise", "reject"):
         return Intent("decision", "revise" if kind == "revise" else "rejected", code, note)
+    if kind == "command":
+        command = {
+            "action": data.get("action") if data.get("action") in COMMANDS else "task",
+            "role": str(data.get("role") or "").strip()[:80],
+            "title": " ".join(str(data.get("title") or "").split())[:150],
+            "brief": str(data.get("brief") or "").strip()[:4000],
+            "app": " ".join(str(data.get("app") or "").split())[:80],
+        }
+        return Intent("command", command=command)
     if kind == "question":
         # Dijawab role sendiri (`diskusi`); tidak pernah dianggap keputusan
         return Intent("discuss", code=code)
@@ -129,12 +170,15 @@ async def understand(
     history: list[tuple[str, str]],
     replied: str | None,
     llm: LlmProvider | None = None,
+    roles: list[str] | None = None,
 ) -> Intent | None:
     """Maksud pesan menurut model, atau None bila model tidak bisa dipakai."""
     llm = llm or get_llm_provider()
     try:
         generation = await asyncio.wait_for(
-            llm.generate(model(), SYSTEM, _prompt(text, jobs, history, replied), SCHEMA),
+            llm.generate(
+                model(), SYSTEM, _prompt(text, jobs, history, replied, roles or []), SCHEMA
+            ),
             TIMEOUT_SECONDS,
         )
     except (ModelUnavailable, ModelFailed, TimeoutError) as exc:

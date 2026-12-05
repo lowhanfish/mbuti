@@ -19,6 +19,9 @@ from app.db.base import Base
 from app.models.base import created_at, updated_at, uuid_pk
 
 REQUEST_STATUSES = ("open", "decided", "superseded", "cancelled")
+# Perintah lewat WhatsApp (PLANNING 0.17 butir 1)
+COMMAND_KINDS = ("task", "skill", "connect")
+COMMAND_STATUSES = ("pending", "done", "cancelled", "failed")
 
 
 class WaNumber(Base):
@@ -185,3 +188,51 @@ class WaDelegation(Base):
         UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="CASCADE"), nullable=False
     )
     created_at = created_at()
+
+
+class WaCommand(Base):
+    """
+    Permintaan baru lewat WhatsApp: tugas untuk role, cara kerja baru, atau sambungan ke aplikasi
+    lain. Tugas dan cara kerja dirangkum dulu dan baru dijalankan sesudah pengirimnya membalas
+    "ya"; kabar selesainya tugas dikirim ke nomor ini.
+    """
+
+    __tablename__ = "wa_commands"
+    __table_args__ = (
+        CheckConstraint(f"kind IN {COMMAND_KINDS}", name="kind"),
+        CheckConstraint(f"status IN {COMMAND_STATUSES}", name="status"),
+        Index("ix_wa_commands_member_status", "member_id", "status"),
+    )
+
+    id = uuid_pk()
+    organization_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    member_id = Column(
+        UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="CASCADE"), nullable=False
+    )
+    number_id = Column(
+        UUID(as_uuid=True), ForeignKey("wa_numbers.id", ondelete="SET NULL"), nullable=True
+    )
+    agent_id = Column(
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False
+    )
+    kind = Column(String(8), nullable=False)
+    status = Column(String(10), nullable=False, default="pending")
+    title = Column(String(150), nullable=False, default="")
+    brief = Column(String(4000), nullable=False, default="")
+    # Nama aplikasi untuk sambungan
+    app_name = Column(String(80), nullable=False, default="")
+    task_id = Column(
+        UUID(as_uuid=True), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    proposal_id = Column(
+        UUID(as_uuid=True), ForeignKey("skill_proposals.id", ondelete="SET NULL"), nullable=True
+    )
+    # Alasan bila gagal dijalankan, mis. isian wajib role belum ada
+    message = Column(String(300), nullable=False, default="")
+    created_at = created_at()
+    decided_at = Column(DateTime(timezone=True), nullable=True)

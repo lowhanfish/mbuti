@@ -4,6 +4,7 @@ from app.models.akuntabilitas.catatan import (
     ResponsibilityAck,
 )
 from app.models.akuntabilitas.wa import (
+    WaCommand,
     WaDelegation,
     WaMessage,
     WaNumber,
@@ -15,6 +16,7 @@ __all__ = [
     "ApprovalRecord",
     "DownloadLog",
     "ResponsibilityAck",
+    "WaCommand",
     "WaDelegation",
     "WaMessage",
     "WaNumber",

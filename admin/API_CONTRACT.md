@@ -3340,6 +3340,22 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   `open`). Pengingat keputusan hanya bila belum disebut di 4 pesan keluar terakhir. Biaya tercatat di `llm_calls`
   dengan `kind: wa_diskusi`, **tidak** dihitung ke batas biaya bulanan; paling banyak 50 balasan diskusi per nomor per
   24 jam. Bila model gagal, pemilik diminta membalas dengan keputusan. `outcome` pesan masuk: `discuss`.
+- **Perintah** (PLANNING 0.17 butir 1, dibangun 5 Desember 2026): pesan bebas yang berisi permintaan baru untuk
+  salah satu role, dipahami model bila yakin (`confidence` ≥ 0,8; model diberi daftar nama role organisasi). Tiga
+  jenis (`wa_commands.kind`):
+  - `task`: tugas untuk role. MBUTI merangkum (judul dan arahan) dan baru membuat tugas sesudah pengirimnya membalas
+    pendek *ya* (maks 4 kata: ya, oke, boleh, lanjut, jalankan, mulai, setuju); *batal* membatalkan; pesan
+    perbaikan menggantikan rangkuman. Rangkuman berlaku 30 menit dan hanya bila sesudahnya tidak ada persetujuan
+    pekerjaan baru yang menunggu. Tugas dibuat seperti `POST /tugas/create` atas nama pengirim, dengan batas biaya
+    bawaan organisasi; aturan yang sama berlaku (role aktif, isian wajib, batas biaya). Gagal dijawab dengan
+    alasannya dan tautan ke aplikasi. Jejak audit `tugas.buat` dengan target "… lewat WhatsApp".
+  - `skill`: cara kerja baru (16.12), dirangkum lalu dimulai sesudah *ya*; hanya pemilik, admin, atau penanggung
+    jawab role. Jejak audit `role.cara_kerja`.
+  - `connect`: sambungan role ke aplikasi lain dicatat di `tool_requests` (`skill_name` "Sambungan diminta lewat
+    WhatsApp") tanpa konfirmasi; pemasangannya kelak disetujui pengelola organisasi lewat WhatsApp.
+  - Pemantau tidak memberi perintah. Role yang tidak dikenali dijawab dengan daftar role. Tugas dari perintah
+    dikabarkan ke nomor pemberinya saat selesai atau berhenti (tanpa ajakan "kirim hasilnya", karena hasil hanya
+    bisa diminta lewat pekerjaan berkode K). `outcome` pesan masuk: `command`.
 - Pesan masuk dan balasan yang terkait satu pekerjaan (lihat, diskusi, keputusan) disimpan dengan `request_id`-nya.
   Berkas yang diminta selalu diantrekan sesudah teks pengantarnya.
 - `GET /api/v1/admin/tugas/{task_id}/diskusi-wa` → `WaTalk[]`: per pekerjaan (`code`, `version`, `agent_name`,

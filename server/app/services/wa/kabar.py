@@ -15,9 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models import Agent, Approval, Membership, Task, TaskStep, User, WaNumber, WaRequest
-from app.services.wa import outbox
+from app.services.wa import outbox, perintah
 
 NOTIFIED = ("completed", "failed", "stopped_budget")
+VIEW_HINT = "Ingin membacanya di WhatsApp? Balas _kirim hasilnya_."
 STATUS_TEXT = {
     "queued": "antre",
     "running": "sedang berjalan",
@@ -129,7 +130,13 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
         .order_by(WaRequest.created_at)
     ):
         latest[(request.member_id, request.number_id)] = request
-    if not latest:
+    # Tugas yang dibuat lewat perintah WhatsApp dikabarkan ke nomor pemberi perintahnya
+    ordered = [
+        c
+        for c in await perintah.numbers_for_task(session, task.id)
+        if (c.member_id, c.number_id) not in latest
+    ]
+    if not latest and not ordered:
         return
     worked = await _names(session, await _steps(session, task, ("done",)))
     if status == "completed":
@@ -138,7 +145,7 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
             f"Pekerjaan: {task.title[:80]}",
             f"Yang bekerja: {', '.join(worked)}" if worked else "",
             f"Hasilnya ada di aplikasi: {task_link(task)}",
-            "Ingin membacanya di WhatsApp? Balas _kirim hasilnya_.",
+            VIEW_HINT,
         ]
     else:
         lines = [
@@ -148,6 +155,14 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
             f"Rinciannya di aplikasi: {task_link(task)}",
         ]
     text = "\n".join(line for line in lines if line)
+    for command in ordered:
+        number = await session.get(WaNumber, command.number_id)
+        if number is None or number.status != "verified" or number.phone == replying:
+            continue
+        # Hasil hanya bisa diminta lewat pekerjaan berkode K; di sini cukup tautannya
+        outbox.queue(
+            session, task.organization_id, number.phone, text.replace(VIEW_HINT, "").strip()
+        )
     for request in latest.values():
         number = await session.get(WaNumber, request.number_id)
         if number is None or number.status != "verified" or number.phone == replying:

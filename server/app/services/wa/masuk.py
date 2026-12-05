@@ -41,6 +41,7 @@ from app.services.wa import (
     outbox,
     pahami,
     parse,
+    perintah,
     permintaan,
     tampilan,
 )
@@ -261,10 +262,11 @@ async def _otp(session: AsyncSession, member, inbound: Inbound) -> tuple[str, st
     return f"Kode OTP diterima untuk {code}. Role melanjutkan masuk ke aplikasi.", "otp"
 
 
-async def _read(session: AsyncSession, member_id, phone: str, inbound: Inbound) -> parse.Intent:
+async def _read(session: AsyncSession, member, phone: str, inbound: Inbound) -> parse.Intent:
     """Tagar dibaca aturan pasti; kalimat bebas dipahami model, dengan aturan sebagai cadangan."""
     if parse.TAG.search(inbound.text):
         return parse.read(inbound.text)
+    member_id = member.id
     jobs = []
     for request in await permintaan.open_for_member(session, member_id):
         task = await session.get(Task, request.task_id)
@@ -308,7 +310,13 @@ async def _read(session: AsyncSession, member_id, phone: str, inbound: Inbound) 
         )
     )
     history = [(row.direction, row.body) for row in reversed(earlier)]
-    understood = await pahami.understand(inbound.text, jobs, history, replied)
+    # Pemantau tidak memberi perintah, jadi model tidak diberi daftar role
+    roles = (
+        []
+        if member.access_role == "viewer"
+        else [r.name for r in await perintah.roles_for(session, member.organization_id)]
+    )
+    understood = await pahami.understand(inbound.text, jobs, history, replied, roles=roles)
     return understood or parse.read(inbound.text)
 
 
@@ -380,10 +388,16 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     answered = await _otp(session, member, inbound)
     if answered:
         return answered
-    intent = await _read(session, member.id, number.phone, inbound)
+    # "ya" atau "batal" atas rangkuman perintah terakhir
+    confirmed = await perintah.answer_pending(session, number, member, inbound.text)
+    if confirmed:
+        return confirmed
+    intent = await _read(session, member, number.phone, inbound)
     about_proposal = await _proposal(session, member, inbound, intent)
     if about_proposal:
         return about_proposal
+    if intent.kind == "command" and intent.command:
+        return await perintah.propose(session, number, member, intent.command)
     member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
     request, problem = await _target(session, member_id, inbound, intent)
     if problem:

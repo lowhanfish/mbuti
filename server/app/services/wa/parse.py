@@ -114,7 +114,7 @@ QUESTION = {"apakah", "bagaimana", "kenapa", "mengapa", "kapan", "siapa", "mana"
 
 @dataclass
 class Intent:
-    # decision, delegate, view, discuss (hanya dari model), atau unknown
+    # decision, delegate, view, discuss dan command (hanya dari model), atau unknown
     kind: str
     decision: str | None = None
     code: str | None = None
@@ -123,6 +123,8 @@ class Intent:
     why: str = ""
     # Untuk lihat: bentuk berkas yang diminta (pdf, docx, xlsx); None berarti teks
     wanted: str | None = None
+    # Untuk command (hanya dari model): {"action", "role", "title", "brief", "app"}
+    command: dict | None = None
 
 
 def _tokens(text: str) -> list[str]:
