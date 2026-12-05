@@ -228,9 +228,17 @@ def element_line(session: Session, item: dict) -> str:
         parts.append("(tercentang)")
     if item.get("disabled"):
         parts.append("(nonaktif)")
+    if _leaves(session, item):
+        parts.append("(situs lain, tidak dibuka)")
     if item.get("options"):
         parts.append(f"pilihan: {' | '.join(item['options'])}")
     return session.redact(_clean(" ".join(parts)))
+
+
+def _leaves(session: Session, item: dict) -> str:
+    """Asal tautan bila tautan itu menuju situs di luar alamat brankas."""
+    origin = item.get("href_origin") or ""
+    return origin if origin and origin not in session.creds.origins else ""
 
 
 def _digits_out(path: str) -> str:
@@ -615,6 +623,12 @@ class Work:
         bila tombol yang disetujui sudah ditangani.
         """
         session = self.session
+        # Ditolak sebelum ditekan: tugas tidak perlu berhenti karena salah pilih tautan
+        if origin := _leaves(session, element):
+            raise Refused(
+                f"Tautan itu menuju situs lain ({origin}) dan tidak dibuka. Cari jalan lain di "
+                "aplikasi ini, mis. hover pada bagian utama halaman untuk memunculkan menu."
+            )
         if await _login_only(session, element):
             if not await session.login_click(element):
                 raise Refused("Masuk gagal: halaman masih meminta rahasia yang sama.")

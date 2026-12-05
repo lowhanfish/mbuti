@@ -114,7 +114,15 @@
     if (role === "checkbox" || role === "radio") info.checked = Boolean(el.checked);
     if (el.disabled) info.disabled = true;
     if (tag === "select") info.options = [...el.options].slice(0, 30).map((o) => clean(o.text, 80));
-    if (tag === "a") info.href = (el.getAttribute("href") || "").split("?")[0].slice(0, 200);
+    if (tag === "a") {
+      info.href = (el.getAttribute("href") || "").split("?")[0].slice(0, 200);
+      try {
+        const target = new URL(el.href, location.href);
+        if (/^https?:$/.test(target.protocol)) info.href_origin = target.origin;
+      } catch {
+        // Alamat tautan yang tidak terbaca dibiarkan; penjaga jaringan tetap memeriksa
+      }
+    }
     info.form = formOf(el);
     return info;
   };

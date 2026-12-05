@@ -285,6 +285,22 @@ async def test_a_button_that_appears_on_hover_is_found(app):
     assert "Arahkan kursor ke Selamat datang" in [e[0] for e in hooks.events]
 
 
+async def test_a_link_to_another_site_is_refused_without_stopping(app):
+    """Salah pilih tautan ke situs lain cukup ditolak; role mencari jalan lain."""
+    app.hover_gate = True
+    script = (
+        ("click", "Majalah Digital"),
+        ("hover-text", "Selamat datang"),
+        ("click", "Login"),
+        *LOGIN,
+        *DONE,
+    )
+    outcome, model, _ = await command(app, script)
+    assert '"Majalah Digital" (situs lain, tidak dibuka)' in model.prompts[0]
+    assert "DITOLAK: Tautan itu menuju situs lain (http://majalah.invalid)" in model.prompts[1]
+    assert outcome.status == "succeeded" and app.login_attempts == 1, outcome
+
+
 async def test_password_only_goes_into_a_password_field(app):
     script = (("fill", "Username", "secret", "password"), *DONE)
     outcome, model, _ = await command(app, script)
