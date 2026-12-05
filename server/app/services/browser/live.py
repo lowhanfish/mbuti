@@ -30,7 +30,8 @@ from app.services.browser.session import (
 )
 from app.services.browser.steps import describe, name_of, new_step
 
-MAX_ERRORS = 3
+# Tindakan yang ditolak berturut-turut sebelum putaran dianggap buntu
+MAX_ERRORS = 6
 MAX_REPEATS = 3
 MAX_OUTPUTS = 10
 MAX_QUESTIONS = 8
@@ -109,12 +110,14 @@ Pilih TEPAT SATU tindakan per jawaban, memakai nomor elemen pada halaman sekaran
 
 Tindakan:
 - fill: isi kolom teks. select: pilih satu pilihan. check: centang kotak atau pilih tombol radio.
-  click: tekan tombol atau tautan.
+  click: tekan tombol atau tautan. Bila bagian yang ingin ditekan tidak bernomor (mis. kotak
+  berisi beberapa baris tulisan), isi text dengan tulisan yang terlihat di bagian itu.
 - hover: arahkan kursor tanpa menekan, untuk memunculkan menu atau tombol yang baru tampil saat
   kursor di atasnya. Pakai element, atau text = tulisan yang terlihat di layar bila bagian itu
   tidak bernomor. Tidak mengubah data.
-- read: baca bagian halaman yang menjawab perintah (text = nama datanya). Daftar yang tidak
-  berbentuk tabel dibaca lewat bagian utama halaman (main).
+- read: baca bagian halaman yang menjawab perintah (text = nama datanya). Tanpa element yang
+  cocok, seluruh isi halaman yang dibaca; cara ini cocok untuk daftar yang tidak berbentuk
+  tabel.
 - ask: bertanya kepada pemilik (question = pertanyaannya, wajib). choices = nomor elemen yang
   menjadi pilihan, bila ada. topic "how" bila tentang cara memakai aplikasi (menu atau tombol mana),
   "data" bila tentang data mana yang dimaksud. Pertanyaan "how" tidak boleh menyebut nama orang,
@@ -292,10 +295,38 @@ def shortcut(actions: list[dict], command: str) -> list[dict]:
     return kept
 
 
+def _text_target(text: str) -> dict:
+    return {"role": "text", "name": text, "selector": "", "tag": ""}
+
+
 def _hover_on_text(text: str) -> dict:
     """Bagian halaman tanpa nomor elemen: kursor diarahkan ke tulisannya."""
-    target = {"role": "text", "name": text, "selector": "", "tag": ""}
-    return new_step("hover", None, text=text, target=target)
+    return new_step("hover", None, text=text, target=_text_target(text))
+
+
+def by_name(observation: dict, text: str, *, reading: bool = False) -> dict | None:
+    """
+    Elemen yang ditunjuk lewat tulisannya: sama persis lebih dulu, lalu yang tulisannya memuat
+    atau dimuat teks itu. Bila lebih dari satu, yang pertama di halaman. Untuk membaca, hanya
+    yang sama persis.
+    """
+    wanted = normal(text)
+    if not wanted:
+        return None
+    if reading:
+        # Nama data yang dibaca hanya cocok bila sama persis; selebihnya seluruh halaman dibaca
+        same = [e for e in observation["readables"] if normal(e["name"]) == wanted]
+        return same[0] if same else None
+    items = observation["elements"]
+    for check in (
+        lambda name: name == wanted,
+        lambda name: name.startswith(wanted) or wanted.startswith(name),
+        lambda name: wanted in name or name in wanted,
+    ):
+        found = [e for e in items if normal(e["name"]) and check(normal(e["name"]))]
+        if found:
+            return found[0]
+    return None
 
 
 def _appeared(before: dict, after: dict) -> str:
@@ -1042,15 +1073,27 @@ class Work:
                 if element is not None:
                     element = match_element(current, element, reading=action == "read")
                 text = " ".join(str(answer.get("text") or "").split())[:80]
-                if element is None and action == "click" and text:
-                    # Nomornya terlewat atau keliru, tetapi namanya menunjuk satu tombol
-                    same = [e for e in current["elements"] if normal(e["name"]) == normal(text)]
-                    element = same[0] if len(same) == 1 else None
+                if element is None and action in ("click", "read") and text:
+                    # Nomornya terlewat atau keliru, tetapi tulisannya menunjuk sebuah elemen
+                    element = by_name(current, text, reading=action == "read")
                 if element is None and action == "hover" and text:
                     session.gate.reset()
                     await session.hover(None, text)
                     session.check_page()
                     step, found = _hover_on_text(session.redact(text)), ""
+                elif element is None and action == "read":
+                    # Tanpa bagian yang cocok, seluruh isi halaman dibaca
+                    found = session.redact(await session.page_text()).strip()[:READ_LIMIT]
+                    label = session.redact(text or "Isi halaman")[:60]
+                    step = new_step("read", None, label=label, target=_text_target(label))
+                elif element is None and action == "click" and text:
+                    # Bagian bertulisan yang tidak bernomor; kiriman data tetap ditahan penjaga
+                    session.gate.reset()
+                    await session.click_text(text)
+                    session.check_page()
+                    shown = session.redact(text)
+                    step = new_step("click", None, text=shown, target=_text_target(shown))
+                    found = ""
                 elif element is None:
                     raise Refused(
                         "Nomor elemen tidak ada di halaman; pilih nomor dari daftar Elemen."

@@ -321,6 +321,24 @@ async def test_a_hover_that_shows_nothing_is_reported(app, monkeypatch):
     assert "tidak ada yang muncul; halaman mungkin masih memuat" in model.prompts[1]
 
 
+async def test_a_missing_number_reads_the_whole_page(app):
+    """Halaman tanpa bagian bertanda main tetap bisa dibaca, bukan ditolak."""
+    script = (*LOGIN, ("read-page", "Isi beranda"), ("done", "Sudah dibaca"))
+    outcome, model, _ = await command(app, script)
+    assert outcome.status == "succeeded", outcome
+    assert any("Selamat datang" in o["value"] for o in outcome.outputs)
+    assert "DITOLAK" not in model.prompts[-1]
+
+
+async def test_a_part_of_a_name_points_to_the_link(app):
+    """Model menyebut sebagian tulisan tautan tanpa nomornya."""
+    script = (*LOGIN, ("click-name", "Laporan"), ("read-page", "Isi"), ("done", "Sudah dibuka"))
+    outcome, model, hooks = await command(app, script)
+    assert outcome.status == "succeeded", outcome
+    assert "DITOLAK" not in model.prompts[-1]
+    assert any("Laporan Harian" in e[0] for e in hooks.events)
+
+
 async def test_a_link_to_another_site_is_refused_without_stopping(app):
     """Salah pilih tautan ke situs lain cukup ditolak; role mencari jalan lain."""
     app.hover_gate = True

@@ -411,6 +411,18 @@ class Session:
         await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.settle()
 
+    async def click_text(self, text: str) -> None:
+        """Tekan bagian halaman lewat tulisannya, untuk yang tidak masuk daftar elemen."""
+        locator = self.page.get_by_text(text).filter(visible=True).first
+        await self._act(locator.click(timeout=settings.BROWSER_TIMEOUT_MS))
+        await self.settle()
+
+    async def page_text(self) -> str:
+        try:
+            return await self.page.inner_text("body", timeout=settings.BROWSER_TIMEOUT_MS)
+        except PlaywrightError:
+            raise Refused("Halaman tidak bisa dibaca.") from None
+
     # ---------- rahasia ----------
 
     async def secret_value(self, key: str, shot_question: str) -> str:

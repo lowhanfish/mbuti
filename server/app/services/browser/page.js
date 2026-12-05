@@ -141,7 +141,8 @@
   const pointer = [...document.querySelectorAll("div, span, li, img, svg")].filter((el) => {
     if (el.closest(query) || !visible(el) || getComputedStyle(el).cursor !== "pointer") return false;
     const text = clean(el.innerText || el.getAttribute("aria-label") || el.getAttribute("alt"), 200);
-    if (!text || text.length > 60) return false;
+    // Kotak berisi beberapa baris (mis. satu riwayat) juga bisa ditekan
+    if (!text || text.length > 300) return false;
     // Hanya elemen terluar dengan tulisan itu
     const parent = el.parentElement;
     if (parent && clean(parent.innerText, 200) === text && getComputedStyle(parent).cursor === "pointer") return false;
