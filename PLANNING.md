@@ -1132,8 +1132,15 @@ OTP email dan SMS tetap diminta ke penanggung jawab lewat WhatsApp seperti sekar
 tempat; akun pribadi ASN (mis. e-Kinerja) mencatat semua tindakan atas nama pemiliknya, dan aturan aplikasinya bisa
 melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
 
-**Masih terbuka:** apakah kata sandi dan kunci authenticator boleh dikirim lewat WhatsApp saat memasang sambungan.
-Aturan yang berlaku sekarang (bagian 0.14): lewat WhatsApp hanya kode sekali pakai, tidak pernah kata sandi atau kunci.
+7. **Kata sandi dan kunci: lewat brankas, dengan pilihan boleh lewat WhatsApp.** Jalan utamanya halaman brankas;
+   role mengirim tautan langsung ke isiannya ("Silakan isi akun e-Kinerja di sini: ..."). Mengisi lewat WhatsApp
+   adalah **pilihan yang harus dinyalakan** (bawaannya mati). Ini mengubah aturan bagian 0.14 ("lewat WhatsApp hanya
+   kode sekali pakai"). Pengaman yang diusulkan saat membangun:
+   - hanya dari nomor terverifikasi milik penanggung jawab akun, dan hanya sebagai balasan atas permintaan isi akun
+     yang masih berlaku (mis. 10 menit), sekali pakai;
+   - tetap disertai kode authenticator penanggung jawab, sama seperti mengubah brankas di aplikasi;
+   - isinya langsung masuk brankas terenkripsi, tidak pernah tersimpan di catatan pesan atau dikirim ke model AI;
+   - MBUTI menyarankan menghapus pesan itu dari ponsel, karena pesan WhatsApp tersimpan di ponsel dan cadangannya.
 
 ---
 
