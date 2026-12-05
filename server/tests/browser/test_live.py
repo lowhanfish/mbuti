@@ -330,6 +330,14 @@ async def test_a_missing_number_reads_the_whole_page(app):
     assert "DITOLAK" not in model.prompts[-1]
 
 
+async def test_reading_a_heading_reads_the_whole_page(app):
+    """Membaca judul (mis. "Riwayat Pendidikan") menghasilkan isi halaman, bukan judul saja."""
+    script = (*LOGIN, ("read-first", "h1", "", "Beranda"), ("done", "Sudah dibaca"))
+    outcome, _, _ = await command(app, script)
+    assert outcome.status == "succeeded", outcome
+    assert any("Selamat datang" in o["value"] for o in outcome.outputs), outcome.outputs
+
+
 async def test_a_part_of_a_name_points_to_the_link(app):
     """Model menyebut sebagian tulisan tautan tanpa nomornya."""
     script = (*LOGIN, ("click-name", "Laporan"), ("read-page", "Isi"), ("done", "Sudah dibuka"))

@@ -785,6 +785,9 @@ class Work:
                 )
             except PlaywrightError:
                 raise Refused("Bagian itu tidak bisa dibaca.") from None
+            if element.get("tag") in ("h1", "h2", "h3") or normal(found) == normal(text):
+                # Judul saja tidak berisi data: yang dibaca seluruh halaman di bawahnya
+                found = await session.page_text()
             # Nama bagian halaman hanyalah awal tulisannya, jadi tidak cocok sebagai nama data
             label = session.redact(text or "Bagian halaman")[:60]
             found = session.redact(found).strip()[:READ_LIMIT]
