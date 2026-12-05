@@ -322,5 +322,7 @@ async def test_pages_outside_the_registered_address_are_not_opened(app):
             await browser.goto()
             await browser.page.evaluate("url => { location.href = url }", f"{other.url}/masuk")
             await asyncio.sleep(1)
-            with pytest.raises(Stop, match="di luar alamat"):
+            with pytest.raises(Stop, match="di luar alamat") as stopped:
                 browser.check_page()
+    # Alamat yang ditahan disebut, agar pemilik tahu apa yang perlu ditambahkan ke brankas
+    assert other.url.rstrip("/") in str(stopped.value)

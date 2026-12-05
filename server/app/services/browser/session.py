@@ -49,6 +49,15 @@ CAPTCHA = (
 )
 PAYMENT = "Pembayaran dan transfer tidak didukung. Putaran dihentikan."
 OUTSIDE = "Halaman di luar alamat yang terdaftar di brankas tidak dibuka."
+
+
+def outside(origin: str | None) -> str:
+    """Asal alamatnya disebut agar pemilik bisa menambahkannya ke brankas bila memang perlu."""
+    if not origin or origin == "null":
+        return OUTSIDE
+    return f"{OUTSIDE[:-1]}: {origin[:120]}. Tambahkan ke Alamat lain di brankas bila memang perlu."
+
+
 LOGIN_FAILED = (
     "Gagal masuk 2 kali. Periksa username dan password di tab Brankas; akun ini tidak dipakai "
     "lagi sampai passwordnya diganti atau dikonfirmasi."
@@ -262,8 +271,10 @@ class Session:
         return text
 
     def check_page(self) -> None:
-        if self.gate.blocked_pages or request_origin(self.page.url) not in self.creds.origins:
-            raise Stop(OUTSIDE)
+        if self.gate.blocked_pages:
+            raise Stop(outside(self.gate.blocked_pages[-1]))
+        if request_origin(self.page.url) not in self.creds.origins:
+            raise Stop(outside(request_origin(self.page.url)))
 
     async def screenshot(self) -> bytes | None:
         """WebP dengan kolom rahasia ditutup."""
@@ -298,7 +309,7 @@ class Session:
             await self.page.goto(self.creds.url, timeout=settings.BROWSER_TIMEOUT_MS)
         except PlaywrightError:
             if self.gate.blocked_pages:
-                raise Stop(OUTSIDE) from None
+                raise Stop(outside(self.gate.blocked_pages[-1])) from None
             raise Stop(APP_UNREACHABLE) from None
         await self.settle()
         self.check_page()
@@ -372,7 +383,7 @@ class Session:
         if element["role"] != "textbox" or element.get("disabled"):
             raise Refused("Rahasia hanya diisikan ke kolom isian.")
         if form and form.get("action_origin") not in self.creds.origins:
-            raise Stop(OUTSIDE)
+            raise Stop(outside(form.get("action_origin")))
         if key == "password" and kind != "password":
             raise Refused("Password hanya diisikan ke kolom password.")
         if key == "username" and kind not in ("", "text", "email", "tel"):
