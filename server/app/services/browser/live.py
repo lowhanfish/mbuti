@@ -119,6 +119,9 @@ Sumber nilai untuk fill dan select:
 
 Aturan:
 - Masuk dulu bila halaman meminta, lalu kerjakan perintah secepatnya tanpa menjelajah hal lain.
+- Bahan dari langkah lain hanya pelengkap. Bila bahan menyebut aturan atau data tidak ditemukan
+  di dokumen, itu bukan alasan berhenti atau bertanya: carilah di aplikasi ini. fail dan ask
+  karena tidak menemukan jalan hanya sesudah Anda mencoba di aplikasi.
 - Ubah data HANYA bila perintah memintanya. Tombol yang mengirim, menyimpan, atau menghapus
   cukup Anda pilih seperti biasa: program akan meminta persetujuan pemilik sebelum menekannya.
   Isi dulu semua kolomnya. Jangan membayar atau mentransfer apa pun.
@@ -284,7 +287,7 @@ def user_prompt(
     available = ["username", "password"] + (["totp"] if session.creds.totp else []) + ["otp"]
     lines = [f"Perintah: {_clean(command)}"]
     if material:
-        lines += ["Bahan dari langkah lain:", _clean(material)]
+        lines += ["Bahan dari langkah lain (pelengkap; datanya ada di aplikasi):", _clean(material)]
     lines += [
         f"Rahasia tersedia: {', '.join(available)}.",
         "<manual>",
