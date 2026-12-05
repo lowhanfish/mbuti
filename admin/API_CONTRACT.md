@@ -3249,7 +3249,7 @@ Sesudah diputuskan, program membuka aplikasi lagi, mengulang tindakan yang tidak
 | Mengirim formulir atau data tanpa nama seperti itu | Ditanyakan sekali: pencarian atau cetak, mengubah data, atau jangan ditekan. Jawabannya diingat sebagai catatan `button`; bila layar atau formulirnya berubah, ditanyakan lagi |
 
 - Di luar formulir masuk, penjaga jaringan menahan setiap permintaan yang mengubah data, juga yang dipicu tombol biasa,
-  kecuali pada tombol yang disetujui atau dijawab "pencarian atau cetak".
+  kecuali pada tombol yang disetujui, yang otomatis menurut brankas, atau yang dijawab "pencarian atau cetak".
 - Tombol yang sudah ditekan dengan isian yang sama tidak ditekan lagi dalam putaran itu. Putaran yang terputus **saat**
   tombol ditekan tidak dilanjutkan; pesannya meminta memeriksa aplikasinya. Aplikasi yang menolak kiriman, atau tidak
   mengirim apa pun sesudah disetujui, menggagalkan langkah.

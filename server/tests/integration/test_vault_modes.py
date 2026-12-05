@@ -74,7 +74,7 @@ async def test_rejecting_access_stops_the_task(world, sign_in, database, queued_
     run_id = queued_runs.pop(0)
     await runner._claim(world.sessions, uuid.UUID(run_id))
     [approval] = pending(await detail(owner, task_id))
-    assert (await decide(owner, approval["id"], "rejected")).status_code == 200
+    assert (await decide(owner, approval["id"], "rejected", "Jangan.")).status_code == 200
     task = await detail(owner, task_id)
     assert task["status"] == "failed" and queued_runs == []
     async with world.sessions() as session:

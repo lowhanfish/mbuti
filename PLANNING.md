@@ -1155,6 +1155,22 @@ melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
   hilang saat pembentukan ulang, dan dipakai role saat bekerja. Dicatat di jejak audit.
 - Rinciannya di `admin/API_CONTRACT.md` bagian 16.12 dan 23.1.
 
+**Sudah dibangun (5 Desember 2026): tahap 2, brankas otomatis atau tanya dulu (butir 3).**
+- Pilihan dibuat per akun brankas (satu akun = alamat, username, password, dan sumber OTP), dua pilihan terpisah:
+  **cara akses** dan **mengubah data**. Bawaannya *tanya dulu*.
+- Tanya dulu untuk akses: sebelum peramban dibuka, role minta izin lewat persetujuan tugas ("Boleh saya akses
+  e-Kinerja untuk mengerjakan tugas ...?"), yang juga dikirim ke WhatsApp. Satu izin berlaku untuk seluruh putaran;
+  menolak menghentikan tugas.
+- Mengubah data otomatis: tombol kirim, simpan, dan hapus ditekan tanpa persetujuan; pembayaran tetap tidak, dan
+  tombol tanpa nama tetap ditanyakan fungsinya.
+- Hanya penanggung jawab role yang menyimpan akun itu yang boleh memilih *otomatis*, dengan kode verifikasi dua
+  langkah. Penanggung jawab, pemilik, atau admin boleh mencabutnya kapan saja tanpa kode. Saat penanggung jawab
+  berganti dan akun dikonfirmasi, pilihan kembali ke *tanya dulu*.
+- Setiap putaran yang membuka akun dicatat sekali (kapan, tugas, pemberi tugas, otomatis atau diizinkan siapa).
+  Kartu brankas menampilkan "terakhir diakses", kedua pilihan, tombol **Pilihan**, dan **Catatan akses**.
+  "Terakhir dipakai" yang lama diganti "terakhir diakses".
+- Rinciannya di `admin/API_CONTRACT.md` bagian 21.3, 22.5, dan 22.6; migrasi `f5c9d1e7a842`.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
@@ -1180,8 +1196,8 @@ Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; b
 
 **Belum, urut dari yang paling dekat**
 
-1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): ~~keterampilan dari internet~~ (sudah, 5 Desember), pilihan otomatis atau tanya dulu
-   per isian brankas, uji OTP authenticator dengan aplikasi sungguhan, WhatsApp sebagai masukan perintah, alat video
+1. **Kemampuan baru dan brankas otomatis** (bagian 0.17): ~~keterampilan dari internet~~ (sudah, 5 Desember), ~~pilihan
+   otomatis atau tanya dulu per akun brankas~~ (sudah, 5 Desember), uji OTP authenticator dengan aplikasi sungguhan, WhatsApp sebagai masukan perintah, alat video
    sumber terbuka. Sudah final.
 2. **WhatsApp resmi (Cloud API):** adapter ada dan diuji dengan klien tiruan; akun Meta, nomor, templat pesan di luar
    jendela 24 jam, dan tombol balasan belum. Tanda mengetik juga belum untuk kanal ini.
@@ -2345,7 +2361,8 @@ Selagi menunggu manusia, peramban ditutup dan dilanjutkan kemudian; tindakan yan
 
 **Pengaman**
 
-- Kirim, simpan, dan hapus selalu minta persetujuan, apa pun isi catatan. Pembayaran dan transfer tidak didukung.
+- Kirim, simpan, dan hapus minta persetujuan, apa pun isi catatan, kecuali pemilik akun memilih "mengubah data:
+  otomatis" di brankas (bagian 0.17). Pembayaran dan transfer tidak didukung.
 - Tombol yang mengirim data tanpa nama seperti itu ditanyakan sekali (pencarian atau cetak, mengubah data, atau jangan
   ditekan) dan jawabannya diingat; bila layarnya berubah, ditanyakan lagi.
 - Penjaga jaringan menahan setiap permintaan yang mengubah data di luar formulir masuk dan tombol yang disetujui.
