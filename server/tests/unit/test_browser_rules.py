@@ -7,11 +7,12 @@ import pytest
 from app.core.config import settings
 from app.services.browser.network import (
     RequestGate,
+    allowed,
     connect_first,
     is_public,
     local_targets,
     request_origin,
-    resolve_allowed,
+    resolve,
 )
 from app.services.browser.risk import click_risk, is_card_field
 
@@ -78,10 +79,15 @@ async def test_internal_hosts_only_when_registered_outside_production(monkeypatc
     origins = frozenset({"http://127.0.0.1:8765"})
     local = local_targets(origins)
 
-    assert await resolve_allowed("127.0.0.1", 8765, local)
-    assert await resolve_allowed("127.0.0.1", 5432, local) is None
+    addresses = await resolve("127.0.0.1", 8765)
+    assert allowed("127.0.0.1", 8765, addresses, local)
+    assert not allowed("127.0.0.1", 5432, addresses, local)
     monkeypatch.setattr(settings, "APP_ENV", "production")
-    assert await resolve_allowed("127.0.0.1", 8765, local_targets(origins)) is None
+    assert not allowed("127.0.0.1", 8765, addresses, local_targets(origins))
+
+
+async def test_unknown_host_names_are_not_resolved():
+    assert await resolve("tidak-ada.invalid", 443) is None
 
 
 async def test_proxy_tries_the_next_address_when_one_does_not_answer():

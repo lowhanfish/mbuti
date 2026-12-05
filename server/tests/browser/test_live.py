@@ -358,17 +358,38 @@ async def test_other_internal_addresses_cannot_be_reached_at_all(app):
         assert app.requests >= 1 and other.requests == 0
 
 
-async def test_an_unreachable_app_is_tried_twice_then_reported(app):
+async def test_an_unreachable_app_is_tried_three_times_then_reported(app, monkeypatch, caplog):
     import socket
     from dataclasses import replace
 
+    from app.services.browser import session as browser_session
+
+    monkeypatch.setattr(browser_session, "GOTO_WAITS", (0, 0))
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
     closed = f"http://127.0.0.1:{port}"
     creds = replace(credentials(app), url=f"{closed}/masuk", origins=frozenset({closed}))
+    with caplog.at_level("WARNING", logger="mbuti.browser"):
+        async with open_session(creds, FakeHooks()) as browser:
+            with pytest.raises(Stop, match="tidak bisa dibuka"):
+                await browser.goto()
+    failures = [r.getMessage() for r in caplog.records if "Gagal membuka" in r.getMessage()]
+    # Sebabnya tercatat untuk tiap percobaan
+    assert len(failures) == 3
+    assert f"127.0.0.1:{port}" in failures[0]
+
+
+async def test_an_unknown_host_name_is_reported_as_such(app, monkeypatch):
+    from dataclasses import replace
+
+    from app.services.browser import session as browser_session
+
+    monkeypatch.setattr(browser_session, "GOTO_WAITS", (0, 0))
+    unknown = "https://tidak-ada.invalid"
+    creds = replace(credentials(app), url=f"{unknown}/masuk", origins=frozenset({unknown}))
     async with open_session(creds, FakeHooks()) as browser:
-        with pytest.raises(Stop, match="tidak bisa dibuka"):
+        with pytest.raises(Stop, match="tidak ditemukan di jaringan"):
             await browser.goto()
 
 

@@ -8,6 +8,7 @@ diteruskan; hanya jenisnya.
 import asyncio
 import contextlib
 import io
+import logging
 import os
 import re
 import time
@@ -15,6 +16,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from PIL import Image
 from playwright.async_api import Error as PlaywrightError
@@ -25,6 +27,8 @@ from app.services.browser.files import MAX_BYTES, Received
 from app.services.browser.network import AddressProxy, RequestGate, request_origin
 from app.services.browser.risk import click_risk, is_card_field
 from app.services.vault.secrets import Credentials
+
+logger = logging.getLogger("mbuti.browser")
 
 PAGE_SCRIPT = (Path(__file__).parent / "page.js").read_text(encoding="utf-8")
 VIEWPORT = {"width": 1280, "height": 800}
@@ -43,6 +47,10 @@ PRINT_MARK = "data-mbuti-print"
 # Jeda agar unduhan yang dipicu klik sempat muncul
 DOWNLOAD_GRACE_SECONDS = 0.5
 BROWSER_ENV = ("HOME", "PATH", "TMPDIR", "LANG", "TZ")
+# Jeda sebelum membuka aplikasi lagi sesudah gagal; gangguan jaringan sering lewat sendiri
+GOTO_WAITS = (3, 8)
+# Hanya kode galat jaringan yang dicatat, bukan seluruh pesan Playwright
+NET_ERROR = re.compile(r"net::ERR_[A-Z_]+|Timeout \d+ms exceeded")
 
 CAPTCHA = (
     "Aplikasi menampilkan CAPTCHA. Putaran dihentikan karena MBUTI tidak melewati CAPTCHA; "
@@ -67,6 +75,15 @@ LOGIN_FAILED = (
 )
 OTP_TIMEOUT = "Kode OTP tidak dimasukkan dalam batas waktu."
 APP_UNREACHABLE = "Aplikasi tidak bisa dibuka. Periksa alamatnya, lalu coba lagi."
+NAME_UNKNOWN = (
+    "Alamat aplikasi tidak ditemukan di jaringan. Periksa alamatnya di brankas dan sambungan "
+    "internet komputer ini, lalu coba lagi."
+)
+
+
+def net_error(exc: PlaywrightError) -> str:
+    found = NET_ERROR.search(str(exc))
+    return found.group(0) if found else type(exc).__name__
 
 
 class Stop(Exception):
@@ -124,10 +141,19 @@ class Outcome:
 class Session:
     """Halaman, penjaga, dan rahasia satu putaran."""
 
-    def __init__(self, page, context, gate: RequestGate, creds: Credentials, hooks: Hooks):
+    def __init__(
+        self,
+        page,
+        context,
+        gate: RequestGate,
+        creds: Credentials,
+        hooks: Hooks,
+        proxy: AddressProxy,
+    ):
         self.page = page
         self.context = context
         self.gate = gate
+        self.proxy = proxy
         self.creds = creds
         self.hooks = hooks
         self.accept_dialogs = False
@@ -307,18 +333,30 @@ class Session:
         return self.page.locator(f'[data-mbuti-ref="{int(element["ref"])}"]')
 
     async def goto(self) -> None:
-        # Gangguan sesaat (situs lambat, jaringan tersendat) dicoba sekali lagi
-        for attempt in range(2):
+        # Gangguan sesaat (situs lambat, jaringan tersendat) dicoba lagi dengan jeda makin lama
+        host = urlsplit(self.creds.url).hostname or ""
+        for wait in (*GOTO_WAITS, None):
             self.gate.reset()
+            self.proxy.unresolved.clear()
+            self.proxy.unconnected.clear()
             try:
                 await self.page.goto(self.creds.url, timeout=settings.BROWSER_TIMEOUT_MS)
                 break
-            except PlaywrightError:
+            except PlaywrightError as exc:
                 if self.gate.blocked_pages:
                     raise Stop(outside(self.gate.blocked_pages[-1])) from None
-                if attempt:
+                logger.warning(
+                    "Gagal membuka %s: %s; nama tidak ditemukan: %s; tidak tersambung: %s",
+                    request_origin(self.creds.url),
+                    net_error(exc),
+                    sorted(set(self.proxy.unresolved)) or "-",
+                    sorted(set(self.proxy.unconnected)) or "-",
+                )
+                if wait is None:
+                    if host in self.proxy.unresolved:
+                        raise Stop(NAME_UNKNOWN) from None
                     raise Stop(APP_UNREACHABLE) from None
-                await asyncio.sleep(3)
+                await asyncio.sleep(wait)
         await self.settle()
         self.check_page()
 
@@ -561,7 +599,7 @@ async def open_session(
             context.on("requestfinished", gate.ended)
             context.on("requestfailed", gate.ended)
             page = await context.new_page()
-            session = Session(page, context, gate, creds, hooks)
+            session = Session(page, context, gate, creds, hooks, proxy)
             session.captures = captures
             if captures:
                 page.on("download", lambda found: session.expect(session.download(found)))

@@ -69,19 +69,20 @@ def local_targets(origins: frozenset[str]) -> set[tuple[str, int]]:
     return found
 
 
-async def resolve_allowed(host: str, port: int, local: set[tuple[str, int]]) -> list[str] | None:
-    """Alamat-alamat IP yang boleh disambungi, atau None."""
+async def resolve(host: str, port: int) -> list[str] | None:
+    """Alamat-alamat IP sebuah nama host, atau None bila namanya tidak ditemukan."""
     try:
         found = await asyncio.get_running_loop().getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
         return None
-    addresses = list(dict.fromkeys(item[4][0] for item in found))
-    if not addresses:
-        return None
+    return list(dict.fromkeys(item[4][0] for item in found)) or None
+
+
+def allowed(host: str, port: int, addresses: list[str], local: set[tuple[str, int]]) -> bool:
     if (host.lower(), port) in local:
-        return addresses
+        return True
     # Satu saja alamat internal sudah cukup untuk menolak
-    return addresses if all(is_public(a) for a in addresses) else None
+    return all(is_public(a) for a in addresses)
 
 
 async def connect_first(
@@ -108,6 +109,10 @@ class AddressProxy:
         self._server: asyncio.Server | None = None
         self._tasks: set[asyncio.Task] = set()
         self.refused: list[str] = []
+        # Gangguan jaringan, untuk catatan worker: nama host yang tidak ditemukan dan
+        # tujuan yang tidak bisa disambungi
+        self.unresolved: list[str] = []
+        self.unconnected: list[str] = []
 
     async def __aenter__(self) -> "AddressProxy":
         self._server = await asyncio.start_server(self._accept, "127.0.0.1", 0, limit=HEADER_LIMIT)
@@ -141,15 +146,25 @@ class AddressProxy:
         tunnel = method == "CONNECT"
         parts = urlsplit(f"//{target}" if tunnel else target)
         host, port = parts.hostname, parts.port or (443 if tunnel else 80)
-        addresses = await resolve_allowed(host, port, self._local) if host else None
-        if addresses is None or (not tunnel and parts.scheme != "http"):
+        addresses = await resolve(host, port) if host else None
+        if host and addresses is None:
+            self.unresolved.append(host)
+        if (
+            addresses is None
+            or not allowed(host, port, addresses, self._local)
+            or (not tunnel and parts.scheme != "http")
+        ):
             self.refused.append(host or "")
             writer.write(
                 b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
             )
             await writer.drain()
             return
-        upstream_reader, upstream = await connect_first(addresses, port)
+        try:
+            upstream_reader, upstream = await connect_first(addresses, port)
+        except OSError:
+            self.unconnected.append(f"{host}:{port}")
+            raise
         try:
             if tunnel:
                 writer.write(b"HTTP/1.1 200 Connection Established\r\n\r\n")
