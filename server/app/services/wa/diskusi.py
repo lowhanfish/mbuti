@@ -32,6 +32,7 @@ from app.models import (
     Task,
     TaskStep,
     ToolRequest,
+    WaCommand,
     WaMessage,
     WaNumber,
     WaRequest,
@@ -107,6 +108,13 @@ SCHEMA = {
         "make_skill": {"type": "STRING"},
     },
     "required": ["answer", "needed"],
+}
+
+COMMAND_TEXT = {
+    "pending": "rangkumannya menunggu jawaban ya atau batal dari pemilik",
+    "done": "sudah dibuat menjadi tugas",
+    "failed": "gagal dibuat",
+    "cancelled": "dibatalkan pemilik",
 }
 
 SUPPORT_LABEL = {
@@ -259,6 +267,31 @@ async def answer(
             f"Pesan pemilik sekarang:\n{text[:1000]}",
         ]
     )
+    generation = await _ask(session, agent, llm, system, prompt)
+    if generation is None:
+        return None
+    reply = tampilan.tidy(str(generation.data.get("answer") or "").strip())[:1500]
+    if not reply:
+        return None
+    needed = " ".join(str(generation.data.get("needed") or "").split())[:80]
+    if needed:
+        await _note_needed(session, agent, needed)
+    lines = [f"*{agent.name}:* {reply}"]
+    topic = " ".join(str(generation.data.get("make_skill") or "").split())[:500]
+    if topic:
+        lines.append(await _start_skill(session, agent, request, topic))
+    if request.status == "open" and _needs_reminder(history, request.code):
+        lines.append(
+            f"\n_{request.code} masih menunggu keputusan Anda. Balas saja, mis. oke lanjut atau "
+            "tolong perbaiki ..._"
+        )
+    return "\n".join(lines)
+
+
+async def _ask(
+    session: AsyncSession, agent: Agent, llm: LlmProvider | None, system: str, prompt: str
+):
+    """Satu panggilan model untuk obrolan, dicatat di `llm_calls`; None bila tidak bisa."""
     llm = llm or get_llm_provider()
     model = pahami.model()
     started = time.monotonic()
@@ -283,22 +316,124 @@ async def answer(
             status="ok",
         )
     )
-    reply = tampilan.tidy(str(generation.data.get("answer") or "").strip())[:1500]
-    if not reply:
-        return None
-    needed = " ".join(str(generation.data.get("needed") or "").split())[:80]
-    if needed:
-        await _note_needed(session, agent, needed)
-    lines = [f"*{agent.name}:* {reply}"]
-    topic = " ".join(str(generation.data.get("make_skill") or "").split())[:500]
-    if topic:
-        lines.append(await _start_skill(session, agent, request, topic))
-    if request.status == "open" and _needs_reminder(history, request.code):
-        lines.append(
-            f"\n_{request.code} masih menunggu keputusan Anda. Balas saja, mis. oke lanjut atau "
-            "tolong perbaiki ..._"
+    return generation
+
+
+CHAT_SYSTEM = """Anda adalah {name}, {title}, sebuah role AI di kantor MBUTI. Pemilik Anda
+sedang mengobrol dengan Anda lewat WhatsApp; saat ini tidak ada pekerjaan yang menunggu
+keputusannya. Jawab sebagai {name}.
+
+Tujuan Anda: {goal}
+Cara kerja Anda (ringkas):
+{instructions}
+
+Cara menjawab:
+- Bahasa Indonesia sehari-hari yang hangat, seperti rekan kerja yang akrab; boleh santai, boleh
+  bercanda ringan, singkat (paling banyak sekitar 80 kata). Sapaan dan basa-basi dijawab dengan
+  wajar, jangan mengalihkannya ke pekerjaan.
+- Untuk WhatsApp: boleh *tebal* atau _miring_ seperlunya; jangan memakai judul Markdown, tabel,
+  atau "**". Jangan menulis nama Anda di awal; sistem yang menambahkannya.
+- JUJUR dan hanya berdasar "Keadaan sebenarnya" di bawah. Jangan mengarang kode pekerjaan
+  (mis. K039), tugas, hasil, angka, atau kemampuan yang tidak tercantum di sana.
+- Anda tidak bisa membuat tugas, menyetujui, atau memutuskan apa pun lewat obrolan ini. Bila
+  pemilik meminta pekerjaan, sampaikan bahwa ia cukup menuliskan permintaannya (mis. "{name},
+  tolong ..."), lalu sistem menyusun rangkuman yang ia setujui dengan membalas ya.
+- Bila pemilik hanya membalas "ya", "oke", atau sejenisnya padahal tidak ada usulan yang
+  menunggu, katakan terus terang bahwa tidak ada yang sedang menunggu jawabannya. Bila perintah
+  terakhir tercatat gagal, sebut alasannya dan tawarkan menuliskannya ulang.
+- Bila tidak tahu, katakan tidak tahu.
+
+needed dan make_skill dibiarkan kosong."""
+
+
+async def free(
+    session: AsyncSession,
+    member: Membership,
+    phone: str,
+    text: str,
+    skip_ref: str | None,
+    llm: LlmProvider | None = None,
+) -> str | None:
+    """
+    Obrolan bebas saat tidak ada pekerjaan yang menunggu keputusan. Role yang menjawab: yang
+    terakhir diajak bicara, atau satu-satunya role. Keadaan nyata (tugas, perintah terakhir)
+    diberikan agar tidak ada yang dikarang. None bila tidak bisa; pemanggil memakai templat.
+    """
+    last = await session.scalar(
+        select(WaCommand)
+        .where(WaCommand.member_id == member.id)
+        .order_by(WaCommand.created_at.desc())
+        .limit(1)
+    )
+    agent = await session.get(Agent, last.agent_id) if last is not None and last.agent_id else None
+    if agent is None or agent.deleted_at is not None:
+        roles = list(
+            await session.scalars(
+                select(Agent).where(
+                    Agent.organization_id == member.organization_id,
+                    Agent.deleted_at.is_(None),
+                    Agent.status == "active",
+                )
+            )
         )
-    return "\n".join(lines)
+        agent = roles[0] if len(roles) == 1 else None
+    if agent is None:
+        return None
+    if await used_today(session, phone) >= DAILY_LIMIT:
+        return (
+            f"*{agent.name}:* Maaf, obrolan lewat WhatsApp hari ini sudah mencapai batas. Kita "
+            "lanjutkan besok, atau buka aplikasinya."
+        )
+    tasks = list(
+        await session.scalars(
+            select(Task)
+            .where(
+                Task.organization_id == member.organization_id,
+                Task.created_by_member_id == member.id,
+            )
+            .order_by(Task.created_at.desc())
+            .limit(5)
+        )
+    )
+    commands = list(
+        await session.scalars(
+            select(WaCommand)
+            .where(WaCommand.member_id == member.id)
+            .order_by(WaCommand.created_at.desc())
+            .limit(3)
+        )
+    )
+    facts = ["Tugas terakhir pemilik:"]
+    facts += [f"- {t.title[:100]}: {kabar.STATUS_TEXT.get(t.status, t.status)}" for t in tasks] or [
+        "- (belum ada)"
+    ]
+    facts.append("Perintah terakhir lewat WhatsApp (baru ke lama):")
+    facts += [
+        f"- {c.title[:100]}: {COMMAND_TEXT.get(c.status, c.status)}"
+        + (f" ({c.message[:160]})" if c.status == "failed" and c.message else "")
+        for c in commands
+    ] or ["- (belum ada)"]
+    history = await _history(session, phone, skip_ref)
+    prompt = "\n".join(
+        [
+            "Keadaan sebenarnya:",
+            *facts,
+            "",
+            "Percakapan terakhir (lama ke baru):",
+            *[f"{'MBUTI' if m.direction == 'out' else 'Pemilik'}: {m.body[:300]}" for m in history],
+            "",
+            f"Pesan pemilik sekarang:\n{text[:1000]}",
+        ]
+    )
+    system = CHAT_SYSTEM.format(
+        name=agent.name,
+        title=agent.title,
+        goal=agent.goal or "-",
+        instructions=(agent.instructions or "-")[:1500],
+    )
+    generation = await _ask(session, agent, llm, system, prompt)
+    reply = tampilan.tidy(str((generation.data if generation else {}).get("answer") or "").strip())
+    return f"*{agent.name}:* {reply[:1200]}" if reply else None
 
 
 async def _start_skill(session: AsyncSession, agent: Agent, request: WaRequest, topic: str) -> str:

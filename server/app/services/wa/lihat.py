@@ -118,6 +118,13 @@ async def send_result(
             f"Balas *ya* untuk mengizinkan atau *tidak* untuk menolak.",
             "view",
         )
+    if permintaan.is_press(approval) and not (step.output or "").strip():
+        return (
+            f"{request.code} belum punya hasil. Kiken meminta izin menekan sebuah tombol di "
+            "aplikasi; tombolnya bisa dilihat di halaman persetujuan. Balas *ya* untuk "
+            "mengizinkan atau *tidak* untuk menolak.",
+            "view",
+        )
     documents = list(
         await session.scalars(
             select(ResultDocument)

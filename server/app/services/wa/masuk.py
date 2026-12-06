@@ -432,6 +432,13 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
         if request is None:
             request, choices = await _current(session, member_id, number.id)
             if request is None:
+                if not await permintaan.open_for_member(session, member_id):
+                    # Tidak ada yang menunggu keputusan: obrolan biasa dengan role
+                    chat = await diskusi.free(
+                        session, member, number_phone, inbound.text, inbound.provider_ref or None
+                    )
+                    if chat:
+                        return chat, "discuss"
                 return choices, "clarify"
         if request.status not in ("open", "decided"):
             return await _explain_closed(session, request), "closed"

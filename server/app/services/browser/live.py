@@ -130,7 +130,9 @@ Tindakan:
   berisi beberapa baris tulisan), isi text dengan tulisan yang terlihat di bagian itu.
   Pada click, isi effect menurut MAKNA tombol itu, bukan menurut kata di namanya: lihat nama,
   ikon (mis. tempat sampah = hapus), keterangan, dan halamannya. baca = hanya membuka, melihat,
-  menyaring, pindah halaman, masuk atau login, membuka menu, tab, daftar, atau rincian. ubah =
+  menyaring, pindah halaman, masuk atau login, membuka menu, tab, daftar, atau rincian,
+  serta menutup jendela, pop-up, atau pengumuman (tombol Tutup, Close, ×, Nanti saja, Lewati)
+  karena itu hanya menutup tampilan. ubah =
   menyimpan, mengirim, atau mengubah data yang sudah ada di aplikasi. hapus = menghapus atau
   membuang data. bayar = pembayaran atau transfer uang. Kebanyakan klik hanya baca; pilih ubah
   atau hapus hanya bila Anda yakin klik itu mengubah data di aplikasi.

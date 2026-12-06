@@ -14,7 +14,7 @@ from app.models import (
     WaMessage,
 )
 from app.services.vault import secrets
-from app.services.wa import kabar, pahami
+from app.services.wa import diskusi, kabar, pahami
 from tests.integration.tasks import ScriptedLlm
 from tests.integration.test_tasks import set_agent
 from tests.integration.test_whatsapp import NORM, say, verified
@@ -122,6 +122,38 @@ async def test_role_with_one_app_account_works_in_that_app(
     async with database() as session:
         task = await session.scalar(select(Task))
         assert task.app["account_id"] == str(account.id)
+
+
+async def test_free_chat_uses_real_state_when_nothing_waits(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    """Tanpa pekerjaan yang menunggu, role mengobrol; ia tahu perintah terakhir gagal."""
+    [agent] = await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    await verified(member, database)
+    async with world.sessions() as session:
+        session.add(
+            WaCommand(
+                organization_id=world.organizations["a"].id,
+                member_id=world.members["a_member"].id,
+                agent_id=uuid.UUID(agent),
+                kind="task",
+                status="failed",
+                title="Daftar jabatan",
+                message="Lengkapi isian wajib: Produk",
+            )
+        )
+        await session.commit()
+    unclear = {"intent": "unclear", "code": "", "note": "", "confidence": 0.2}
+    chat = ScriptedLlm({"answer": "Tidak ada yang menunggu. Mau saya ulang?", "needed": ""})
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: ScriptedLlm(unclear))
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: chat)
+
+    reply = await say(database, "ya")
+    assert reply.startswith("*Rani:* Tidak ada yang menunggu"), reply
+    prompt = chat.prompt(0)
+    assert "Daftar jabatan: gagal dibuat (Lengkapi isian wajib: Produk)" in prompt
+    assert "jangan mengarang kode" in chat.calls[0][1].lower()
 
 
 async def test_cancel_and_unknown_role(world, sign_in, database, monkeypatch):

@@ -51,6 +51,11 @@ def is_access(approval: Approval) -> bool:
     return approval.reason == "app" and (approval.follow_up or {}).get("app_kind") == "access"
 
 
+def is_press(approval: Approval) -> bool:
+    """Izin menekan tombol di aplikasi luar; nama tombol bisa memuat data, jadi tidak dikirim."""
+    return approval.reason == "app" and (approval.follow_up or {}).get("app_kind") != "access"
+
+
 MAX_BRIEF = 400
 
 
@@ -226,6 +231,9 @@ async def on_approval_created(
     summary = (
         approval.question[:MAX_QUESTION]
         if asks
+        else "Belum ada hasil. Kiken meminta izin menekan sebuah tombol di aplikasi; tombolnya "
+        "bisa dilihat di aplikasi."
+        if is_press(approval)
         else "Ada hasil yang menunggu keputusan Anda."
         if approval.reason in GENERIC and not access
         else approval.question[:200]
