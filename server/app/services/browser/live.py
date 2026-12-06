@@ -123,9 +123,10 @@ Tindakan:
   berisi beberapa baris tulisan), isi text dengan tulisan yang terlihat di bagian itu.
   Pada click, isi effect menurut MAKNA tombol itu, bukan menurut kata di namanya: lihat nama,
   ikon (mis. tempat sampah = hapus), keterangan, dan halamannya. baca = hanya membuka, melihat,
-  menyaring, atau pindah halaman. ubah = menyimpan, mengirim, atau mengubah data. hapus =
-  menghapus atau membuang data. bayar = pembayaran atau transfer uang. Bila ragu apakah klik
-  mengubah data, pilih ubah.
+  menyaring, pindah halaman, masuk atau login, membuka menu, tab, daftar, atau rincian. ubah =
+  menyimpan, mengirim, atau mengubah data yang sudah ada di aplikasi. hapus = menghapus atau
+  membuang data. bayar = pembayaran atau transfer uang. Kebanyakan klik hanya baca; pilih ubah
+  atau hapus hanya bila Anda yakin klik itu mengubah data di aplikasi.
 - hover: arahkan kursor tanpa menekan, untuk memunculkan menu atau tombol yang baru tampil saat
   kursor di atasnya. Pakai element, atau text = tulisan yang terlihat di layar bila bagian itu
   tidak bernomor. Tidak mengubah data.
@@ -1054,6 +1055,7 @@ class Work:
                     "model": "kuat" if strong else "sedang",
                     "action": str(answer.get("action") or ""),
                     "element": answer.get("element"),
+                    "effect": str(answer.get("effect") or ""),
                     "name": session.redact((picked or {}).get("name", ""))[:120],
                     "text": session.redact(str(answer.get("text") or ""))[:120],
                     "reason": session.redact(
