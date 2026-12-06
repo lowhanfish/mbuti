@@ -28,6 +28,7 @@ from app.models import (
     Membership,
     ToolRequest,
     User,
+    VaultAccount,
     WaCommand,
     WaNumber,
     WaRequest,
@@ -254,25 +255,33 @@ async def _execute(
     from app.api.v1.endpoints.admin.tugas.schema import TaskCreate  # noqa: PLC0415
 
     limits = await budget.read_settings(session, member.organization_id)
+    # Dicatat sebelum rollback: sesudahnya objek kedaluwarsa dan tidak boleh dibaca lagi
+    command_id = command.id
+    # Role dengan satu akun aplikasi mengerjakannya di aplikasi itu, seperti pilihan akun di
+    # halaman tugas; tanpa ini isian wajib formulir yang tidak bisa diisi lewat WhatsApp menolak
+    owned = list(
+        await session.scalars(select(VaultAccount.id).where(VaultAccount.agent_id == agent.id))
+    )
     try:
         body = TaskCreate(
             title=command.title,
             brief=command.brief if command.brief != command.title else "",
             entry_agent_id=str(agent.id),
             budget_limit=limits.default_task_budget,
+            app_account_id=str(owned[0]) if len(owned) == 1 else None,
         )
         command.status = "done"
         item = await tugas.create_task(session, CurrentMember(user, member), body)
     except (AppException, ValidationError) as exc:
         await session.rollback()
         reason = exc.message if isinstance(exc, AppException) else "Isian tugas belum lengkap."
-        failed = await session.get(WaCommand, command.id)
+        failed = await session.get(WaCommand, command_id)
         failed.status, failed.message, failed.decided_at = "failed", reason[:300], utcnow()
         return (
             f"Tugas belum bisa dibuat: {reason} Buat lewat aplikasi: {_link('/admin/tugas')}",
             "refused",
         )
-    command = await session.get(WaCommand, command.id)
+    command = await session.get(WaCommand, command_id)
     command.task_id = uuid.UUID(item.id)
     audit.add_entry(
         session,

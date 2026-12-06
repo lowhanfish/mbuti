@@ -1064,9 +1064,11 @@ class Work:
         errors = 0
 
         while memory["calls"] < settings.BROWSER_LIVE_MAX_STEPS * (1 + memory["stuck"]):
-            await hooks.checkpoint()
-            # Disimpan tiap langkah agar keadaannya bisa dilihat selagi putaran berjalan
+            began = time.monotonic()
+            # Disimpan tiap langkah agar keadaannya bisa dilihat selagi putaran berjalan;
+            # sekaligus memeriksa putaran belum dihentikan
             await hooks.remember(memory)
+            saved = time.monotonic()
             observation = await session.observe()
             if observation["captcha"]:
                 raise Stop(CAPTCHA)
@@ -1083,7 +1085,9 @@ class Work:
             )
             strong = memory["strong_left"] > 0 or errors >= 2
             memory["strong_left"] = max(0, memory["strong_left"] - 1)
+            asked = time.monotonic()
             answer = await self.ask(SYSTEM, prompt, SCHEMA, strong=strong)
+            answered = time.monotonic()
             memory["calls"] += 1
             picked = next(
                 (
@@ -1100,6 +1104,12 @@ class Work:
                     "action": str(answer.get("action") or ""),
                     "element": answer.get("element"),
                     "effect": str(answer.get("effect") or ""),
+                    # Detik: simpan ke database, baca halaman, tunggu model
+                    "detik": [
+                        round(saved - began, 1),
+                        round(asked - saved, 1),
+                        round(answered - asked, 1),
+                    ],
                     "name": session.redact((picked or {}).get("name", ""))[:120],
                     "text": session.redact(str(answer.get("text") or ""))[:120],
                     "reason": session.redact(

@@ -4,7 +4,16 @@ import uuid
 
 from sqlalchemy import select
 
-from app.models import AuditLog, SkillProposal, Task, ToolRequest, WaCommand, WaMessage
+from app.models import (
+    AuditLog,
+    SkillProposal,
+    Task,
+    ToolRequest,
+    VaultAccount,
+    WaCommand,
+    WaMessage,
+)
+from app.services.vault import secrets
 from app.services.wa import kabar, pahami
 from tests.integration.tasks import ScriptedLlm
 from tests.integration.test_tasks import set_agent
@@ -72,6 +81,47 @@ async def test_task_is_summarised_then_created_after_yes(
             .limit(1)
         )
     assert "Tugas selesai" in sent.body and "kirim hasilnya" not in sent.body
+
+
+async def test_role_with_one_app_account_works_in_that_app(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    """Isian wajib formulir tidak bisa diisi lewat WhatsApp; akun aplikasi tunggal dipakai."""
+    [agent] = await add_agents(world, "a", "Rani")
+    await set_agent(
+        world,
+        agent,
+        owner_member_id=world.members["a_member"].id,
+        input_spec=[{"key": "produk", "label": "Produk", "type": "text", "required": True}],
+    )
+    async with world.sessions() as session:
+        account = VaultAccount(
+            id=uuid.uuid4(),
+            organization_id=world.organizations["a"].id,
+            agent_id=uuid.UUID(agent),
+            name="Aplikasi Tiruan",
+            responsible_member_id=world.members["a_member"].id,
+            password_changed_at=world.members["a_member"].joined_at,
+        )
+        for column, value in (
+            ("url", "http://localhost/masuk"),
+            ("other_urls", "[]"),
+            ("username", "budi"),
+            ("password", "rahasia"),
+        ):
+            secrets.seal(account, column, value)
+        session.add(account)
+        await session.commit()
+    member = await sign_in("a_member")
+    await verified(member, database)
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: ScriptedLlm(command()))
+
+    await say(database, "Rani, tolong buatkan caption acara besok")
+    reply = await say(database, "ya")
+    assert reply.startswith("Tugas dibuat untuk Rani"), reply
+    async with database() as session:
+        task = await session.scalar(select(Task))
+        assert task.app["account_id"] == str(account.id)
 
 
 async def test_cancel_and_unknown_role(world, sign_in, database, monkeypatch):
