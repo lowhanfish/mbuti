@@ -507,6 +507,7 @@ async def test_pages_outside_the_registered_address_are_not_opened(app):
         '<script>document.onkeydown = e => { if (e.key === "Escape") o.remove(); };</script>',
         '<button aria-label="Tutup modal" onclick="o.remove()" style="position:fixed;z-index:9">'
         "x</button>",
+        "<script>o.onclick = () => o.remove();</script>",
     ],
 )
 async def test_a_covering_window_is_closed_before_the_click(app, closer):

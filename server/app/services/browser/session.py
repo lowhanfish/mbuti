@@ -421,26 +421,42 @@ class Session:
         await self.pause()
 
     async def click(self, element: dict) -> None:
-        try:
+        async def press() -> None:
             await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
+
+        try:
+            await press()
         except Refused as refused:
             if str(refused) != COVERED:
                 raise
-            await self._uncover()
-            await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
+            # Jendela atau gambar besar yang menghalangi: tutup dengan tombolnya, Esc, atau
+            # klik di luarnya; sesudah tiap cara, klik yang dituju dicoba lagi
+            for close in (self._press_closer, self._press_escape, self._click_outside):
+                await close()
+                try:
+                    await press()
+                    break
+                except Refused as again:
+                    if str(again) != COVERED:
+                        raise
+            else:
+                raise Refused(COVERED) from None
         await self.settle()
 
-    async def _uncover(self) -> None:
-        """Tutup jendela atau gambar besar yang menghalangi: tombol penutupnya, lalu Esc."""
+    async def _press_closer(self) -> None:
         closers = self.page.locator(CLOSERS).filter(visible=True)
-        try:
+        with contextlib.suppress(PlaywrightError):
             if await closers.count():
                 await closers.first.click(timeout=settings.BROWSER_TIMEOUT_MS)
-                await self.settle()
-                return
-        except PlaywrightError:
-            pass
+        await self.settle()
+
+    async def _press_escape(self) -> None:
         await self.page.keyboard.press("Escape")
+        await self.settle()
+
+    async def _click_outside(self) -> None:
+        # Pojok layar: bagian latar di luar jendela
+        await self.page.mouse.click(5, 5)
         await self.settle()
 
     async def click_text(self, text: str) -> None:
