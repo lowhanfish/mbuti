@@ -175,3 +175,20 @@ def test_an_opened_item_is_marked_on_the_page():
     marked = element_line(Plain(), item, frozenset({"s-2 magister"}))
     assert marked == '[4] button "S-2 Magister" (sudah dibuka)'
     assert element_line(Plain(), item) == '[4] button "S-2 Magister"'
+
+
+def test_a_covered_element_tells_the_role_to_close_the_window_first():
+    from playwright.async_api import Error as PlaywrightError
+
+    from app.services.browser.session import COVERED, Refused, Session
+
+    async def blocked(message):
+        raise PlaywrightError(message)
+
+    def refusal(message):
+        with pytest.raises(Refused) as caught:
+            asyncio.run(Session._act(None, blocked(message)))
+        return str(caught.value)
+
+    assert refusal("<div class=modal> intercepts pointer events") == COVERED
+    assert refusal("Element is not visible") == "Elemen tidak bisa dipakai."

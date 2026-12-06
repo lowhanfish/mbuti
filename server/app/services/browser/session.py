@@ -34,6 +34,10 @@ PAGE_SCRIPT = (Path(__file__).parent / "page.js").read_text(encoding="utf-8")
 VIEWPORT = {"width": 1280, "height": 800}
 SHOT_WIDTH = 1280
 MAX_LOGIN_FAILURES = 2
+COVERED = (
+    "Elemen tertutup jendela lain yang sedang terbuka. Tutup dulu jendela itu "
+    "(mis. tombol Tutup atau ×), lalu coba lagi."
+)
 # Jaringan dianggap tenang bila selama ini tidak ada permintaan berjalan
 QUIET_SECONDS = 0.5
 # Batas menunggu permintaan baca (aplikasi yang terus bertanya ke server tidak pernah tenang)
@@ -365,7 +369,10 @@ class Session:
     async def _act(self, action) -> None:
         try:
             await action
-        except PlaywrightError:
+        except PlaywrightError as exc:
+            # Pesan Playwright tidak diteruskan (bisa memuat isi kolom); hanya sebabnya dikenali
+            if "intercepts pointer events" in str(exc):
+                raise Refused(COVERED) from None
             raise Refused("Elemen tidak bisa dipakai.") from None
 
     async def fill(self, element: dict, value: str) -> None:

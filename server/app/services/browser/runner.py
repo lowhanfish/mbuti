@@ -328,6 +328,9 @@ def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
                     except AppException as exc:
                         raise OverBudget(exc.message) from None
                     models = (await budget.read_settings(session, job.organization_id)).models
+                    # Model bisa butuh beberapa menit; sambungan database dilepas selama menunggu
+                    # agar tidak diputus server database sebagai transaksi yang menganggur
+                    await session.commit()
                     generation, model, cost = await generate_with_fallback(
                         session,
                         Caller(
