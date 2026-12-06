@@ -501,11 +501,18 @@ async def test_pages_outside_the_registered_address_are_not_opened(app):
     assert other.url.rstrip("/") in str(stopped.value)
 
 
-async def test_a_covering_image_is_closed_with_escape_before_the_click(app):
+@pytest.mark.parametrize(
+    "closer",
+    [
+        '<script>document.onkeydown = e => { if (e.key === "Escape") o.remove(); };</script>',
+        '<button aria-label="Tutup modal" onclick="o.remove()" style="position:fixed;z-index:9">'
+        "x</button>",
+    ],
+)
+async def test_a_covering_window_is_closed_before_the_click(app, closer):
     html = (
         '<button id="b" onclick="document.title=\'ditekan\'">Butir daftar</button>'
-        '<div id="o" style="position:fixed;inset:0;background:#000"></div>'
-        '<script>document.onkeydown = e => { if (e.key === "Escape") o.remove(); };</script>'
+        '<div id="o" style="position:fixed;inset:0;background:#000"></div>' + closer
     )
     async with open_session(credentials(app), FakeHooks()) as browser:
         await browser.page.goto(f"{app.url}/beranda")

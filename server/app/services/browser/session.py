@@ -34,6 +34,12 @@ PAGE_SCRIPT = (Path(__file__).parent / "page.js").read_text(encoding="utf-8")
 VIEWPORT = {"width": 1280, "height": 800}
 SHOT_WIDTH = 1280
 MAX_LOGIN_FAILURES = 2
+# Tombol penutup jendela: bernama tutup/close, atau penutup bawaan kerangka jendela
+CLOSERS = (
+    '[aria-label*="tutup" i], [aria-label*="close" i], [data-dismiss="modal"], '
+    '[data-bs-dismiss="modal"], .modal-close, .close, button:text-is("Tutup"), '
+    'button:text-is("Close"), button:text-is("×")'
+)
 COVERED = (
     "Elemen tertutup jendela lain yang sedang terbuka. Tutup dulu jendela itu "
     "(mis. tombol Tutup atau ×), lalu coba lagi."
@@ -420,10 +426,21 @@ class Session:
         except Refused as refused:
             if str(refused) != COVERED:
                 raise
-            # Jendela atau gambar besar yang menutupi biasanya tertutup dengan tombol Esc
-            await self.page.keyboard.press("Escape")
-            await self.settle()
+            await self._uncover()
             await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
+        await self.settle()
+
+    async def _uncover(self) -> None:
+        """Tutup jendela atau gambar besar yang menghalangi: tombol penutupnya, lalu Esc."""
+        closers = self.page.locator(CLOSERS).filter(visible=True)
+        try:
+            if await closers.count():
+                await closers.first.click(timeout=settings.BROWSER_TIMEOUT_MS)
+                await self.settle()
+                return
+        except PlaywrightError:
+            pass
+        await self.page.keyboard.press("Escape")
         await self.settle()
 
     async def click_text(self, text: str) -> None:
