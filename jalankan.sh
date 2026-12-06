@@ -110,9 +110,15 @@ trap berhenti INT TERM HUP EXIT
 CELERY=(celery -A app.workers.celery_app)
 echo "Menyalakan layanan:"
 mulai api "$SERVER" uvicorn main:app --reload --host 127.0.0.1 --port 8000
-mulai worker-umum "$SERVER" "${CELERY[@]}" worker -Q default,ingestion --concurrency=2 -n umum@%h --loglevel=info
-mulai worker-eksekusi "$SERVER" "${CELERY[@]}" worker -Q execution --concurrency=1 -n eksekusi@%h --loglevel=info
-mulai worker-browser "$SERVER" "${CELERY[@]}" worker -Q browser --concurrency=1 -n browser@%h --loglevel=info
+# Worker menyala ulang sendiri bila ada file Python di server/app yang berubah (tugas yang
+# sedang berjalan ikut terhenti, seperti dinyalakan ulang manual)
+muat_ulang() {  # muat_ulang <nama> <argumen worker...>
+  local nama="$1"; shift
+  mulai "$nama" "$SERVER" watchfiles --filter python "${CELERY[*]} worker $*" app
+}
+muat_ulang worker-umum -Q default,ingestion --concurrency=2 -n umum@%h --loglevel=info
+muat_ulang worker-eksekusi -Q execution --concurrency=1 -n eksekusi@%h --loglevel=info
+muat_ulang worker-browser -Q browser --concurrency=1 -n browser@%h --loglevel=info
 mulai penjadwal "$SERVER" "${CELERY[@]}" beat --loglevel=info
 mulai frontend "$ADMIN" npm run dev
 
