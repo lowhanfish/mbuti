@@ -57,6 +57,18 @@
     }
     return tag;
   };
+  // Tombol berisi ikon saja: kelas ikon (mis. fa-trash) atau rujukan simbol ikut jadi petunjuk
+  const ICON = /trash|delete|remove|bin|edit|pencil|plus|add|eye|view|download|print|search|close|save|check|cancel|refresh|copy|detail|info/i;
+  const iconHint = (el) => {
+    const found = new Set();
+    for (const node of [el, ...el.querySelectorAll("i, svg, span, use")].slice(0, 8)) {
+      const cls = typeof node.className === "string" ? node.className : node.className?.baseVal || "";
+      for (const token of cls.split(/\s+/)) if (ICON.test(token)) found.add(token);
+      const href = node.getAttribute("href") || node.getAttribute("xlink:href") || "";
+      if (href.startsWith("#") && ICON.test(href)) found.add(href.slice(1));
+    }
+    return [...found].slice(0, 3).join(" ");
+  };
   const nameOf = (el, role) => {
     const aria = clean(el.getAttribute("aria-label"));
     if (aria) return aria;
@@ -73,7 +85,10 @@
       const text = clean(el.innerText) || clean(el.getAttribute("value")) || clean(el.querySelector("img")?.alt);
       if (text) return text;
     }
-    return clean(el.getAttribute("placeholder")) || clean(el.getAttribute("title")) || clean(el.getAttribute("name"));
+    const plain = clean(el.getAttribute("placeholder")) || clean(el.getAttribute("title")) || clean(el.getAttribute("name"));
+    if (plain) return plain;
+    const icon = ["button", "link", "menuitem"].includes(role) ? iconHint(el) : "";
+    return icon ? `ikon ${icon}` : "";
   };
   const formOf = (el) => {
     const form = el.form || el.closest("form");

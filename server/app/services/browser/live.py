@@ -18,7 +18,7 @@ from playwright.async_api import Error as PlaywrightError
 from app.core.config import settings
 from app.services.browser import files
 from app.services.browser.actions import find_target, perform_risk
-from app.services.browser.risk import DELETE, PAYMENT, SEND, click_risk
+from app.services.browser.risk import DELETE, PAYMENT, SEND
 from app.services.browser.session import (
     CAPTCHA,
     Outcome,
@@ -106,6 +106,7 @@ SCHEMA = {
         "choices": {"type": "ARRAY", "items": {"type": "INTEGER"}},
         "topic": {"type": "STRING", "enum": ["how", "data"]},
         "reason": {"type": "STRING"},
+        "effect": {"type": "STRING", "enum": ["baca", "ubah", "hapus", "bayar"]},
         "answer": {"type": "STRING"},
         "expect": {"type": "ARRAY", "items": {"type": "STRING"}},
         "manual_note": {"type": "STRING"},
@@ -120,6 +121,11 @@ Tindakan:
 - fill: isi kolom teks. select: pilih satu pilihan. check: centang kotak atau pilih tombol radio.
   click: tekan tombol atau tautan. Bila bagian yang ingin ditekan tidak bernomor (mis. kotak
   berisi beberapa baris tulisan), isi text dengan tulisan yang terlihat di bagian itu.
+  Pada click, isi effect menurut MAKNA tombol itu, bukan menurut kata di namanya: lihat nama,
+  ikon (mis. tempat sampah = hapus), keterangan, dan halamannya. baca = hanya membuka, melihat,
+  menyaring, atau pindah halaman. ubah = menyimpan, mengirim, atau mengubah data. hapus =
+  menghapus atau membuang data. bayar = pembayaran atau transfer uang. Bila ragu apakah klik
+  mengubah data, pilih ubah.
 - hover: arahkan kursor tanpa menekan, untuk memunculkan menu atau tombol yang baru tampil saat
   kursor di atasnya. Pakai element, atau text = tulisan yang terlihat di layar bila bagian itu
   tidak bernomor. Tidak mengubah data.
@@ -605,7 +611,7 @@ class Work:
 
     # ---------- menekan tombol ----------
 
-    async def send(self, element: dict, key: str) -> None:
+    async def send(self, element: dict, key: str, effect: str = "ubah") -> None:
         """
         Tekan satu tombol yang sudah disetujui, atau yang boleh otomatis menurut brankas, dan
         catat agar tidak pernah diulang.
@@ -620,7 +626,7 @@ class Work:
         target = {k: element.get(k, "") for k in ("role", "name", "selector", "tag")}
         message = await perform_risk(self.session, element)
         self.memory["actions"].append(
-            {**new_step("click", element), "target": target, "permit": False}
+            {**new_step("click", element), "target": target, "permit": False, "effect": effect}
         )
         self.memory["sent"].append({"key": key, "values": values})
         # Tindakan sesudah kiriman tidak bisa diulang tanpa mengirim lagi
@@ -698,7 +704,9 @@ class Work:
         approved = self.memory["approved"]
         return bool(approved) and approved["key"] == key and approved["values"] == self.values()
 
-    async def click(self, element: dict, observation: dict) -> Outcome | dict | None:
+    async def click(
+        self, element: dict, observation: dict, effect: str = "baca"
+    ) -> Outcome | dict | None:
         """
         `Outcome` bila harus menunggu manusia, langkah bila tombol biasa ditekan, atau None
         bila tombol yang disetujui sudah ditangani.
@@ -715,22 +723,23 @@ class Work:
                 raise Refused("Masuk gagal: halaman masih meminta rahasia yang sama.")
             return new_step("click", element, login=True)
 
-        risk = click_risk(element)
+        # Efek tombol dinilai model menurut maknanya (nama, ikon, keterangan), bukan kata kunci
+        risk = {"bayar": "payment", "hapus": "delete", "ubah": "submit"}.get(effect, "none")
         if risk == "payment":
             raise Refused(NO_PAYMENT)
         key = button_key(observation["url"], element)
         if any(s["key"] == key and s["values"] == self.values() for s in self.memory["sent"]):
             raise Refused(ALREADY_SENT)
         name = element.get("name", "")
-        # Catatan bukan izin: tombol bernama kirim atau hapus minta persetujuan, kecuali
+        # Catatan bukan izin: klik yang mengubah atau menghapus data minta persetujuan, kecuali
         # pemilik akun memilih "mengubah data: otomatis" di brankas
-        named = risk == "delete" or bool(SEND.search(name) or DELETE.search(name))
+        named = risk != "none"
         rule = None if named else self.rules.get(key)
         if rule == "skip":
             raise Refused(SKIPPED)
         if (risk != "none" and named) or rule == "change":
             if self._approved_for(key) or self.auto_change:
-                await self.send(element, key)
+                await self.send(element, key, effect)
                 return None
             return await self.pause_approval(element, key, risk)
         if rule == "search":
@@ -748,11 +757,6 @@ class Work:
                 session.check_page()
                 return new_step("click", element)
             # Kirimannya sudah ditahan penjaga
-            if named:
-                if self._approved_for(key) or self.auto_change:
-                    await self.send(element, key)
-                    return None
-                return await self.pause_approval(element, key, "submit")
             observation = await session.observe()
             element = match_element(observation, new_step("click", element)["target"]) or element
         label = session.redact(name or "tanpa nama")
@@ -816,7 +820,7 @@ class Work:
             label = session.redact(text or "Bagian halaman")[:60]
             found = session.redact(found).strip()[:READ_LIMIT]
             return new_step("read", element, label=label), found
-        return await self.click(element, observation), ""
+        return await self.click(element, observation, answer.get("effect") or "baca"), ""
 
     async def hover_and_see(self, before: dict, element: dict | None, text: str = "") -> str:
         """
@@ -857,7 +861,7 @@ class Work:
             with session.gate.permit():
                 await session.click(element)
         else:
-            if click_risk(element) != "none":
+            if step.get("effect", "baca") != "baca":
                 return False
             session.gate.reset()
             await session.click(element)
@@ -971,7 +975,7 @@ class Work:
             found = ""
             try:
                 if step["action"] == "click":
-                    done = await self.click(element, observation)
+                    done = await self.click(element, observation, step.get("effect", "baca"))
                     if isinstance(done, Outcome):
                         return done
                     if done is None:

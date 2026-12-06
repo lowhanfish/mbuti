@@ -68,7 +68,7 @@ class ScriptedModel:
         self.strong.append(strong)
         if not self.script:
             return {"action": "done"}
-        action, name, source, value = (*self.script.pop(0), "", "", "")[:4]
+        action, name, source, value, effect = (*self.script.pop(0), "", "", "", "")[:5]
         if action in ("done", "fail"):
             # Untuk done, `source` berisi istilah yang harus ada di berkas
             return {"action": action, "reason": name, "answer": name, "expect": source or []}
@@ -93,6 +93,8 @@ class ScriptedModel:
         assert found, f"Elemen {name!r} tidak ada di halaman:\n{user}"
         answer = {"action": action, "element": int(found.group(1)), "source": source}
         answer["text" if source == "text" or action == "read" else "key"] = value
+        if effect:
+            answer["effect"] = effect
         return answer
 
 

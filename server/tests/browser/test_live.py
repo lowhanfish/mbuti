@@ -71,8 +71,15 @@ async def test_reads_the_requested_profile(app):
     assert hooks.shots and app.reports == [] and app.deleted == []
 
 
+async def test_the_model_judges_a_button_by_meaning_not_by_its_words(app):
+    # Dinilai hanya membaca: tombol ditekan tanpa persetujuan; kata "Hapus" tidak menahannya.
+    # Bila ternyata mengirim data, penjaga jaringan menahannya dan pemilik ditanya fungsinya.
+    outcome, _, _ = await command(app, (*PROFILE, ("click", "Hapus pegawai", "", "", "baca")))
+    assert outcome.status == "waiting_answer" and app.deleted == []
+
+
 async def test_a_delete_waits_for_approval_and_happens_once(app):
-    outcome, _, hooks = await command(app, (*PROFILE, ("click", "Hapus pegawai")))
+    outcome, _, hooks = await command(app, (*PROFILE, ("click", "Hapus pegawai", "", "", "hapus")))
     assert outcome.status == "waiting_approval" and app.deleted == []
     assert "Hapus pegawai" in outcome.pending["question"] and hooks.submitted == 0
 
@@ -87,7 +94,7 @@ async def test_a_delete_waits_for_approval_and_happens_once(app):
     # Persetujuan sudah terpakai dan tombol yang sama tidak ditekan lagi
     memory = {**outcome.memory, "calls": 0}
     outcome, model, _ = await command(
-        app, (*PROFILE, ("click", "Hapus pegawai"), *DONE), memory=memory
+        app, (*PROFILE, ("click", "Hapus pegawai", "", "", "hapus"), *DONE), memory=memory
     )
     assert app.deleted == ["3"] and live.ALREADY_SENT in model.prompts[-1]
 
@@ -247,7 +254,7 @@ async def test_a_changed_screen_falls_back_to_the_model(app):
 
 
 async def test_a_path_still_asks_before_changing_data(app):
-    script = (*PROFILE, ("click", "Hapus pegawai"))
+    script = (*PROFILE, ("click", "Hapus pegawai", "", "", "hapus"))
     waiting, _, _ = await command(app, script)
     memory = waiting.memory
     memory["approved"] = {k: waiting.pending[k] for k in ("key", "values", "target")}
@@ -386,7 +393,7 @@ async def test_a_single_page_app_is_awaited_and_a_rejection_is_reported(app):
         ("click", "Tambah laporan"),
         ("fill", "Tanggal", "text", "2026-12-01"),
         ("fill", "Uraian kegiatan", "text", "Rapat"),
-        ("click", "Kirim laporan"),
+        ("click", "Kirim laporan", "", "", "ubah"),
     )
     waiting, _, _ = await command(app, form)
     assert waiting.status == "waiting_approval" and app.reports == []
