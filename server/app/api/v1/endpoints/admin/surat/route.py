@@ -86,6 +86,19 @@ async def page(
     return image_response(await documents.page_image(session, member, task_id, result_id, page_no))
 
 
+@documents_router.get("/langkah/{step_id}/excel", response_class=Response)
+async def download_step_excel(
+    task_id: str,
+    step_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> Response:
+    data, media, name = await documents.step_excel(session, member, task_id, step_id)
+    await akuntabilitas.log_download(session, member, "hasil", step_id, name, parse_id(task_id, ""))
+    disposition = f"attachment; filename*=UTF-8''{quote(name)}"
+    return Response(data, media_type=media, headers={**PRIVATE, "Content-Disposition": disposition})
+
+
 @documents_router.get("/{result_id}/unduh/{kind}", response_class=Response)
 async def download(
     task_id: str,

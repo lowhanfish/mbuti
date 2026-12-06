@@ -24,7 +24,7 @@ from app.models import Agent, LetterFormat, ResultDocument, Task, TaskStep
 from app.services import budget
 from app.services.engine import app_work
 from app.services.knowledge import storage
-from app.services.letters import documents, formats
+from app.services.letters import documents, excel, formats
 from app.services.llm.embedding import get_embedding_provider
 from app.services.llm.generation import get_llm_provider
 from app.services.organisation import lock_organization
@@ -280,3 +280,20 @@ async def _read(path: str) -> bytes:
         return await asyncio.to_thread(storage.path_of(path).read_bytes)
     except FileNotFoundError:
         raise NotFoundException(NOT_FOUND) from None
+
+
+async def step_excel(
+    session: AsyncSession, actor: CurrentMember, task_id: str, step_id: str
+) -> tuple[bytes, str, str]:
+    """Excel dari tabel pada hasil satu langkah: (isi, jenis media, nama berkas)."""
+    task = await _task(session, actor, task_id)
+    step = await session.get(TaskStep, parse_id(step_id, NOT_FOUND))
+    if step is None or step.task_id != task.id:
+        raise NotFoundException(NOT_FOUND)
+    tables = excel.tables_from_text(step.output or "")
+    if not tables:
+        raise NotFoundException("Hasil ini tidak memuat tabel.")
+    name = " ".join(
+        "".join(c if c.isalnum() or c in " -_" else " " for c in task.title).split()
+    )
+    return excel.workbook(task.title, tables), MEDIA["xlsx"], f"{name or 'hasil'}.xlsx"

@@ -5,6 +5,9 @@ import React, { useState } from "react";
 import { ImageFindings } from "../../../../_components/media/image-findings";
 import { WebSources } from "../../../pengetahuan/components/WebSources";
 import { Badge } from "../../../../_components/ui";
+import { buttonClasses } from "../../../../_components/ui/button-classes";
+import { downloadFile } from "@/lib/api_secure";
+import { useUrlStore } from "@/store/useUrlStore";
 import { Icon } from "../../../../_components/admin-icons";
 import { Avatar2D } from "../../../../_components/agent/avatar-2d";
 import { citationHref, citationText } from "../../../pengetahuan/types";
@@ -38,7 +41,21 @@ const time = (iso: string) => new Intl.DateTimeFormat("id-ID", { hour: "2-digit"
 
 function StepCard({ step, attachments, taskId }: { step: StepInterface; attachments: TaskAttachment[]; taskId: string }) {
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const apiBase = useUrlStore((state) => state.URL.APP);
   const running = step.status === "running";
+  // Hasil berisi tabel Markdown (baris judul lalu baris pemisah |---|): bisa diunduh sebagai Excel
+  const hasTable = /^\s*\|?.*\|.*\n\s*\|?\s*:?-{2,}:?\s*\|/m.test(step.output ?? "");
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      await downloadFile(`${apiBase}/api/v1/admin/tugas/${taskId}/berkas/langkah/${step.id}/excel`, "hasil.xlsx");
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Excel gagal diunduh.");
+    } finally {
+      setExporting(false);
+    }
+  };
   return (
     <div className={`rounded-2xl border bg-surface overflow-hidden transition-all ${running ? "border-brand shadow-[0_0_0_4px_rgba(124,77,255,.12)]" : "border-line"}`}>
       <div className="flex items-center gap-3 p-3">
@@ -92,6 +109,13 @@ function StepCard({ step, attachments, taskId }: { step: StepInterface; attachme
           <pre className={`border-t border-line px-4 py-3 text-[12.5px] leading-relaxed whitespace-pre-wrap font-sans text-ink bg-canvas/40 ${open ? "" : "max-h-24 overflow-hidden"}`}>
             {step.output}
           </pre>
+          {hasTable && !running && (
+            <div className="px-4 py-2 bg-canvas/40">
+              <button type="button" onClick={exportExcel} disabled={exporting} className={buttonClasses("outline", "sm")}>
+                {exporting ? "Menyiapkan Excel..." : "Unduh Excel"}
+              </button>
+            </div>
+          )}
           {step.citations.length > 0 && (
             <div className="px-3 pb-2 pt-1 flex flex-wrap gap-1.5 bg-canvas/40">
               {step.citations.map((c, i) => (

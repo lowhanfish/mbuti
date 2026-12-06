@@ -29,7 +29,8 @@ from app.models import (
     WaNumber,
     WaRequest,
 )
-from app.services.letters import report
+from app.services.knowledge import storage
+from app.services.letters import excel, report
 from app.services.wa import outbox, permintaan, tampilan
 from app.services.wa.channel import get_channel
 
@@ -179,6 +180,23 @@ async def send_result(
         for document, path in ready:
             send(document, wanted, {"path": path})
         if not ready:
+            if wanted == "xlsx" and (tables := excel.tables_from_text(output)):
+                # Tabel pada teks hasil langsung dijadikan Excel
+                file_name = _file_name(f"{task.title} {request.code}", "xlsx")
+                path = storage.save(
+                    member.organization_id, "xlsx", excel.workbook(task.title[:60], tables)
+                )
+                outbox.later(
+                    session,
+                    organization_id=member.organization_id,
+                    phone=number.phone,
+                    body=f"{FORMAT_NAME['xlsx']} {request.code}: {file_name}",
+                    request_id=request.id,
+                    attachment={"path": path, "file_name": file_name, "media": MEDIA["xlsx"]},
+                )
+                log(step.id, file_name)
+                lines = [f"*Excel {request.code}*", heading, "Berkasnya dikirim menyusul.", ""]
+                return "\n".join([*lines, *decide]).strip(), "view"
             if wanted == "xlsx":
                 # Keterampilan spreadsheet menyusun dari data lampiran, bukan dari teks
                 return (
