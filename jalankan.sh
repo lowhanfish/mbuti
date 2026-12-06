@@ -109,7 +109,10 @@ trap berhenti INT TERM HUP EXIT
 
 CELERY=(celery -A app.workers.celery_app)
 echo "Menyalakan layanan:"
-mulai api "$SERVER" uvicorn main:app --reload --host 127.0.0.1 --port 8000
+# --reload-dir app: ubah tes tidak menyalakan ulang API; --timeout-graceful-shutdown: koneksi yang
+# menggantung (mis. SSE) tidak boleh menahan penyalaan ulang
+mulai api "$SERVER" uvicorn main:app --reload --reload-dir app --timeout-graceful-shutdown 3 \
+  --host 127.0.0.1 --port 8000
 # Worker menyala ulang sendiri bila ada file Python di server/app yang berubah (tugas yang
 # sedang berjalan ikut terhenti, seperti dinyalakan ulang manual)
 muat_ulang() {  # muat_ulang <nama> <argumen worker...>
