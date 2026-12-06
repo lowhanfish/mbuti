@@ -267,6 +267,12 @@ def new_memory() -> dict:
 # (system, user, schema, strong=False): strong meminta model terkuat
 Ask = Callable[..., Awaitable[dict]]
 
+SEEING = (
+    "Gambar halaman yang sedang terbuka terlampir untuk membantu melihat tampilannya (jendela "
+    "yang terbuka, ikon, tata letak). Tetap pilih elemen dari daftar bernomor di atas, bukan "
+    "dari gambar."
+)
+
 
 def _clean(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›")
@@ -1087,8 +1093,19 @@ class Work:
             )
             strong = memory["strong_left"] > 0 or errors >= 2
             memory["strong_left"] = max(0, memory["strong_left"] - 1)
+            # Gambar halaman hanya saat tersendat atau klik terakhir ditolak: hemat di langkah biasa
+            blocked = bool(memory["decisions"]) and "refused" in memory["decisions"][-1]
+            picture = await session.screenshot() if strong or blocked else None
+            if picture:
+                prompt += "\n\n" + SEEING
             asked = time.monotonic()
-            answer = await self.ask(SYSTEM, prompt, SCHEMA, strong=strong)
+            answer = await self.ask(
+                SYSTEM,
+                prompt,
+                SCHEMA,
+                strong=strong,
+                **({"images": [("halaman", picture)]} if picture else {}),
+            )
             answered = time.monotonic()
             memory["calls"] += 1
             picked = next(

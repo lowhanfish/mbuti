@@ -319,7 +319,9 @@ class Usage:
 def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
     """Satu panggilan per tindakan; biayanya langsung masuk tugas dan langkahnya."""
 
-    async def ask(system: str, user: str, schema: dict, strong: bool = False) -> dict:
+    async def ask(
+        system: str, user: str, schema: dict, strong: bool = False, images: list | None = None
+    ) -> dict:
         for attempt in range(MODEL_RETRIES):
             try:
                 async with sessions() as session:
@@ -346,6 +348,7 @@ def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
                         system,
                         user,
                         schema,
+                        images,
                     )
                 break
             except AppException as exc:
