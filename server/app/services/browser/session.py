@@ -415,7 +415,15 @@ class Session:
         await self.pause()
 
     async def click(self, element: dict) -> None:
-        await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
+        try:
+            await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
+        except Refused as refused:
+            if str(refused) != COVERED:
+                raise
+            # Jendela atau gambar besar yang menutupi biasanya tertutup dengan tombol Esc
+            await self.page.keyboard.press("Escape")
+            await self.settle()
+            await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.settle()
 
     async def click_text(self, text: str) -> None:

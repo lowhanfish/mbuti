@@ -499,3 +499,18 @@ async def test_pages_outside_the_registered_address_are_not_opened(app):
                 browser.check_page()
     # Alamat yang ditahan disebut, agar pemilik tahu apa yang perlu ditambahkan ke brankas
     assert other.url.rstrip("/") in str(stopped.value)
+
+
+async def test_a_covering_image_is_closed_with_escape_before_the_click(app):
+    html = (
+        '<button id="b" onclick="document.title=\'ditekan\'">Butir daftar</button>'
+        '<div id="o" style="position:fixed;inset:0;background:#000"></div>'
+        '<script>document.onkeydown = e => { if (e.key === "Escape") o.remove(); };</script>'
+    )
+    async with open_session(credentials(app), FakeHooks()) as browser:
+        await browser.page.goto(f"{app.url}/beranda")
+        await browser.page.set_content(html)
+        observation = await browser.observe()
+        element = next(e for e in observation["elements"] if e["name"] == "Butir daftar")
+        await browser.click(element)
+        assert await browser.page.title() == "ditekan"
