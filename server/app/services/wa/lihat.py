@@ -107,8 +107,10 @@ async def send_result(
     task = await session.get(Task, request.task_id)
     if step is None or task is None:
         return f"Hasil {request.code} tidak ditemukan. Buka di aplikasi.", "refused"
-    if permintaan.is_access(approval):
-        # Belum ada hasil: yang ditunggu hanya izin membuka akun
+    if permintaan.is_access(approval) and not (step.output or "").strip():
+        # Belum ada hasil: yang ditunggu hanya izin membuka akun. Sesudah tugasnya selesai,
+        # permintaan izin yang sama menjadi pintu ke hasilnya (pemberitahuan "Tugas selesai"
+        # tidak punya permintaan sendiri).
         return (
             f"{request.code} bukan hasil, melainkan permintaan izin.\n"
             f"{permintaan.brief_line(task)}\n{approval.question}\n"
