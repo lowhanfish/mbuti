@@ -237,7 +237,7 @@ async def test_questions_notes_and_approval_before_a_delete(
     await browse(
         world,
         queued_runs,
-        BrowserLlm(("click", "Perbarui"), ("click", "Hapus pegawai")),
+        BrowserLlm(("click", "Perbarui"), ("click", "Hapus pegawai", "", "", "hapus")),
     )
     task = await detail(owner, task_id)
     [approval] = pending(task)
@@ -272,7 +272,9 @@ async def test_rejecting_presses_nothing_and_data_answers_are_not_kept(
     assert answered.status_code == 200, answered.text
     assert (await owner.get(f"{ADMIN}/role/{agent}/catatan-aplikasi")).json()["data"] == []
 
-    llm = BrowserLlm(("click", "Lihat profil Andi Contohan"), ("click", "Hapus pegawai"))
+    llm = BrowserLlm(
+        ("click", "Lihat profil Andi Contohan"), ("click", "Hapus pegawai", "", "", "hapus")
+    )
     await browse(world, queued_runs, llm)
     assert "10002" in llm.model.prompts[0]
     [approval] = pending(await detail(owner, task_id))
@@ -391,7 +393,9 @@ async def test_routine_is_not_retried_after_a_button_was_pressed(
     task_id = queued_tasks[-1]
     await run(database, task_id, ScriptedLlm())
     script = (*LOGIN, ("click", "Data Pegawai"), ("click", "Lihat profil Budi Teladan"))
-    await browse(world, queued_runs, BrowserLlm(*script, ("click", "Hapus pegawai")))
+    await browse(
+        world, queued_runs, BrowserLlm(*script, ("click", "Hapus pegawai", "", "", "hapus"))
+    )
     [approval] = pending(await detail(owner, task_id))
     assert (await decide(owner, approval["id"], "approved")).status_code == 200
     # Sesudah tombol ditekan, role buntu: putaran gagal

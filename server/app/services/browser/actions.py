@@ -6,7 +6,7 @@ import time
 from app.core.config import settings
 from app.services.browser.session import CAPTCHA, Refused, Session, Stop, match_element
 
-NOTHING_SENT = "Tombol ditekan tetapi tidak ada yang terkirim. Periksa isian lalu coba lagi."
+NOTHING_SENT = "Tombol ditekan, tetapi TIDAK ADA data yang terkirim dan halaman tidak berpindah."
 
 
 async def find_target(session: Session, step: dict) -> tuple[dict | None, dict]:
@@ -37,7 +37,11 @@ async def _message(session: Session) -> str:
 
 
 async def perform_risk(session: Session, element: dict) -> str:
-    """Tekan tombol yang disetujui dan pastikan sesuatu benar-benar terkirim."""
+    """
+    Tekan tombol yang disetujui. Bila tidak ada yang terkirim (mis. tombol hanya menutup jendela),
+    itu dicatat terus terang pada pesannya, bukan menggagalkan tugas: role dan pemilik membaca
+    catatan itu, dan hasil tidak boleh mengaku terkirim.
+    """
     before = session.page.url
     session.gate.reset()
     await session.hooks.before_risk()
@@ -54,5 +58,5 @@ async def perform_risk(session: Session, element: dict) -> str:
     if session.gate.blocked_pages:
         raise Stop("Aplikasi mengalihkan ke halaman di luar alamat terdaftar setelah dikirim.")
     if not session.gate.writes and session.page.url == before:
-        raise Stop(NOTHING_SENT)
+        return f"{NOTHING_SENT} {await _message(session)}"
     return await _message(session)
