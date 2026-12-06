@@ -7,6 +7,7 @@ diteruskan; hanya jenisnya.
 
 import asyncio
 import contextlib
+import difflib
 import io
 import logging
 import os
@@ -40,30 +41,6 @@ CLOSERS = (
     '[data-bs-dismiss="modal"], .modal-close, .close, button:text-is("Tutup"), '
     'button:text-is("Close"), button:text-is("×")'
 )
-# Teks jendela rincian (modal, dialog, popup) yang sedang terbuka di atas halaman
-DIALOG_SCRIPT = """() => {
-  const view = innerWidth * innerHeight;
-  const NAMED = '[role=dialog],[aria-modal=true],[class*=modal],[class*=dialog],[class*=popup]';
-  let best = null;
-  for (const el of document.body.querySelectorAll('*')) {
-    const style = getComputedStyle(el);
-    if (!['fixed', 'absolute'].includes(style.position)) continue;
-    if (style.visibility === 'hidden' || style.display === 'none') continue;
-    const box = el.getBoundingClientRect();
-    if (box.width * box.height < view * 0.15) continue;
-    const text = (el.innerText || '').trim();
-    if (text.length < 20) continue;
-    const named = el.matches(NAMED);
-    const z = parseInt(style.zIndex) || 0;
-    if (!named && z < 100) continue;
-    const score = (named ? 1e6 : 0) + z;
-    const area = box.width * box.height;
-    if (!best || score > best.score || (score === best.score && area < best.area)) {
-      best = { score, area, text };
-    }
-  }
-  return best ? best.text : '';
-}"""
 COVERED = (
     "Elemen tertutup jendela lain yang sedang terbuka. Tutup dulu jendela itu "
     "(mis. tombol Tutup atau ×), lalu coba lagi."
@@ -188,6 +165,8 @@ class Session:
     ):
         self.page = page
         self.context = context
+        # Teks yang baru muncul sesudah klik terakhir (isi jendela rincian, dll.)
+        self.appeared = ""
         self.gate = gate
         self.proxy = proxy
         self.creds = creds
@@ -445,6 +424,8 @@ class Session:
         await self.pause()
 
     async def click(self, element: dict) -> None:
+        url, before = self.page.url, await self._body_text()
+
         async def press() -> None:
             await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
 
@@ -457,6 +438,8 @@ class Session:
             # klik di luarnya; sesudah tiap cara, klik yang dituju dicoba lagi
             for close in (self._press_closer, self._press_escape, self._click_outside):
                 await close()
+                # Yang dibandingkan: halaman sesudah penghalang tertutup, sebelum klik diulang
+                url, before = self.page.url, await self._body_text()
                 try:
                     await press()
                     break
@@ -466,6 +449,7 @@ class Session:
             else:
                 raise Refused(COVERED) from None
         await self.settle()
+        await self._remember_appeared(url, before)
 
     async def _press_closer(self) -> None:
         closers = self.page.locator(CLOSERS).filter(visible=True)
@@ -485,16 +469,34 @@ class Session:
 
     async def click_text(self, text: str) -> None:
         """Tekan bagian halaman lewat tulisannya, untuk yang tidak masuk daftar elemen."""
+        url, before = self.page.url, await self._body_text()
         locator = self.page.get_by_text(text).filter(visible=True).first
         await self._act(locator.click(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.settle()
+        await self._remember_appeared(url, before)
 
-    async def dialog_text(self) -> str:
-        """Isi jendela rincian yang terbuka, atau kosong bila tidak ada."""
+    async def _body_text(self) -> str:
         try:
-            return str(await self.page.evaluate(DIALOG_SCRIPT) or "")
+            return await self.page.inner_text("body", timeout=3000)
         except PlaywrightError:
             return ""
+
+    async def _remember_appeared(self, url: str, before: str) -> None:
+        """
+        Teks yang baru muncul sesudah klik di halaman yang sama (isi jendela rincian, panel, atau
+        daftar yang terbuka), dari baris baru pertama sampai terakhir agar nilai yang kebetulan
+        sama dengan teks di bawahnya tidak hilang.
+        """
+        self.appeared = ""
+        if self.page.url != url:
+            return
+        lines = (await self._body_text()).splitlines()
+        matcher = difflib.SequenceMatcher(None, before.splitlines(), lines, autojunk=False)
+        ops = matcher.get_opcodes()
+        added = [(j1, j2) for tag, _, _, j1, j2 in ops if tag != "equal" and j2 > j1]
+        if added:
+            first, last = added[0][0], added[-1][1]
+            self.appeared = "\n".join(x for x in lines[first:last] if x.strip())
 
     async def page_text(self) -> str:
         try:

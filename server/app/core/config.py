@@ -186,7 +186,7 @@ class Settings(BaseSettings):
     # berbeda dari model seimbang, kalau tidak profil itu tidak punya pengganti.
     LLM_MODEL_FAST: str = "gemini-3.1-flash-lite"
     LLM_MODEL_BALANCED: str = "gemini-3.5-flash-lite"
-    LLM_MODEL_THOROUGH: str = "gemini-4-hydrogen"
+    LLM_MODEL_THOROUGH: str = "gemini-3.8-flash"
     LLM_FALLBACK_MODEL: str = "gemini-3.1-flash-lite"
     GENERATION_TIMEOUT_SECONDS: int = 60
     # Kurs untuk mengubah harga dolar menjadi rupiah (JISDOR 10 November 2026: 18.059)

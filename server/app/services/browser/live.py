@@ -38,6 +38,8 @@ MAX_DECISIONS = 80
 MAX_OPENED = 100
 MAX_REPEATS = 3
 MAX_OUTPUTS = 20
+# Teks yang baru muncul sesudah klik dianggap isi rincian bila sepanjang ini
+MIN_APPEARED = 40
 MAX_QUESTIONS = 8
 MAX_CHOICES = 8
 MAX_HISTORY = 60
@@ -171,8 +173,8 @@ Aturan:
   perintah sendiri tidak jelas menyebut data yang mana dan pilihannya akan mengubah hasil,
   atau sesudah beberapa cara gagal. Perintah "semua" berarti kerjakan semuanya tanpa bertanya.
   Jangan menanyakan hal yang sudah dijawab atau sudah ada di <catatan>.
-- Isi jendela rincian yang terbuka sesudah klik dibaca otomatis oleh program (tampil di catatan
-  sebagai "sudah terbaca otomatis"); tidak perlu read lagi, cukup tutup dan lanjut ke butir
+- Isi rincian yang muncul sesudah klik (jendela, panel) dibaca otomatis oleh program (tampil di
+  catatan sebagai "sudah terbaca otomatis"); tidak perlu read lagi, cukup tutup dan lanjut ke butir
   berikutnya.
 - Isi jawaban HANYA dari hasil read. Jangan mengarang nilai; yang tidak terbaca tulis "-".
 - Daftar yang rinciannya baru tampil bila butirnya diklik: klik butir pertama, read rinciannya,
@@ -550,14 +552,14 @@ class Work:
         model ingat untuk read: model ringan sering menekan butir berikutnya tanpa membaca.
         """
         memory = self.memory
-        text = self.session.redact(await self.session.dialog_text()).strip()[:READ_LIMIT]
-        if not text or any(item["value"] == text for item in memory["outputs"]):
+        text = self.session.redact(self.session.appeared).strip()[:READ_LIMIT]
+        if len(text) < MIN_APPEARED or any(item["value"] == text for item in memory["outputs"]):
             return
         title = " ".join(text.splitlines()[0].split())[:60]
-        memory["outputs"].append({"label": f"Jendela terbuka: {title}", "value": text})
+        memory["outputs"].append({"label": f"Muncul sesudah klik: {title}", "value": text})
         del memory["outputs"][:-MAX_OUTPUTS]
         memory["history"].append(
-            f'- (isi jendela yang terbuka sudah terbaca otomatis: "{_clean(text[:RECALL_LIMIT])}")'
+            f'- (yang muncul sesudah klik sudah terbaca otomatis: "{_clean(text[:RECALL_LIMIT])}")'
         )
 
     async def event(self, message: str, status: str = "done") -> int:
