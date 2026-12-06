@@ -48,6 +48,11 @@ RECALL_LIMIT = 800
 # kursor diarahkan lagi selama batas ini sebelum model diberi tahu tidak ada yang muncul
 HOVER_WAIT_SECONDS = 12
 HOVER_RETRY_SECONDS = 2
+UNGROUNDED = (
+    "Nilai ini tidak ada di hasil bacaan Anda, jadi mungkin dikarang: {values}. Tekan butirnya, "
+    "read rinciannya, lalu isi tabel hanya dari bacaan itu. Nilai yang memang tidak terbaca "
+    'tulis "-".'
+)
 NOTHING_APPEARED = (
     "tidak ada yang muncul; halaman mungkin masih memuat. Coba hover sekali lagi, atau pilih "
     "bagian lain."
@@ -166,6 +171,7 @@ Aturan:
   perintah sendiri tidak jelas menyebut data yang mana dan pilihannya akan mengubah hasil,
   atau sesudah beberapa cara gagal. Perintah "semua" berarti kerjakan semuanya tanpa bertanya.
   Jangan menanyakan hal yang sudah dijawab atau sudah ada di <catatan>.
+- Isi jawaban HANYA dari hasil read. Jangan mengarang nilai; yang tidak terbaca tulis "-".
 - Daftar yang rinciannya baru tampil bila butirnya diklik: klik butir pertama, read rinciannya,
   tutup jendela rincian (tombol Tutup, ×, atau Kembali), lalu lanjut ke butir berikutnya sampai
   semua butir terbaca. Sesudah itu done dengan answer berupa tabel lengkap (format Markdown).
@@ -257,6 +263,22 @@ Ask = Callable[..., Awaitable[dict]]
 
 def _clean(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›")
+
+
+def ungrounded(reply: str, read_texts: list[str]) -> list[str]:
+    """Isi sel tabel jawaban (yang memuat angka) yang tidak ada pada satu pun hasil bacaan."""
+    haystack = normal(" ".join(read_texts))
+    missing = []
+    for line in reply.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        for cell in line.strip().strip("|").split("|"):
+            cell = cell.strip()
+            if len(cell) < 5 or not any(c.isdigit() for c in cell) or set(cell) <= set("-: "):
+                continue
+            if normal(cell) not in haystack:
+                missing.append(cell)
+    return list(dict.fromkeys(missing))[:8]
 
 
 def element_line(session: Session, item: dict, opened: frozenset[str] = frozenset()) -> str:
@@ -1080,6 +1102,8 @@ class Work:
                     reply = session.redact(str(answer.get("answer") or "")).strip()
                     if not reply:
                         raise Refused("Jawaban masih kosong; isi answer.")
+                    if missing := ungrounded(reply, [o["value"] for o in memory["outputs"]]):
+                        raise Refused(UNGROUNDED.format(values="; ".join(missing)))
                     note = session.redact(str(answer.get("manual_note") or "")).strip()
                     checked = self.check_files(answer.get("expect") or [], observation)
                     wrong = [(f, detail) for f, result, detail in checked if result == "mismatch"]

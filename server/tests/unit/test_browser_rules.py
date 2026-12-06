@@ -192,3 +192,13 @@ def test_a_covered_element_tells_the_role_to_close_the_window_first():
 
     assert refusal("<div class=modal> intercepts pointer events") == COVERED
     assert refusal("Element is not visible") == "Elemen tidak bisa dipakai."
+
+
+def test_answer_cells_that_were_not_read_are_flagged():
+    from app.services.browser.live import ungrounded
+
+    read = ["Nomor Ijazah\n23 Dd 0002053\nTahun Lulus\n1998"]
+    table = "| Jenjang | Nomor Ijazah | Tahun |\n| --- | --- | --- |\n| SD | 23 Dd 0002053 | 1998 |"
+    assert ungrounded(table, read) == []
+    invented = table + "\n| SMP | 04 SMP 0654321 | 2001 |"
+    assert ungrounded(invented, read) == ["04 SMP 0654321"]
