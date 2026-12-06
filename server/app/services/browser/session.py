@@ -40,6 +40,30 @@ CLOSERS = (
     '[data-bs-dismiss="modal"], .modal-close, .close, button:text-is("Tutup"), '
     'button:text-is("Close"), button:text-is("×")'
 )
+# Teks jendela rincian (modal, dialog, popup) yang sedang terbuka di atas halaman
+DIALOG_SCRIPT = """() => {
+  const view = innerWidth * innerHeight;
+  const NAMED = '[role=dialog],[aria-modal=true],[class*=modal],[class*=dialog],[class*=popup]';
+  let best = null;
+  for (const el of document.body.querySelectorAll('*')) {
+    const style = getComputedStyle(el);
+    if (!['fixed', 'absolute'].includes(style.position)) continue;
+    if (style.visibility === 'hidden' || style.display === 'none') continue;
+    const box = el.getBoundingClientRect();
+    if (box.width * box.height < view * 0.15) continue;
+    const text = (el.innerText || '').trim();
+    if (text.length < 20) continue;
+    const named = el.matches(NAMED);
+    const z = parseInt(style.zIndex) || 0;
+    if (!named && z < 100) continue;
+    const score = (named ? 1e6 : 0) + z;
+    const area = box.width * box.height;
+    if (!best || score > best.score || (score === best.score && area < best.area)) {
+      best = { score, area, text };
+    }
+  }
+  return best ? best.text : '';
+}"""
 COVERED = (
     "Elemen tertutup jendela lain yang sedang terbuka. Tutup dulu jendela itu "
     "(mis. tombol Tutup atau ×), lalu coba lagi."
@@ -464,6 +488,13 @@ class Session:
         locator = self.page.get_by_text(text).filter(visible=True).first
         await self._act(locator.click(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.settle()
+
+    async def dialog_text(self) -> str:
+        """Isi jendela rincian yang terbuka, atau kosong bila tidak ada."""
+        try:
+            return str(await self.page.evaluate(DIALOG_SCRIPT) or "")
+        except PlaywrightError:
+            return ""
 
     async def page_text(self) -> str:
         try:

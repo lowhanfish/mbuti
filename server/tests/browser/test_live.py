@@ -522,3 +522,16 @@ async def test_a_covering_window_is_closed_before_the_click(app, closer):
         element = next(e for e in observation["elements"] if e["name"] == "Butir daftar")
         await browser.click(element)
         assert await browser.page.title() == "ditekan"
+
+
+async def test_an_open_window_is_read_by_the_program(app):
+    html = (
+        '<h1>Daftar</h1><div class="modal" style="position:fixed;inset:10%;z-index:5">'
+        "Detail Pendidikan - S-1<br>Nomor Ijazah 0045/ABC/2010<br>Tahun Lulus 2010</div>"
+    )
+    async with open_session(credentials(app), FakeHooks()) as browser:
+        await browser.page.goto(f"{app.url}/beranda")
+        assert await browser.dialog_text() == ""
+        await browser.page.set_content(html)
+        text = await browser.dialog_text()
+        assert text.startswith("Detail Pendidikan - S-1") and "0045/ABC/2010" in text
