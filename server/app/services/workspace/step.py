@@ -1,0 +1,238 @@
+"""
+Langkah kerja di ruang kerja kode (PLANNING 0.18): role menulis dan menjalankan kode di foldernya
+sendiri, berkas di `hasil/` menjadi lampiran tugas, dan ringkasannya menjadi hasil langkah.
+"""
+
+import asyncio
+import hashlib
+import logging
+import mimetypes
+import shutil
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.models import Agent, AgentSkill, Task, TaskAttachment, TaskStep
+from app.models.base import utcnow
+from app.models.tugas.task import OPEN_STATUSES
+from app.services.browser.runner import Job, OverBudget, Usage, _asker
+from app.services.browser.session import Stop
+from app.services.engine import flow
+from app.services.engine.dispatch import enqueue_task
+from app.services.engine.execution import fail_step_in, store_result_in
+from app.services.engine.runner import RunResult
+from app.services.knowledge import storage
+from app.services.llm.generation import LlmProvider
+from app.services.workspace import folder, loop
+
+logger = logging.getLogger("mbuti.workspace")
+
+Sessions = async_sessionmaker[AsyncSession]
+TOOL_KEY = "workspace.code"
+# Berkas hasil yang disimpan ke tugas: jumlah dan ukuran dibatasi
+MAX_FILES = 12
+MAX_FILE_BYTES = 200 * 1024 * 1024
+INPUT_TYPES = ("audio/", "image/", "text/", "application/pdf")
+
+
+async def applies(session: AsyncSession, step: TaskStep, agent: Agent) -> bool:
+    """Langkah kerja role yang punya keterampilan ruang kerja dikerjakan di ruang kerjanya."""
+    if step.kind != "work" or agent.active_revision_id is None:
+        return False
+    skills = await session.scalars(
+        select(AgentSkill.tools).where(AgentSkill.revision_id == agent.active_revision_id)
+    )
+    return any(
+        isinstance(tool, dict) and tool.get("key") == TOOL_KEY
+        for tools in skills
+        for tool in tools or []
+    )
+
+
+async def enqueue(task_id: uuid.UUID, step_id: uuid.UUID) -> None:
+    """Bila antrean tidak tersedia, langkah yang diam akan dikirim ulang penjadwal."""
+    from app.workers.browser import execute_workspace
+
+    try:
+        await asyncio.to_thread(
+            execute_workspace.apply_async,
+            args=[str(task_id), str(step_id)],
+            retry_policy={"max_retries": 1, "interval_start": 0.2},
+        )
+    except Exception as exc:
+        logger.error("Antrean ruang kerja tidak tersedia: %s", type(exc).__name__)
+
+
+def _clear(path: Path) -> None:
+    for child in path.iterdir():
+        shutil.rmtree(child) if child.is_dir() else child.unlink()
+
+
+async def _stage(session: AsyncSession, task: Task, root: Path) -> list[str]:
+    """Kosongkan masukan dan hasil tugas lalu; salin lampiran tugas ke `masukan/`."""
+    for name in (folder.INPUT_DIR, folder.OUTPUT_DIR):
+        await asyncio.to_thread(_clear, root / name)
+    rows = await session.scalars(
+        select(TaskAttachment)
+        .where(
+            TaskAttachment.task_id == task.id,
+            TaskAttachment.organization_id == task.organization_id,
+            TaskAttachment.source != "hasil",
+        )
+        .order_by(TaskAttachment.created_at)
+    )
+    names: list[str] = []
+    for attachment in rows:
+        source = storage.path_of(attachment.storage_path)
+        if not source.is_file():
+            continue
+        name = Path(attachment.file_name).name
+        if name in names:
+            name = f"{len(names) + 1}-{name}"
+        await asyncio.to_thread(shutil.copyfile, source, root / folder.INPUT_DIR / name)
+        names.append(name)
+    return names
+
+
+def _instruction(task: Task, materials: list[tuple[str, str]], inputs: list[str]) -> str:
+    parts = ["\n".join(p for p in (task.title, task.brief) if p)]
+    parts += [f"{label}:\n{text}" for label, text in materials]
+    if inputs:
+        listed = ", ".join(f"{folder.INPUT_DIR}/{name}" for name in inputs)
+        parts.append(f"Berkas masukan dari pemberi tugas: {listed}")
+    return "\n\n".join(parts)
+
+
+async def _save(session: AsyncSession, task: Task, step: TaskStep, files: list[Path]) -> list[str]:
+    """Berkas hasil menjadi lampiran tugas; yang terlalu besar atau kelebihan dilewati."""
+    saved: list[str] = []
+    for path in files[:MAX_FILES]:
+        if path.stat().st_size > MAX_FILE_BYTES or path.stat().st_size == 0:
+            continue
+        data = await asyncio.to_thread(path.read_bytes)
+        extension = path.suffix.lstrip(".").lower() or "bin"
+        stored = await asyncio.to_thread(storage.save, task.organization_id, extension, data)
+        session.add(
+            TaskAttachment(
+                organization_id=task.organization_id,
+                task_id=task.id,
+                source="hasil",
+                file_name=path.name[:200],
+                storage_path=stored,
+                mime_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+                size_bytes=len(data),
+                sha256=hashlib.sha256(data).hexdigest(),
+                page_paths=[],
+            )
+        )
+        saved.append(path.name)
+    return saved
+
+
+async def _fail(sessions: Sessions, task_id, step_id, reason: str, code: str) -> None:
+    async with sessions() as session:
+        task = await flow.lock_task(session, task_id)
+        step = await session.get(TaskStep, step_id)
+        if task.status in OPEN_STATUSES and step.status == "running":
+            await fail_step_in(session, task, step, reason, code)
+        await session.commit()
+    await enqueue_task(task_id)
+
+
+async def execute(
+    sessions: Sessions,
+    task_id: uuid.UUID,
+    step_id: uuid.UUID,
+    llm_provider: Callable[[], LlmProvider],
+    *,
+    drive: Callable | None = None,
+) -> None:
+    """Satu langkah kerja: siapkan folder, jalankan putaran, simpan hasil, lanjutkan tugas."""
+    from app.services.engine.execution import _materials
+
+    async with sessions() as session:
+        task = await session.get(Task, task_id)
+        step = await session.get(TaskStep, step_id)
+        if task is None or step is None:
+            return
+        if task.status not in OPEN_STATUSES or step.status != "running":
+            return
+        agent = await session.get(Agent, step.agent_id)
+        root = folder.root_of(task.organization_id, agent.id)
+        inputs = await _stage(session, task, root)
+        instruction = _instruction(task, await _materials(session, step), inputs)
+        job = Job(
+            organization_id=task.organization_id,
+            agent_id=agent.id,
+            account_id=agent.id,
+            user_id=None,
+            task_id=task.id,
+            step_id=step.id,
+            command=instruction,
+            material="",
+            creds=None,
+            state=None,
+        )
+        await session.commit()
+
+    usage = Usage()
+    ask = _asker(sessions, job, llm_provider(), usage)
+
+    async def strong(*args, **kwargs):
+        # Tanda hidup: tanpa ini langkah yang berjalan lama dianggap ditinggalkan
+        async with sessions() as session:
+            current = await session.get(TaskStep, step_id)
+            current.claimed_at = utcnow()
+            await session.commit()
+        return await ask(*args, strong=True, **kwargs)
+
+    try:
+        result = await (drive or loop.work)(root, instruction, strong)
+    except Stop as exc:
+        status = "over_budget" if isinstance(exc, OverBudget) else "workspace_error"
+        await _fail(sessions, task_id, step_id, exc.message, status)
+        return
+    except Exception as exc:
+        logger.error("Ruang kerja %s gagal: %s", step_id, type(exc).__name__)
+        await _fail(
+            sessions, task_id, step_id, "ruang kerja berhenti tak terduga.", "internal_error"
+        )
+        return
+    if not result.ok:
+        await _fail(
+            sessions, task_id, step_id, result.answer or "tidak selesai.", "workspace_failed"
+        )
+        return
+
+    async with sessions() as session:
+        task = await flow.lock_task(session, task_id)
+        step = await session.get(TaskStep, step_id)
+        if task.status not in OPEN_STATUSES or step.status != "running":
+            await session.commit()
+            return
+        names = await _save(session, task, step, result.files)
+        output = result.answer
+        if names:
+            output += "\n\nBerkas hasil:\n" + "\n".join(f"- {name}" for name in names)
+        flow.log(
+            session, task, "workspace_done", f"Ruang kerja selesai: {len(names)} berkas.", step.id
+        )
+        await store_result_in(
+            session,
+            task,
+            step,
+            RunResult(
+                status="done",
+                output=output,
+                notes="",
+                prompt_preview="",
+                model=usage.model,
+                tokens=usage.tokens,
+            ),
+        )
+        task.updated_at = utcnow()
+        await session.commit()
+    await enqueue_task(task_id)

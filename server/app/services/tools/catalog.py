@@ -176,7 +176,7 @@ CATALOG: tuple[Tool, ...] = (
         "workspace.code",
         "Ruang kerja: skrip",
         "integrasi",
-        "upcoming",
+        "supported",
         "E5",
         "Menulis dan menjalankan skrip di ruang kerja terisolasi.",
         "Python dan alat open source di ruang kerja",

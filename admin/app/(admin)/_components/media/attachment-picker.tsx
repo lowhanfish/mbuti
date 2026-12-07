@@ -8,7 +8,7 @@ import type { TaskAttachment } from "../../admin/tugas/types";
 import { AttachmentStrip } from "./image-findings";
 
 export const MAX_ATTACHMENTS = 10;
-const ACCEPT = ".png,.jpg,.jpeg,.webp,.pdf,.xlsx,.csv,image/png,image/jpeg,image/webp,application/pdf,text/csv";
+const ACCEPT = ".png,.jpg,.jpeg,.webp,.pdf,.xlsx,.csv,.mp3,.wav,.m4a,image/png,image/jpeg,image/webp,application/pdf,text/csv,audio/mpeg,audio/wav,audio/mp4";
 
 /** Pilih lampiran gambar, PDF, atau data untuk tugas dan uji coba; setiap berkas langsung diunggah. */
 export function AttachmentPicker({ value, onChange }: { value: TaskAttachment[]; onChange: (next: TaskAttachment[]) => void }) {

@@ -144,14 +144,26 @@ function TaskDetail() {
 
           {Task.app && <TaskAppCard app={Task.app} status={Task.status} />}
 
-          {Task.attachments.length > 0 && (
+          {Task.attachments.some((a) => a.source !== "hasil") && (
             <Card>
               <CardHeader>
                 <CardTitle>Lampiran</CardTitle>
-                <span className="text-[11px] text-faint">{Task.attachments.length} berkas</span>
+                <span className="text-[11px] text-faint">{Task.attachments.filter((a) => a.source !== "hasil").length} berkas</span>
               </CardHeader>
               <CardContent>
-                <AttachmentStrip attachments={Task.attachments} />
+                <AttachmentStrip attachments={Task.attachments.filter((a) => a.source !== "hasil")} />
+              </CardContent>
+            </Card>
+          )}
+
+          {Task.attachments.some((a) => a.source === "hasil") && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Berkas hasil role</CardTitle>
+                <span className="text-[11px] text-faint">{Task.attachments.filter((a) => a.source === "hasil").length} berkas</span>
+              </CardHeader>
+              <CardContent>
+                <AttachmentStrip attachments={Task.attachments.filter((a) => a.source === "hasil")} />
               </CardContent>
             </Card>
           )}

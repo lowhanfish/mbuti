@@ -24,6 +24,7 @@ from app.models import (
     Membership,
     ResultDocument,
     Task,
+    TaskAttachment,
     TaskStep,
     User,
     WaNumber,
@@ -223,9 +224,32 @@ async def send_result(
 
     log(step.id, f"Teks hasil {request.code}")
     files = [(d, path, kind) for d in documents for path, kind in _files(d)]
+    # Berkas buatan role di ruang kerjanya (video, gambar, dan sebagainya)
+    made = list(
+        await session.scalars(
+            select(TaskAttachment)
+            .where(TaskAttachment.task_id == task.id, TaskAttachment.source == "hasil")
+            .order_by(TaskAttachment.created_at)
+        )
+    )
     if can_send_files:
         for document, path, kind in files:
             send(document, kind, {"path": path})
+        for item in made:
+            outbox.later(
+                session,
+                organization_id=member.organization_id,
+                phone=number.phone,
+                body=f"Berkas {request.code}: {item.file_name}",
+                request_id=request.id,
+                attachment={
+                    "path": item.storage_path,
+                    "file_name": item.file_name,
+                    "media": item.mime_type,
+                },
+            )
+            log(item.id, item.file_name)
+    files = [*files, *((None, item.storage_path, "hasil") for item in made)]
     tidy = tampilan.tidy(output)
     body = tidy[:MAX_TEXT] or "(Langkah ini tidak menghasilkan teks.)"
     lines = [

@@ -1,7 +1,7 @@
 """/api/v1/admin/tugas."""
 
 from fastapi import APIRouter, Depends, File, UploadFile, status
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -51,6 +51,19 @@ async def upload_attachment(
     data = await file.read(settings.MAX_IMAGE_BYTES + 1)
     item = await attachments.upload(session, member, file.filename, data)
     return ApiResponse(statusCode=201, message="Lampiran diterima.", data=item)
+
+
+@router.get("/lampiran/{attachment_id}/berkas")
+async def attachment_file(
+    attachment_id: str,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+) -> FileResponse:
+    """Berkas asli lampiran, mis. video hasil ruang kerja."""
+    attachment, path = await attachments.original_file(
+        session, member.organization_id, attachment_id
+    )
+    return FileResponse(path, media_type=attachment.mime_type, filename=attachment.file_name)
 
 
 @router.get("/lampiran/{attachment_id}/pages/{page_no}", response_class=Response)

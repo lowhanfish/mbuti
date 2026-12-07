@@ -39,5 +39,7 @@ class TaskAttachment(Base):
     uploaded_by_member_id = Column(
         UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True
     )
+    # unggah: dari pengguna; hasil: dibuat role di ruang kerjanya
+    source = Column(String(12), nullable=False, default="unggah", server_default="unggah")
     expires_at = Column(DateTime(timezone=True), nullable=True)
     created_at = created_at()

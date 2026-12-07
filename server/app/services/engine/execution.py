@@ -670,6 +670,16 @@ async def _work(sessions: Sessions, task: Task, step: TaskStep, providers: Provi
     if app_work.applies(task, step):
         await _open_app(sessions, task.id, step.id)
         return
+    # Diimpor di sini: modul itu memakai pelari peramban yang mengimpor modul ini
+    from app.services.workspace import step as workspace_step
+
+    async with sessions() as session:
+        in_workspace = await workspace_step.applies(
+            session, step, await session.get(Agent, step.agent_id)
+        )
+    if in_workspace:
+        await workspace_step.enqueue(task.id, step.id)
+        return
 
     try:
         async with sessions() as session:

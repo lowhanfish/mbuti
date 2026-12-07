@@ -59,6 +59,9 @@ class AttachmentItem(BaseModel):
     exif: dict | None
     uploaded_by_name: str | None
     created_at: datetime.datetime
+    # unggah: dari pengguna; hasil: dibuat role di ruang kerjanya
+    source: str = "unggah"
+    download: str = ""
 
 
 class Step(BaseModel):

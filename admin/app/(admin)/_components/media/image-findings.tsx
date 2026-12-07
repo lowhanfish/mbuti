@@ -164,7 +164,17 @@ export function AttachmentStrip({ attachments, onRemove }: { attachments: TaskAt
     <ul className="flex flex-wrap gap-2">
       {attachments.map((a) => (
         <li key={a.id} className="relative w-24 rounded-xl border border-line bg-surface overflow-hidden">
-          {a.table ? (
+          {a.pages.length === 0 ? (
+            <a
+              href={mediaSrc(a.download ?? "", apiBase)}
+              download={a.file_name}
+              className="w-24 h-24 flex flex-col items-center justify-center gap-1 bg-sky-500/15 text-sky-700"
+              title={`Unduh ${a.file_name}`}
+            >
+              <span className="text-xs font-extrabold">{(a.file_name.split(".").pop() ?? "BERKAS").toUpperCase()}</span>
+              <span className="text-[10px]">Unduh · {Math.max(1, Math.round(a.size_bytes / 1024))} KB</span>
+            </a>
+          ) : a.table ? (
             <div className="w-24 h-24 flex flex-col items-center justify-center gap-1 bg-emerald-500/15 text-emerald-700" title={a.table.map((t) => `${t.name}: ${t.columns.join(", ")}`).join(" · ")}>
               <span className="text-xs font-extrabold">{a.file_name.toLowerCase().endsWith(".csv") ? "CSV" : "XLSX"}</span>
               <span className="text-[10px]">{a.table.reduce((s, t) => s + t.row_count, 0)} baris</span>

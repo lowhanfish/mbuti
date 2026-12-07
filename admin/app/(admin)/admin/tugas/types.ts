@@ -109,6 +109,10 @@ export interface TaskAttachment {
   exif: { taken_at: string | null; location: string | null } | null;
   uploaded_by_name: string | null;
   created_at: string;
+  /** unggah: dari pengguna; hasil: dibuat role di ruang kerjanya */
+  source?: "unggah" | "hasil";
+  /** Alamat unduh berkas asli (suara, video, dan sebagainya) */
+  download?: string;
 }
 
 export type FindingSeverity = "info" | "perlu_perbaikan" | "penting";

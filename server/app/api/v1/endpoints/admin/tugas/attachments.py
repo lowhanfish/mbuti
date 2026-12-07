@@ -26,7 +26,11 @@ NOT_FOUND = "Lampiran tidak ditemukan."
 UNUSABLE = "Lampiran tidak ditemukan atau sudah dipakai tugas lain. Unggah ulang."
 KEEP_UNUSED = datetime.timedelta(hours=24)
 ALLOWED = ("png", "jpg", "webp", "pdf")
-UNSUPPORTED = "Lampiran berupa gambar PNG, JPG, WEBP, PDF, Excel (.xlsx), atau CSV."
+UNSUPPORTED = (
+    "Lampiran berupa gambar PNG, JPG, WEBP, PDF, Excel (.xlsx), CSV, atau suara (MP3, WAV, M4A)."
+)
+# Suara dari luar (mis. ElevenLabs) yang disesuaikan role dengan gambarnya; tidak dibaca model
+AUDIO_TYPES = {"mp3": "audio/mpeg", "wav": "audio/wav", "m4a": "audio/mp4", "aiff": "audio/aiff"}
 DATA_TYPES = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "csv": "text/csv",
@@ -60,6 +64,8 @@ def to_item(attachment: TaskAttachment, uploader: str | None) -> AttachmentItem:
         exif=attachment.exif,
         uploaded_by_name=uploader,
         created_at=attachment.created_at,
+        source=attachment.source or "unggah",
+        download=f"/api/v1/admin/tugas/lampiran/{attachment.id}/berkas",
     )
 
 
@@ -92,7 +98,9 @@ async def upload(
     extension = PurePosixPath(name.lower()).suffix.lstrip(".")
     pages, width, height, exif, tables = [], 0, 0, None, None
     try:
-        if extension in DATA_TYPES:
+        if extension in AUDIO_TYPES:
+            pass
+        elif extension in DATA_TYPES:
             tables = await asyncio.to_thread(_summaries, extension, data)
         else:
             extension = detect_type(name, data)
@@ -116,7 +124,8 @@ async def upload(
         organization_id=organization_id,
         file_name=name,
         storage_path=original,
-        mime_type=DATA_TYPES.get(extension)
+        mime_type=AUDIO_TYPES.get(extension)
+        or DATA_TYPES.get(extension)
         or ("application/pdf" if extension == "pdf" else visual.IMAGE_TYPES[extension]),
         tables=tables,
         size_bytes=len(data),
@@ -190,6 +199,21 @@ async def page_image(
     if attachment is None or not 1 <= page_no <= len(attachment.page_paths):
         raise NotFoundException(NOT_FOUND)
     return await read_image(attachment.page_paths[page_no - 1], box)
+
+
+async def original_file(
+    session: AsyncSession, organization_id: uuid.UUID, attachment_id: str
+) -> tuple[TaskAttachment, "storage.Path"]:
+    attachment = await session.scalar(
+        select(TaskAttachment).where(
+            TaskAttachment.id == parse_id(attachment_id, NOT_FOUND),
+            TaskAttachment.organization_id == organization_id,
+        )
+    )
+    path = storage.path_of(attachment.storage_path) if attachment else None
+    if attachment is None or path is None or not path.is_file():
+        raise NotFoundException(NOT_FOUND)
+    return attachment, path
 
 
 async def purge_expired(sessions: async_sessionmaker[AsyncSession]) -> int:
