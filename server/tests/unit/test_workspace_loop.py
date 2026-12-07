@@ -61,6 +61,7 @@ async def test_done_without_a_result_file_is_refused_and_paths_outside_are_rejec
         {"action": "write", "path": "../luar.txt", "content": "x"},
         {"action": "done", "answer": "selesai"},
         {"action": "fail", "reason": "tidak bisa"},
+        {"action": "fail", "reason": "tidak bisa"},
     )
     result = await loop.work(root, "Buat sesuatu", ask)
     assert not result.ok and result.answer == "tidak bisa"
@@ -92,6 +93,7 @@ async def test_drawing_goes_through_the_gate_and_failures_are_reported_not_raise
     ask = scripted(
         {"action": "gambar", "prompt": "robot kertas", "path": "gambar/robot.png"},
         {"action": "gambar", "prompt": "gagal", "path": "gambar/lain.png"},
+        {"action": "fail", "reason": "cukup"},
         {"action": "fail", "reason": "cukup"},
     )
     await loop.work(root, "Gambar", ask, draw=draw)
@@ -129,3 +131,18 @@ def test_measured_facts_include_video_duration_and_size(tmp_path):
 
     size = picture.stat().st_size
     assert facts.describe(picture) == f"gambar.png: {size} bita, ukuran 30x20 piksel"
+
+
+def test_repeated_reads_keep_only_the_latest_full_and_gate_only_what_is_visible():
+    history = [
+        "- isi a.md (huruf 0-9 dari 9) (selesai): lama",
+        "- menulis x (3 huruf)",
+        "- isi a.md (huruf 0-9 dari 9) (selesai): baru",
+    ]
+    shown = loop._compact(history)
+    assert "lama" not in shown[0] and "pembacaan yang lebih baru" in shown[0]
+    assert shown[2].endswith("baru")
+    # isi a.md tampak utuh di riwayat: membaca ulang ditolak; bagian lain atau berkas lain boleh
+    assert loop._visible(history, {"path": "a.md"})
+    assert not loop._visible(history, {"path": "a.md", "start": 4000})
+    assert not loop._visible(history, {"path": "b.md"})

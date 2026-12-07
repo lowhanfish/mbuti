@@ -35,6 +35,12 @@ function ffmpegPath() {
 
 (async () => {
   const [mode, page, out, ...rest] = process.argv.slice(2);
+  if (!['stills', 'video'].includes(mode) || !page || !out) {
+    console.error('Cara pakai yang benar:\n  node skill/video-html/render.js stills video/index.html stills 1 4 7 10\n' +
+      '  node skill/video-html/render.js video video/index.html hasil/final.mp4\n' +
+      'Argumen pertama hanya boleh "stills" atau "video".');
+    process.exit(2);
+  }
   const srv = http.createServer((req, res) => {
     const file = path.join(root, decodeURIComponent((req.url || '/').split('?')[0]));
     if (file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isFile()) {

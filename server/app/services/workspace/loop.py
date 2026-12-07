@@ -31,7 +31,6 @@ MAX_STEPS = 40
 MAX_REJECTIONS = 2
 MAX_FILE_WRITE = 400_000
 READ_LIMIT = 12000
-OLD_READ = 300  # isi baca lama diringkas di riwayat agar prompt tidak membengkak
 HISTORY_LINES = 14
 LINE_LIMIT = 700
 MAX_SAME = 3
@@ -78,7 +77,9 @@ VERIFY_SYSTEM = """Anda pemeriksa independen. Anda tidak ikut mengerjakan. Bandi
 dengan FAKTA berkas yang diukur program dan klaim pengerja, lalu nilai apakah hasilnya memenuhi
 permintaan. Percayai FAKTA, bukan klaim. Periksa tiap hal yang diminta secara konkret (mis.
 durasi, ukuran, jumlah, bahasa, gaya) dan sebut yang tidak terpenuhi atau tidak terbukti.
-ok hanya bila semuanya terpenuhi atau terbukti. problems = daftar singkat yang harus diperbaiki."""
+ok hanya bila semuanya terpenuhi atau terbukti. problems = daftar singkat yang harus diperbaiki.
+Bagian "Catatan konsultasi" hanya konteks: jangan menjadikannya syarat dan jangan menolak karena
+catatan itu menyebut informasi tidak ditemukan; nilai hanya apa yang diminta pemberi tugas."""
 
 VERIFY_SCHEMA = {
     "type": "OBJECT",
@@ -125,12 +126,27 @@ def _clip(text: str, limit: int = LINE_LIMIT) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
+def _visible(history: list[str], answer: dict) -> bool:
+    """Isi berkas yang diminta sudah tampak utuh pada riwayat yang dikirim ke model."""
+    try:
+        start = max(0, int(answer.get("start") or 0))
+    except (TypeError, ValueError):
+        start = 0
+    mark = f"- isi {answer.get('path')} (huruf {start}-"
+    return any(line.startswith(mark) for line in _compact(history[-HISTORY_LINES:]))
+
+
 def _compact(lines: list[str]) -> list[str]:
-    """Hasil membaca berkas yang bukan dua terbaru diringkas; isinya sudah pernah dilihat."""
-    reads = [i for i, line in enumerate(lines) if line.startswith("- isi ")]
-    old = set(reads[:-2])
+    """Pembacaan berkas yang sama diulang: hanya yang terbaru yang utuh, agar prompt tidak
+    membengkak tetapi pengetahuan tidak hilang."""
+    last = {}
+    for i, line in enumerate(lines):
+        if line.startswith("- isi "):
+            last[line.split(" (huruf ")[0]] = i
     return [
-        f"{line[:OLD_READ]}... (isi sudah dibaca; baca lagi hanya bila perlu)" if i in old else line
+        f"{line.split(': ', 1)[0]}: (isinya ada pada pembacaan yang lebih baru di bawah)"
+        if line.startswith("- isi ") and last[line.split(" (huruf ")[0]] != i
+        else line
         for i, line in enumerate(lines)
     ]
 
@@ -273,6 +289,11 @@ def _trace(root: Path, step: int, text: str) -> None:
             handle.write(f"[{step}] {_clip(text, 400)}\n")
 
 
+def _remember(history: list[str], root: Path, step: int, line: str) -> None:
+    history.append(line)
+    _trace(root, step, line)
+
+
 async def work(
     root: Path, instruction: str, ask: Ask, max_steps: int = MAX_STEPS, draw: Draw | None = None
 ) -> Result:
@@ -282,6 +303,7 @@ async def work(
     warning = ""
     rejections = 0
     blanks = 0
+    pushed_back = False
     for step in range(1, max_steps + 1):
         images, state.images = state.images, []
         extra = {"images": images} if images else {}
@@ -289,27 +311,47 @@ async def work(
         action = answer.get("action")
         warning = ""
         _trace(root, step, f"{action} {answer.get('path') or answer.get('command') or ''}")
+        if action == "fail" and not pushed_back:
+            pushed_back = True
+            _remember(
+                history,
+                root,
+                step,
+                "- DITOLAK: fail terlalu cepat; baca pesan galatnya dan perbaiki dulu.",
+            )
+            warning = (
+                "Jangan menyerah dulu. Baca pesan galat terakhir, perbaiki perintah atau kodenya, "
+                "lalu coba lagi. Nyatakan fail hanya bila benar-benar tidak ada jalan lain."
+            )
+            continue
         if action == "fail":
             reason = _clip(str(answer.get("reason") or "tanpa penjelasan"), 500)
             return Result(False, reason, steps=step)
         if action == "done":
             files = folder.outputs(root)
             if not files:
-                history.append("- DITOLAK: done, tetapi folder hasil/ masih kosong.")
+                _remember(
+                    history, root, step, "- DITOLAK: done, tetapi folder hasil/ masih kosong."
+                )
                 warning = "Folder hasil/ masih kosong. Buat berkas hasilnya dulu."
                 continue
             signature = _signature(root)
             visual = any(p.suffix.lower() in MEDIA for p in files)
             if visual and signature != state.looked and signature not in state.warned:
                 state.warned.add(signature)
-                history.append("- DITOLAK: done, tetapi hasil belum diperiksa dengan dilihat.")
+                _remember(
+                    history,
+                    root,
+                    step,
+                    "- DITOLAK: done, tetapi hasil belum diperiksa dengan dilihat.",
+                )
                 warning = CHECK_FIRST
                 continue
             if blanks < MAX_BLANK_REJECTIONS:
                 empty = await asyncio.to_thread(_blank_in, root, files)
                 if empty:
                     blanks += 1
-                    history.append(f"- DITOLAK program: {empty}")
+                    _remember(history, root, step, f"- DITOLAK program: {empty}")
                     warning = f"Pemeriksaan otomatis menolak video: {empty}"
                     continue
             claim = str(answer.get("answer") or "").strip()
@@ -320,7 +362,7 @@ async def work(
                 if verdict.get("ok") is False:
                     rejections += 1
                     problems = _clip(str(verdict.get("problems") or "belum sesuai"), 600)
-                    history.append(f"- DITOLAK pemeriksa independen: {problems}")
+                    _remember(history, root, step, f"- DITOLAK pemeriksa independen: {problems}")
                     warning = f"Pemeriksa independen menolak hasil ini. Perbaiki: {problems}"
                     continue
             return Result(True, claim, files, step)
@@ -330,18 +372,20 @@ async def work(
         seen[mark] = seen.get(mark, 0) + 1
         if seen[mark] >= MAX_SAME:
             warning = "PERINGATAN: tindakan yang sama sudah diulang tanpa hasil baru. Ganti cara."
-        if action == "read" and seen[mark] > MAX_SAME:
+        if action == "read" and _visible(history, answer):
             note = (
-                f"DITOLAK: {answer.get('path')} sudah dibaca berkali-kali. Jangan membaca lagi; "
-                "tulis berkas hasilnya sekarang (video/index.html) berdasarkan yang sudah dibaca."
+                f"DITOLAK: isi {answer.get('path')} sudah ada di riwayat di atas; pakai itu, "
+                "jangan membaca lagi."
             )
-            history.append(f"- {note}")
-            _trace(root, step, f"  -> {note}")
+            _remember(history, root, step, f"- {note}")
+            warning = (
+                f"Isi {answer.get('path')} SUDAH tertera pada riwayat di atas. Tindakan berikutnya "
+                "harus write atau run, bukan read."
+            )
             continue
         try:
             note = await _act(root, answer, state, draw)
         except sandbox.SandboxUnavailable as exc:
             return Result(False, str(exc), steps=step)
-        history.append(f"- {note or 'DITOLAK: tindakan tidak dikenal.'}")
-        _trace(root, step, f"  -> {note}")
+        _remember(history, root, step, f"- {note or 'DITOLAK: tindakan tidak dikenal.'}")
     return Result(False, "Langkah habis sebelum hasilnya jadi.", folder.outputs(root), max_steps)

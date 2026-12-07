@@ -62,3 +62,51 @@ lisensi Apache-2.0), disesuaikan dengan cara kerja video HTML di sini: semua ger
 - Tiap peralihan beraba-aba, bergerak melengkung atau memantul, dan selesai penuh sebelum
   adegan berikutnya mulai.
 - Ada aksi pendukung di latar selama aksi utama.
+
+## Hukum gerak tambahan (standar kualitas film promo)
+
+Diadaptasi dari skill `motionmaxxing` oleh Tejashmakwana (https://github.com/Tejashmakwana/motionmaxxing,
+lisensi Apache-2.0), disingkat dan disesuaikan untuk video pendek di sini.
+
+**Hukum**
+1. **Tiap adegan membeli satu keyakinan.** Tulis di komentar: "Adegan ini membuat penonton
+   percaya ___". Bila tidak bisa menulisnya, adegan itu dipotong.
+2. **Tunjukkan dulu, baru katakan.** Klaim dalam teks diikuti gambar yang memperagakannya (satu
+   kasus nyata), bukan hanya keterangan.
+3. **Adegan saling menyerahkan.** Bingkai terakhir adegan N dan bingkai pertama adegan N+1
+   berkaitan (benda yang sama, warna yang sama, pose yang sama).
+4. **Potong saat bergerak, jangan saat diam.** Adegan baru mulai sambil bergerak. Video berakhir
+   dalam gerak atau dalam diam yang disengaja, bukan fade hitam bawaan.
+5. **Mendarat melambat, pergi mempercepat.** Masuk: sebagian besar jarak ditempuh di awal lalu
+   ekor panjang yang halus. Keluar: ease-in lalu hilang atau mengecil. Gerak rata-rata sekitar
+   0,33 detik.
+6. **Hampir tidak ada yang sekadar memudar.** Benda datang dengan bergerak, dipotong, atau
+   tersingkap. Fade hanya untuk satu benda tunggal atau suasana tenang.
+7. **Tiba dari ukuran lebih besar.** Judul atau logo masuk dari skala sekitar 1,3 sampai 3 lalu
+   turun ke ukurannya; jangan tumbuh dari nol. Pakai skala besar sekali saja per adegan.
+8. **Tidak ada frame mati.** Frame yang ditahan tetap menyimpan satu hal yang hidup (napas,
+   geser pelan, kedip). Jeda yang disengaja 0,6 sampai 1,5 detik sebelum inti boleh, dengan
+   alasan.
+9. **Satu sistem per video.** Satu jenis blur, satu ritme gerak, satu huruf, satu warna aksen
+   dengan satu arti.
+10. **Satu titik fokus per bingkai** (paling banyak tiga), di dalam dunia yang utuh: latar,
+    cahaya, kedalaman. Penekanan dihemat: paling banyak seperempat adegan adalah "intinya".
+11. **Kata bergerak dengan ritme ucapan.** Kata utuh tiap 2 sampai 12 bingkai pada 30 fps; jangan
+    mengetik huruf demi huruf kecuali pada kolom isian produk.
+12. **Akhiri sekali, lebih tenang dari awalnya.** Penutup pendek, tidak lebih dari 1,4 detik.
+
+**Jangan dibuat (hapus elemennya, jangan dibela)**
+- **Hiasan halaman:** nama video di sudut, penghitung ("02 / 06"), kode waktu, bilah kemajuan,
+  tanda siku, label adegan.
+- **Tata letak slide:** blok judul rata kiri yang ditahan, judul kecil di atas judul besar,
+  "judul lalu isi", "teks kiri, gambar kanan".
+- **Antarmuka web generik:** kartu bulat dengan titik status dan "label . nilai", skeleton, abu-abu
+  seng; nama dan angka karangan yang ditampilkan seolah nyata.
+- **Asosiasi pertama dari namanya** (bintang untuk nama berbau bintang, roket untuk "peluncuran").
+- **Statistik karangan dan dinding angka.** Jangan menampilkan angka yang tidak ada sumbernya.
+- **Teks slogan:** tiga kalimat satu kata, "Bukan sekadar X. Ini Y.", "Buka", "Kenalkan".
+- **Latar datar polos per adegan tanpa isi**, atau kartu kecil di ruang kosong.
+- **Benda yang dipasang tetap** di koordinat sama selama tiga adegan atau lebih.
+- **Penutup gaya situs web:** logo + slogan + tombol + alamat yang ditahan lebih dari 1,4 detik.
+- **Film yang tidak dilihat.** Jangan menyatakan selesai tanpa melihat gambar dari video akhir
+  (render 15 detik layar hitam pernah dinyatakan "bersih").

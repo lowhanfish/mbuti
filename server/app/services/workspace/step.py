@@ -105,7 +105,12 @@ async def _stage(session: AsyncSession, task: Task, root: Path) -> list[str]:
 
 def _instruction(task: Task, materials: list[tuple[str, str]], inputs: list[str]) -> str:
     parts = ["\n".join(p for p in (task.title, task.brief) if p)]
-    parts += [f"{label}:\n{text}" for label, text in materials]
+    if materials:
+        parts.append(
+            "Catatan konsultasi (hanya konteks, BUKAN syarat tugas; abaikan bagian yang berkata "
+            "informasi tidak ditemukan):"
+        )
+        parts += [f"{label}:\n{text}" for label, text in materials]
     if inputs:
         listed = ", ".join(f"{folder.INPUT_DIR}/{name}" for name in inputs)
         parts.append(f"Berkas masukan dari pemberi tugas: {listed}")

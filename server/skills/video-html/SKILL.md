@@ -26,8 +26,12 @@ Satu halaman HTML berisi seluruh video. Halaman itu menyediakan dua hal, dan han
 
 Ukuran halaman tetap 1080x1920 (vertikal). Durasi 30 detik berarti `TOTAL = 30`.
 
-Baca juga `skill/animasi-dasar/SKILL.md` (12 prinsip animasi, durasi, dan easing) sebelum
-menata gerak dan peralihan; di situ ada panduan agar gerak tidak kaku.
+Baca juga sebelum menata gerak dan peralihan (agar tidak kaku):
+- `skill/animasi-dasar/SKILL.md`: 12 prinsip animasi, durasi, easing, hukum gerak, dan daftar larangan.
+- `skill/video-kartun/SKILL.md`: tokoh bersendi yang bergerak (`rig.js`), satu panggung per adegan,
+  dan latar hidup. Pakai bila videonya bertokoh atau bergaya kartun.
+- `skill/peralihan-kreatif/SKILL.md`: pustaka peralihan antar adegan (`peralihan.js`) dan aturan
+  memilihnya. Pakai bila ada lebih dari dua adegan.
 
 ## Resep gaya papercut
 
