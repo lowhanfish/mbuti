@@ -15,6 +15,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.config import settings
 from app.models import Agent, AgentSkill, Task, TaskAttachment, TaskStep
 from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
@@ -26,7 +27,7 @@ from app.services.engine.execution import fail_step_in, store_result_in
 from app.services.engine.runner import RunResult
 from app.services.knowledge import storage
 from app.services.llm.generation import LlmProvider
-from app.services.workspace import folder, loop
+from app.services.workspace import folder, loop, skills
 
 logger = logging.getLogger("mbuti.workspace")
 
@@ -35,6 +36,8 @@ TOOL_KEY = "workspace.code"
 # Berkas hasil yang disimpan ke tugas: jumlah dan ukuran dibatasi
 MAX_FILES = 12
 MAX_FILE_BYTES = 200 * 1024 * 1024
+MODEL_ROUNDS = 6
+MODEL_WAIT_SECONDS = 30
 INPUT_TYPES = ("audio/", "image/", "text/", "application/pdf")
 
 
@@ -75,6 +78,7 @@ async def _stage(session: AsyncSession, task: Task, root: Path) -> list[str]:
     """Kosongkan masukan dan hasil tugas lalu; salin lampiran tugas ke `masukan/`."""
     for name in (folder.INPUT_DIR, folder.OUTPUT_DIR):
         await asyncio.to_thread(_clear, root / name)
+    await asyncio.to_thread(skills.stage, root)
     rows = await session.scalars(
         select(TaskAttachment)
         .where(
@@ -187,7 +191,18 @@ async def execute(
             current = await session.get(TaskStep, step_id)
             current.claimed_at = utcnow()
             await session.commit()
-        return await ask(*args, strong=True, **kwargs)
+        # Model sering sibuk: coba model terkuat lalu yang biasa, dan tunggu bergantian sebelum
+        # menyerah. Ruang kerja berjalan lama; satu gangguan singkat tidak boleh menggagalkannya.
+        for attempt in range(MODEL_ROUNDS):
+            for strongest in (True, False) if settings.WORKSPACE_STRONG_FIRST else (False, True):
+                try:
+                    return await ask(*args, strong=strongest, **kwargs)
+                except OverBudget:
+                    raise
+                except Stop as exc:
+                    last = exc
+            await asyncio.sleep(MODEL_WAIT_SECONDS * (attempt + 1))
+        raise last
 
     try:
         result = await (drive or loop.work)(root, instruction, strong)

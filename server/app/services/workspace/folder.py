@@ -11,7 +11,20 @@ OUTPUT_DIR = "hasil"
 TEMP_DIR = ".tmp"
 
 MAX_TREE_ENTRIES = 80
-IGNORED = {"node_modules", ".git", TEMP_DIR, ".npm", ".cache", "__pycache__"}
+# Folder pustaka dan alat terpasang bukan karya role; "skill" ditunjukkan lewat daftar skill
+IGNORED = {
+    "node_modules",
+    ".git",
+    TEMP_DIR,
+    ".npm",
+    ".cache",
+    "__pycache__",
+    "venv",
+    ".venv",
+    "Library",
+    "tools",
+    "skill",
+}
 
 
 class OutsideFolder(ValueError):

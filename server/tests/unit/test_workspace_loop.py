@@ -27,12 +27,18 @@ def scripted(*steps):
     seen: list[str] = []
 
     async def ask(system, user, schema, images=None):
+        # Pemeriksa independen: lolos kecuali naskah menyiapkan putusannya sendiri
+        if schema is loop.VERIFY_SCHEMA:
+            ask.verified.append(user)
+            return ask.verdicts.pop(0) if ask.verdicts else {"ok": True, "problems": ""}
         seen.append(user)
         ask.images.append(images)
         return queue.pop(0)
 
     ask.seen = seen
     ask.images = []
+    ask.verified = []
+    ask.verdicts = []
     return ask
 
 
@@ -91,3 +97,35 @@ async def test_drawing_goes_through_the_gate_and_failures_are_reported_not_raise
     await loop.work(root, "Gambar", ask, draw=draw)
     assert (root / "gambar" / "robot.png").read_bytes() == b"PNG-palsu"
     assert "GAMBAR GAGAL: kuota habis" in ask.seen[2]
+
+
+async def test_independent_checker_can_send_the_work_back(root):
+    ask = scripted(
+        {"action": "write", "path": "a.py", "content": "open('hasil/a.txt','w').write('satu')"},
+        {"action": "run", "command": "python3 a.py"},
+        {"action": "done", "answer": "Selesai, berisi tiga baris."},
+        {
+            "action": "write",
+            "path": "a.py",
+            "content": "open('hasil/a.txt','w').write('1\\n2\\n3')",
+        },
+        {"action": "run", "command": "python3 a.py"},
+        {"action": "done", "answer": "Sekarang tiga baris."},
+    )
+    ask.verdicts = [{"ok": False, "problems": "Hanya satu baris."}, {"ok": True, "problems": ""}]
+
+    result = await loop.work(root, "Buat a.txt berisi tiga baris", ask)
+
+    assert result.ok and result.steps == 6
+    assert "Hanya satu baris." in ask.seen[3]
+    assert "a.txt: " in ask.verified[0] and "Selesai, berisi tiga baris." in ask.verified[0]
+
+
+def test_measured_facts_include_video_duration_and_size(tmp_path):
+    from app.services.workspace import facts
+
+    picture = tmp_path / "gambar.png"
+    Image.new("RGB", (30, 20)).save(picture)
+
+    size = picture.stat().st_size
+    assert facts.describe(picture) == f"gambar.png: {size} bita, ukuran 30x20 piksel"

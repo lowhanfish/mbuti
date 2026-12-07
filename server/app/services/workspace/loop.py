@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
-from app.services.workspace import folder, sandbox
+from app.services.workspace import facts, folder, sandbox, skills
 
 Ask = Callable[..., Awaitable[dict]]
 # Pintu terkontrol ke model gambar: teks perintah -> berkas gambar (PNG atau JPEG)
@@ -26,6 +26,7 @@ CHECK_FIRST = (
 )
 
 MAX_STEPS = 40
+MAX_REJECTIONS = 2
 MAX_FILE_WRITE = 400_000
 READ_LIMIT = 4000
 HISTORY_LINES = 14
@@ -43,6 +44,8 @@ Keadaan ruang kerja:
 - Tersedia node, npm, python3, dan git. Paket apa pun boleh dipasang sendiri (npm install,
   pip install --target=. atau venv, mis. paket pembawa ffmpeg seperti ffmpeg-static). Tidak ada
   yang perlu diminta ke pengguna.
+- skill/ berisi skill: petunjuk kerja, skrip, dan contoh untuk jenis tugas tertentu (mis. video).
+  Bila tugas cocok dengan sebuah skill, BACA SKILL.md-nya dulu lalu ikuti langkahnya.
 - Anda tidak bisa melihat konfigurasi server atau rahasia apa pun, dan tidak perlu.
 - Tindakan lihat: path berkas gambar (png, jpg, webp) di folder kerja; gambarnya ditunjukkan ke
   Anda pada giliran berikutnya. Untuk video, ambil cuplikan gambarnya dulu lalu lihat.
@@ -64,6 +67,18 @@ Cara bekerja:
 - done hanya bila berkas hasil sudah ada di hasil/. answer = ringkasan singkat bagi pemberi
   tugas: apa yang dibuat, namanya, dan hal yang perlu diketahui. Jangan mengaku sesuatu yang
   tidak Anda periksa."""
+
+VERIFY_SYSTEM = """Anda pemeriksa independen. Anda tidak ikut mengerjakan. Bandingkan PERMINTAAN
+dengan FAKTA berkas yang diukur program dan klaim pengerja, lalu nilai apakah hasilnya memenuhi
+permintaan. Percayai FAKTA, bukan klaim. Periksa tiap hal yang diminta secara konkret (mis.
+durasi, ukuran, jumlah, bahasa, gaya) dan sebut yang tidak terpenuhi atau tidak terbukti.
+ok hanya bila semuanya terpenuhi atau terbukti. problems = daftar singkat yang harus diperbaiki."""
+
+VERIFY_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {"ok": {"type": "BOOLEAN"}, "problems": {"type": "STRING"}},
+    "required": ["ok", "problems"],
+}
 
 SCHEMA = {
     "type": "OBJECT",
@@ -111,12 +126,25 @@ def _prompt(instruction: str, root: Path, history: list[str], warning: str) -> s
         "Berkas di folder kerja:",
         *(files or ["(kosong)"]),
         "",
+        *(
+            ["Skill yang tersedia (baca SKILL.md-nya bila cocok dengan tugas):", *available, ""]
+            if (available := skills.listing(root))
+            else []
+        ),
         "Yang sudah Anda lakukan (lama ke baru):",
         *(history[-HISTORY_LINES:] or ["(belum ada)"]),
     ]
     if warning:
         lines += ["", warning]
     return "\n".join(lines)
+
+
+def _verify_prompt(instruction: str, claim: str, files: list[Path]) -> str:
+    measured = [facts.describe(path) for path in files]
+    return (
+        f"PERMINTAAN:\n{instruction}\n\nKLAIM PENGERJA:\n{claim}\n\n"
+        "FAKTA BERKAS HASIL (diukur program):\n" + "\n".join(f"- {line}" for line in measured)
+    )
 
 
 def _signature(root: Path) -> tuple:
@@ -203,6 +231,7 @@ async def work(
     seen: dict[str, int] = {}
     state = _State()
     warning = ""
+    rejections = 0
     for step in range(1, max_steps + 1):
         images, state.images = state.images, []
         extra = {"images": images} if images else {}
@@ -225,7 +254,18 @@ async def work(
                 history.append("- DITOLAK: done, tetapi hasil belum diperiksa dengan dilihat.")
                 warning = CHECK_FIRST
                 continue
-            return Result(True, str(answer.get("answer") or "").strip(), files, step)
+            claim = str(answer.get("answer") or "").strip()
+            if rejections < MAX_REJECTIONS:
+                verdict = await ask(
+                    VERIFY_SYSTEM, _verify_prompt(instruction, claim, files), VERIFY_SCHEMA
+                )
+                if verdict.get("ok") is False:
+                    rejections += 1
+                    problems = _clip(str(verdict.get("problems") or "belum sesuai"), 600)
+                    history.append(f"- DITOLAK pemeriksa independen: {problems}")
+                    warning = f"Pemeriksa independen menolak hasil ini. Perbaiki: {problems}"
+                    continue
+            return Result(True, claim, files, step)
         mark = (
             f"{action}|{answer.get('path')}|{answer.get('command')}|{hash(answer.get('content'))}"
         )
