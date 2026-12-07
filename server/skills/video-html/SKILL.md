@@ -15,7 +15,7 @@ Satu halaman HTML berisi seluruh video. Halaman itu menyediakan dua hal, dan han
 Baca berkas skill dengan tindakan `read` (jangan memakai `run python3`).
 
 1. **Pasang alat sekali saja** (hanya bila folder `tools/` belum ada): `bash skill/video-html/setup.sh`. Perintah ini memasang Playwright, Chromium, dan FFmpeg ke folder `tools/` dan butuh beberapa menit.
-2. **Mulai dari contoh**: untuk video bertokoh atau kartun (kasus biasa) WAJIB baca `skill/video-kartun/SKILL.md` dan `skill/peralihan-kreatif/SKILL.md`, lalu salin `skill/video-kartun/contoh-panggung.html` ke `video/index.html` dan **langsung ubah isinya** sesuai permintaan tugas sebelum merender (jangan membuang langkah merender contoh mentah). Pertahankan `<script src="../skill/video-kartun/rig.js">`, `<script src="../skill/peralihan-kreatif/peralihan.js">`, `window.TOTAL`, dan `window.seek`; **JANGAN** mengarang nama skrip (seperti `engine.js`) dan **JANGAN** menggambar tokoh sendiri dari kotak. Untuk 3 adegan atau lebih, WAJIB pakai `Peralihan.rangkai(t, [...])`. Bila tanpa tokoh, boleh dari `skill/video-html/contoh-adegan.html` (karakter kertas berlapis, latar paralaks, kartu memantul).
+2. **Mulai dari contoh**: untuk video bertokoh atau kartun (kasus biasa) WAJIB baca `skill/video-kartun/SKILL.md` dan `skill/peralihan-kreatif/SKILL.md`, lalu salin `skill/video-kartun/contoh-panggung.html` ke `video/index.html` dan **langsung ubah isinya** sesuai permintaan tugas sebelum merender (jangan membuang langkah merender contoh mentah). Pertahankan `<script src="../skill/video-kartun/rig.js">`, `<script src="../skill/video-kartun/properti.js">`, `<script src="../skill/peralihan-kreatif/peralihan.js">`, `window.TOTAL`, dan `window.seek`; **JANGAN** mengarang nama skrip (seperti `engine.js`) dan **JANGAN** menggambar tokoh sendiri dari kotak. Untuk 3 adegan atau lebih, WAJIB pakai `Peralihan.rangkai(t, [...])`, dan setiap panggung wajib punya `Properti.latar(...)` serta minimal 1–2 `Properti.buat(...)`. Bila tanpa tokoh, boleh dari `skill/video-html/contoh-adegan.html` (karakter kertas berlapis, latar paralaks, kartu memantul).
 3. **Periksa dengan gambar diam dulu** (cepat): `node skill/video-html/render.js stills video/index.html stills 1 4 7 10`. Selalu kerjakan dan render `video/index.html` (jangan merender berkas `index.html` lain di luar `video/`). Lalu lihat tiap gambar `stills/t*.jpg` dengan tindakan `lihat`. Perbaiki sampai karakter, teks, dan tata letaknya benar.
 4. **Render video**: `node skill/video-html/render.js video video/index.html hasil/final.mp4` (tambahkan berkas suara di akhir bila ada, mis. `masukan/suara.mp3`). Merender 30 detik memakan beberapa menit.
 5. **Periksa hasil akhir (WAJIB sebelum selesai)**: `node skill/video-html/cek.js hasil/final.mp4`.
@@ -23,12 +23,13 @@ Baca berkas skill dengan tindakan `read` (jangan memakai `run python3`).
    warna, biasanya lembar peralihan yang tidak bergeser keluar atau adegan yang belum tampil).
    Bila ada yang KOSONG: lihat cuplikannya (`stills/cek-<detik>.jpg`), perbaiki `video/index.html`,
    render ulang, dan periksa lagi sampai LOLOS. Sesudah LOLOS, WAJIB memanggil tindakan `lihat` pada
-   2 sampai 3 berkas `stills/cek-*.jpg` sebelum `done` karena program menolak `done` jika belum ada
-   gambar yang dilihat setelah render terakhir. Perbaiki dengan tindakan `ganti` (tambal bagian yang
-   rusak saja), jangan menulis ulang seluruh halaman. Jangan menyatakan selesai sebelum `cek.js`
-   LOLOS. Program juga memeriksa hal yang sama dan akan menolak video yang kosong. `cek.js` juga
-   memberi LAPORAN GERAK: bagian video yang nyaris diam lebih dari 1,5 detik. Ini hanya laporan
-   (tidak menggagalkan); bila diam itu tidak disengaja, beri gerak lalu render ulang.
+   3 berkas `stills/cek-*.jpg` dari awal, tengah, DAN akhir video sebelum `done` agar semua adegan
+   benar-benar diperiksa (program menolak `done` jika belum ada gambar yang dilihat setelah render
+   terakhir). Perbaiki dengan tindakan `ganti` (tambal bagian yang rusak saja), jangan menulis ulang
+   seluruh halaman. Jangan menyatakan selesai sebelum `cek.js` LOLOS. Program juga memeriksa hal yang
+   sama dan akan menolak video yang kosong. `cek.js` juga memberi LAPORAN GERAK: bagian video yang
+   nyaris diam lebih dari 1,5 detik. Ini hanya laporan (tidak menggagalkan); bila diam itu tidak
+   disengaja, beri gerak lalu render ulang.
 
 Ukuran halaman tetap 1080x1920 (vertikal). Durasi 30 detik berarti `TOTAL = 30`.
 

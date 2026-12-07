@@ -11,32 +11,27 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#222}
   filter:drop-shadow(0 10px 0 rgba(0,0,0,.16));text-align:center}
 </style></head><body>
 <div id="kamera">
-  <!-- PANGGUNG 1: kantor, tokoh melambai dan bicara -->
-  <div class="panggung" id="p1" style="background:linear-gradient(#bfdde3,#f6efdd 70%)">
-    <svg class="abs" width="1080" height="1920" viewBox="0 0 1080 1920" id="latar1">
-      <g id="awan1"><path d="M0 0q40-70 110-40q50-60 120-10q80-10 70 50q-10 40-60 40h-190q-60 0-50-40z" fill="#fff6e0"/></g>
-      <g id="awan2"><path d="M0 0q40-70 110-40q50-60 120-10q80-10 70 50q-10 40-60 40h-190q-60 0-50-40z" fill="#fff6e0"/></g>
-      <g id="matahari"><circle cx="0" cy="0" r="70" fill="#f4bc52"/>
-        <g id="sinar"><rect x="-6" y="-118" width="12" height="36" rx="6" fill="#f4bc52"/><rect x="-6" y="82" width="12" height="36" rx="6" fill="#f4bc52"/>
-        <rect x="-118" y="-6" width="36" height="12" rx="6" fill="#f4bc52"/><rect x="82" y="-6" width="36" height="12" rx="6" fill="#f4bc52"/></g></g>
-      <rect y="1500" width="1080" height="420" fill="#8dd3c3"/>
-      <rect y="1560" width="1080" height="360" fill="#6cc0ad"/>
-      <g id="burung"><path d="M0 0q20-24 40 0q20-24 40 0" stroke="#345867" stroke-width="6" fill="none" stroke-linecap="round"/></g>
-    </svg>
-    <div class="kartu" id="judul1" style="left:110px;top:240px;width:860px;padding:44px 36px;font-size:84px;line-height:1.1">Halo! Kami<br><span style="font-size:56px;color:#237c80">asisten kantor daerah</span></div>
+  <!-- PANGGUNG 1: kantor daerah, tokoh melambai, gedung kantor & lencana -->
+  <div class="panggung" id="p1">
+    <div class="abs" id="bg1"></div>
+    <div class="abs" id="prop1" style="left:500px;top:980px"></div>
+    <div class="abs" id="lencana1" style="left:110px;top:560px"></div>
+    <div class="kartu" id="judul1" style="left:110px;top:240px;width:860px;padding:42px 34px;font-size:80px;line-height:1.1">Halo! Kami<br><span style="font-size:52px;color:#237c80">asisten kantor daerah</span></div>
     <div class="abs" id="host1"></div>
   </div>
-  <!-- PANGGUNG 2: dua tokoh, satu berjalan masuk -->
-  <div class="panggung" id="p2" style="background:linear-gradient(#edb095,#f8d8ad 70%)">
-    <svg class="abs" width="1080" height="1920" viewBox="0 0 1080 1920">
-      <rect y="1500" width="1080" height="420" fill="#d88560"/><rect y="1580" width="1080" height="340" fill="#c97853"/>
-      <g id="lampu"><circle cx="880" cy="420" r="44" fill="#f4bc52"/></g>
-    </svg>
-    <div class="kartu" id="judul2" style="left:90px;top:230px;width:900px;padding:40px 30px;font-size:72px">Surat masuk, dirangkum otomatis</div>
+  <!-- PANGGUNG 2: dua tokoh, meja laptop, dokumen centang & jendela aplikasi -->
+  <div class="panggung" id="p2">
+    <div class="abs" id="bg2"></div>
+    <div class="abs" id="dok2" style="left:90px;top:560px"></div>
+    <div class="abs" id="app2" style="left:450px;top:580px"></div>
+    <div class="abs" id="lencana2" style="left:370px;top:455px"></div>
+    <div class="kartu" id="judul2" style="left:90px;top:210px;width:900px;padding:38px 30px;font-size:68px">Surat masuk, dirangkum otomatis</div>
     <div class="abs" id="host2"></div>
+    <div class="abs" id="meja2" style="left:520px;top:1210px"></div>
   </div>
 </div>
 <script src="../skill/video-kartun/rig.js"></script>
+<script src="../skill/video-kartun/properti.js"></script>
 <script src="../skill/peralihan-kreatif/peralihan.js"></script>
 <script>
 window.TOTAL = 8;
@@ -46,37 +41,42 @@ const ease = x => 1 - Math.pow(1 - clamp(x), 3);
 const back = x => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 const seg = (t, a, b) => clamp((t - a) / (b - a));
 
-const rani = Rig.buat($('host1'), { baju: '#4a90d9', rambut: '#3a2a24', skala: 1.1, seed: 0 });
-rani.el.style.cssText += ';position:absolute;left:260px;top:1010px';
-const budi = Rig.buat($('host2'), { baju: '#e0714f', rambut: '#222', kacamata: true, skala: 1.0, seed: 1.3 });
-budi.el.style.cssText += ';position:absolute;left:560px;top:1040px';
-const sari = Rig.buat($('host2'), { baju: '#237c80', rambut: '#5a3a2a', skala: 1.0, seed: 0.7 });
-sari.el.style.cssText += ';position:absolute;left:120px;top:1040px';
+const latar1 = Properti.latar($('bg1'), { langit: ['#bfdde3', '#f6efdd'], bukit: ['#8dd3c3', '#6cc0ad', '#4ea894'], awan: true, matahari: true });
+const kantor1 = Properti.buat('kantor', $('prop1'), { skala: 1.05 });
+const lencana1 = Properti.buat('lencana', $('lencana1'), { teks: 'CERDAS', warna: '#237c80' });
+
+const latar2 = Properti.latar($('bg2'), { langit: ['#f3b79c', '#fae0bc'], bukit: ['#e29470', '#ce7c58', '#b76745'], awan: true });
+const dok2 = Properti.buat('dokumen', $('dok2'), { skala: 0.95 });
+const app2 = Properti.buat('aplikasi', $('app2'), { judul: 'SURAT KILAT', tombol: 'RINGKAS', skala: 1.0 });
+const lencana2 = Properti.buat('lencana', $('lencana2'), { teks: 'OTOMATIS', warna: '#e0714f' });
+const meja2 = Properti.buat('meja', $('meja2'), { skala: 1.0 });
+
+const rani = Rig.buat($('host1'), { baju: '#4a90d9', rambut: '#3a2a24', skala: 1.05, seed: 0 });
+rani.el.style.cssText += ';position:absolute;left:160px;top:1020px';
+const budi = Rig.buat($('host2'), { baju: '#e0714f', rambut: '#222', kacamata: true, skala: 0.95, seed: 1.3 });
+budi.el.style.cssText += ';position:absolute;left:620px;top:1020px';
+const sari = Rig.buat($('host2'), { baju: '#237c80', rambut: '#5a3a2a', skala: 0.95, seed: 0.7 });
+sari.el.style.cssText += ';position:absolute;left:130px;top:1040px';
 
 function seek(t) {
-  // Panggung 1: 0-4 dtk; panggung 2: 4-8 dtk. Pakai Peralihan.rangkai agar tidak saling menimpa
+  // Pakai Peralihan.rangkai untuk menyambung semua panggung agar tidak saling menimpa
   Peralihan.rangkai(t, [
     { el: $('p1'), sampai: 4 },
     { el: $('p2'), sampai: 8, efek: 'iris', durasi: 0.7, opsi: { x: 540, y: 960 } },
   ]);
 
-  // Latar hidup (aksi pendukung): awan, matahari, burung, lampu
-  $('awan1').style.transform = `translate(${((t * 40 + 100) % 1500) - 300}px,260px)`;
-  $('awan2').style.transform = `translate(${((t * 25 + 700) % 1500) - 300}px,420px)`;
-  $('matahari').style.transform = `translate(900px,200px)`;
-  $('sinar').style.transform = `rotate(${t * 30}deg)`;
-  $('burung').style.transform = `translate(${((t * 90) % 1400) - 200}px,${620 + Math.sin(t * 3) * 30}px)`;
-  $('lampu').style.opacity = 0.7 + 0.3 * Math.sin(t * 5);
+  // Latar & properti bergerak hidup di setiap panggung
+  latar1.gerak(t); kantor1.gerak(t); lencana1.gerak(t, { masuk: seg(t, 0.5, 1.1) });
+  latar2.gerak(t); dok2.gerak(t, { progress: seg(t, 4.5, 6.2) }); app2.gerak(t);
+  lencana2.gerak(t, { masuk: seg(t, 4.6, 5.2) }); meja2.gerak(t);
 
   // Judul memantul masuk
   $('judul1').style.transform = `translateY(${(1 - back(seg(t, 0.2, 0.9))) * -400}px) rotate(${-2 + Math.sin(t * 2) * 0.6}deg)`;
   $('judul2').style.transform = `translateY(${(1 - back(seg(t, 4.3, 5.0))) * -400}px) rotate(${2 + Math.sin(t * 2) * 0.6}deg)`;
 
-  // Tokoh: Rani melambai lalu menunjuk sambil bicara
+  // Tokoh bergerak
   rani.pose(t, { lambai: ease(seg(t, 0.6, 1.0)) * (1 - seg(t, 2.4, 2.8)), tunjuk: seg(t, 2.8, 3.2), bicara: t > 1 && t < 3.6 ? 1 : 0 });
-  // Panggung 2: Sari berjalan masuk dari kiri lalu diam; Budi kaget lalu senang
-  const jalanSari = 1 - seg(t, 5.8, 6.2);
-  sari.pose(t, { jalan: jalanSari, x: (1 - ease(seg(t, 4.4, 6.0))) * -600, bicara: t > 6.4 ? 1 : 0 });
+  sari.pose(t, { jalan: 1 - seg(t, 5.8, 6.2), x: (1 - ease(seg(t, 4.4, 6.0))) * -600, bicara: t > 6.4 ? 1 : 0 });
   budi.pose(t, { ekspresi: t < 6 ? 'kaget' : 'senang', hadap: -1, tunjuk: seg(t, 6.4, 6.8) });
 }
 window.seek = seek;
