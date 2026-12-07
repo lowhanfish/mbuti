@@ -26,7 +26,8 @@ from app.services.engine.dispatch import enqueue_task
 from app.services.engine.execution import fail_step_in, store_result_in
 from app.services.engine.runner import RunResult
 from app.services.knowledge import storage
-from app.services.llm.generation import LlmProvider
+from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable
+from app.services.llm.openrouter import OpenRouterLlm
 from app.services.workspace import folder, loop, skills
 
 logger = logging.getLogger("mbuti.workspace")
@@ -146,6 +147,41 @@ async def _fail(sessions: Sessions, task_id, step_id, reason: str, code: str) ->
     await enqueue_task(task_id)
 
 
+def uses_openrouter() -> bool:
+    provider = settings.WORKSPACE_PROVIDER
+    has_key = bool(settings.OPENROUTER_API.get_secret_value())
+    return provider == "openrouter" or (provider == "auto" and has_key)
+
+
+def _openrouter_asker(sessions: Sessions, job: Job, usage: Usage):
+    """Model gratis OpenRouter: dicoba berurutan; tanpa biaya, tetapi pemakaiannya dicatat."""
+    llm = OpenRouterLlm()
+
+    async def ask(system: str, user: str, schema: dict, strong: bool = False, images=None) -> dict:
+        models = (
+            settings.WORKSPACE_OPENROUTER_VISION_MODELS
+            if images
+            else settings.WORKSPACE_OPENROUTER_MODELS
+        )
+        reason = "tidak ada model yang dikonfigurasi."
+        for model in models:
+            try:
+                generation = await llm.generate(model, system, user, schema, images or ())
+            except (ModelUnavailable, ModelFailed) as exc:
+                reason = str(exc)
+                continue
+            usage.model = model
+            usage.tokens += generation.input_tokens + generation.output_tokens
+            async with sessions() as session:
+                task = await flow.lock_task(session, job.task_id)
+                task.updated_at = utcnow()
+                await session.commit()
+            return generation.data
+        raise Stop(f"Model OpenRouter tidak tersedia: {reason}")
+
+    return ask
+
+
 async def execute(
     sessions: Sessions,
     task_id: uuid.UUID,
@@ -167,7 +203,10 @@ async def execute(
         agent = await session.get(Agent, step.agent_id)
         root = folder.root_of(task.organization_id, agent.id)
         inputs = await _stage(session, task, root)
-        instruction = _instruction(task, await _materials(session, step), inputs)
+        # Model gratis boleh menyimpan prompt: masukan konsultasi (dari dokumen organisasi) tidak
+        # ikut dikirim ke sana; judul dan arahan tugas dari pemberi tugas tetap.
+        materials = [] if uses_openrouter() else await _materials(session, step)
+        instruction = _instruction(task, materials, inputs)
         job = Job(
             organization_id=task.organization_id,
             agent_id=agent.id,
@@ -183,7 +222,18 @@ async def execute(
         await session.commit()
 
     usage = Usage()
-    ask = _asker(sessions, job, llm_provider(), usage)
+    gemini = _asker(sessions, job, llm_provider(), usage)
+    if uses_openrouter():
+        free = _openrouter_asker(sessions, job, usage)
+
+        async def ask(*args, **kwargs):
+            # Jatah model gratis per hari kecil; bila habis, lanjut dengan Gemini
+            try:
+                return await free(*args, **kwargs)
+            except Stop:
+                return await gemini(*args, **kwargs)
+    else:
+        ask = gemini
 
     async def strong(*args, **kwargs):
         # Tanda hidup: tanpa ini langkah yang berjalan lama dianggap ditinggalkan

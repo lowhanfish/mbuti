@@ -171,6 +171,23 @@ class Settings(BaseSettings):
     # llama.cpp, atau vLLM. Data tidak keluar dari komputer atau server sendiri.
     LOCAL_LLM_BASE_URL: str = "http://127.0.0.1:11434/v1"
     LOCAL_LLM_API_KEY: SecretStr = Field(default=SecretStr(""))
+    # OpenRouter (model gratis untuk ruang kerja); kosong = tidak dipakai
+    OPENROUTER_API: SecretStr = Field(default=SecretStr(""))
+    OPENROUTER_TIMEOUT_SECONDS: int = 240
+    # Penyedia model ruang kerja: gemini, openrouter, atau auto (openrouter bila kuncinya ada)
+    WORKSPACE_PROVIDER: str = "auto"
+    # Dicoba berurutan; yang pertama gagal atau sibuk diganti yang berikutnya
+    WORKSPACE_OPENROUTER_MODELS: list[str] = [
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "particle-ai/particle-1:free",
+        "recursive/flint-v1.1:free",
+    ]
+    # Untuk giliran yang membawa gambar (hasil lihat atau cuplikan)
+    WORKSPACE_OPENROUTER_VISION_MODELS: list[str] = [
+        "particle-ai/particle-1:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "google/gemma-4-31b-it:free",
+    ]
     LOCAL_LLM_MODEL: str = "qwen3.5:4b"
     # Model multimodal menerima gambar halaman; matikan bila modelnya hanya teks
     LOCAL_LLM_VISION: bool = True
