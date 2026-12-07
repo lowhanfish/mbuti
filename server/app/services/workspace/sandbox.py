@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import os
 import shutil
+import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -75,6 +76,10 @@ def _environment(root: Path) -> dict[str, str]:
         PATH=DEFAULT_PATH + ":" + ":".join(f"{d}/bin" for d in _tool_dirs()),
         npm_config_cache=str(root / ".npm"),
         CI="1",
+        # Paket yang harus dikompilasi dari sumber memakan puluhan menit: pip menolaknya
+        # dan role memilih paket lain yang sudah jadi
+        PIP_ONLY_BINARY=":all:",
+        PIP_DISABLE_PIP_VERSION_CHECK="1",
     )
     return env
 
@@ -92,6 +97,28 @@ def _argv(root: Path, command: str) -> list[str]:
             "/bin/bash", "-c", command,
         ]  # fmt: skip
     raise SandboxUnavailable(NO_SANDBOX)
+
+
+def _kill_all(pid: int) -> None:
+    """Hentikan perintah beserta seluruh turunannya, termasuk yang pindah kelompok proses."""
+    victims = {pid}
+    with contextlib.suppress(Exception):
+        table = subprocess.run(
+            ["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=10
+        ).stdout
+        pairs = [tuple(map(int, line.split())) for line in table.splitlines() if line.strip()]
+        grew = True
+        while grew:
+            grew = False
+            for child, parent in pairs:
+                if parent in victims and child not in victims:
+                    victims.add(child)
+                    grew = True
+    for victim in victims:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.kill(victim, 9)
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(pid, 9)
 
 
 async def run(root: Path, command: str, timeout: int | None = None) -> Outcome:
@@ -112,9 +139,12 @@ async def run(root: Path, command: str, timeout: int | None = None) -> Outcome:
         timed_out = False
     except TimeoutError:
         # Seluruh kelompok proses dihentikan, termasuk yang dilahirkan perintah itu
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, 9)
-        raw, _ = await process.communicate()
+        _kill_all(process.pid)
+        # Turunan yang lepas dari kelompoknya bisa memegang pipa; jangan menunggunya selamanya
+        try:
+            raw, _ = await asyncio.wait_for(process.communicate(), 5)
+        except TimeoutError:
+            raw = b"(perintah dihentikan karena melewati batas waktu)"
         timed_out = True
     text = raw.decode("utf-8", errors="replace")
     keep = settings.WORKSPACE_OUTPUT_CHARS
