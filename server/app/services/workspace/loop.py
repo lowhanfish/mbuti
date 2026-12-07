@@ -52,6 +52,10 @@ Keadaan ruang kerja:
 - Anda tidak bisa melihat konfigurasi server atau rahasia apa pun, dan tidak perlu.
 - Tindakan read: path berkas; berkas panjang dibaca bertahap. Bila hasilnya berkata masih ada
   lanjutannya, baca lagi dengan start sesuai petunjuk, jangan mengulang dari awal.
+- Tindakan ganti: untuk memperbaiki berkas yang sudah ada TANPA menulis ulang seluruhnya. path =
+  berkas, lama = potongan teks persis yang akan diganti (harus muncul tepat satu kali; sertakan
+  beberapa baris sekitarnya agar unik), baru = teks penggantinya. Pakai ini untuk perbaikan kecil;
+  write hanya untuk berkas baru atau perubahan besar.
 - Tindakan lihat: path berkas gambar (png, jpg, webp) di folder kerja; gambarnya ditunjukkan ke
   Anda pada giliran berikutnya. Untuk video, ambil cuplikan gambarnya dulu lalu lihat.
 - Tindakan gambar: prompt = gambar yang diinginkan (bahasa Inggris paling baik), path = nama
@@ -92,12 +96,14 @@ SCHEMA = {
     "properties": {
         "action": {
             "type": "STRING",
-            "enum": ["write", "run", "read", "lihat", "gambar", "done", "fail"],
+            "enum": ["write", "ganti", "run", "read", "lihat", "gambar", "done", "fail"],
         },
         "path": {"type": "STRING"},
         "start": {"type": "INTEGER"},
         "prompt": {"type": "STRING"},
         "content": {"type": "STRING"},
+        "lama": {"type": "STRING"},
+        "baru": {"type": "STRING"},
         "command": {"type": "STRING"},
         "answer": {"type": "STRING"},
         "reason": {"type": "STRING"},
@@ -251,6 +257,21 @@ async def _act(root: Path, answer: dict, state: "_State", draw: Draw | None) -> 
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         return f"menulis {path} ({len(content)} huruf)"
+    if action == "ganti":
+        try:
+            target = folder.inside(root, path)
+        except folder.OutsideFolder:
+            return f"DITOLAK: jalur {path!r} di luar folder kerja."
+        old, new = str(answer.get("lama") or ""), str(answer.get("baru") or "")
+        if not target.is_file():
+            return f"DITOLAK: {path} tidak ada; buat dengan write."
+        text = target.read_text(encoding="utf-8")
+        found = text.count(old) if old else 0
+        if found != 1:
+            why = "kosong" if not old else f"muncul {found} kali" if found else "tidak ditemukan"
+            return f"DITOLAK: potongan lama {why} di {path}; sertakan teks persis dan unik."
+        target.write_text(text.replace(old, new, 1), encoding="utf-8")
+        return f"mengganti satu bagian di {path} ({len(old)} huruf jadi {len(new)})"
     if action == "run":
         command = str(answer.get("command") or "").strip()
         if not command:
@@ -380,7 +401,7 @@ async def work(
             _remember(history, root, step, f"- {note}")
             warning = (
                 f"Isi {answer.get('path')} SUDAH tertera pada riwayat di atas. Tindakan berikutnya "
-                "harus write atau run, bukan read."
+                "harus ganti, write, atau run, bukan read."
             )
             continue
         try:

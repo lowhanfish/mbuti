@@ -146,3 +146,18 @@ def test_repeated_reads_keep_only_the_latest_full_and_gate_only_what_is_visible(
     assert loop._visible(history, {"path": "a.md"})
     assert not loop._visible(history, {"path": "a.md", "start": 4000})
     assert not loop._visible(history, {"path": "b.md"})
+
+
+async def test_ganti_patches_one_unique_piece_without_rewriting(root):
+    ask = scripted(
+        {"action": "write", "path": "a.txt", "content": "satu\ndua\ntiga"},
+        {"action": "ganti", "path": "a.txt", "lama": "dua", "baru": "DUA"},
+        {"action": "ganti", "path": "a.txt", "lama": "empat", "baru": "x"},
+        {"action": "read", "path": "a.txt"},
+        {"action": "fail", "reason": "cukup"},
+        {"action": "fail", "reason": "cukup"},
+    )
+    await loop.work(root, "Tambal", ask)
+    assert "mengganti satu bagian" in ask.seen[2]
+    assert "tidak ditemukan" in ask.seen[3]
+    assert (root / "a.txt").read_text() == "satu\nDUA\ntiga"

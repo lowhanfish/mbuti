@@ -13,7 +13,12 @@ Satu halaman HTML berisi seluruh video. Halaman itu menyediakan dua hal, dan han
 ## Langkah kerja
 
 1. **Pasang alat sekali saja** (hanya bila folder `tools/` belum ada): `bash skill/video-html/setup.sh`. Perintah ini memasang Playwright, Chromium, dan FFmpeg ke folder `tools/` dan butuh beberapa menit.
-2. **Mulai dari contoh**: baca `skill/video-html/contoh-adegan.html`. Salin ke `video/index.html` lalu ubah. Contoh itu sudah memuat karakter kertas berlapis, latar paralaks, kartu teks yang memantul, dan peralihan sapuan kertas.
+2. **Mulai dari contoh**: untuk video bertokoh atau kartun (kasus biasa) WAJIB baca `skill/video-kartun/SKILL.md`
+   lalu salin `skill/video-kartun/contoh-panggung.html` ke `video/index.html` dan ubah isinya. Halaman itu
+   memuat `rig.js` (tokoh bersendi) dan latar hidup lewat `<script src="../skill/video-kartun/rig.js">`;
+   JANGAN menggambar tokoh sendiri dari kotak. Antar adegan pakai `skill/peralihan-kreatif/peralihan.js`
+   (`Peralihan.pasang`), baca `skill/peralihan-kreatif/SKILL.md`. Bila tanpa tokoh, boleh dari
+   `skill/video-html/contoh-adegan.html` (karakter kertas berlapis, latar paralaks, kartu memantul).
 3. **Periksa dengan gambar diam dulu** (cepat): `node skill/video-html/render.js stills video/index.html stills 1 4 7 10`. Lalu lihat tiap gambar `stills/t*.jpg` dengan tindakan `lihat`. Perbaiki sampai karakter, teks, dan tata letaknya benar.
 4. **Render video**: `node skill/video-html/render.js video video/index.html hasil/final.mp4` (tambahkan berkas suara di akhir bila ada, mis. `masukan/suara.mp3`). Merender 30 detik memakan beberapa menit.
 5. **Periksa hasil akhir (WAJIB sebelum selesai)**: `node skill/video-html/cek.js hasil/final.mp4`.
@@ -21,7 +26,8 @@ Satu halaman HTML berisi seluruh video. Halaman itu menyediakan dua hal, dan han
    warna, biasanya lembar peralihan yang tidak bergeser keluar atau adegan yang belum tampil).
    Bila ada yang KOSONG: lihat cuplikannya (`stills/cek-<detik>.jpg`), perbaiki halaman, render
    ulang, dan periksa lagi sampai LOLOS. Sesudah LOLOS, lihat juga 3 sampai 4 cuplikan itu dengan
-   tindakan `lihat` untuk memastikan tokoh dan teks tiap adegan benar. Jangan menyatakan selesai
+   tindakan `lihat` untuk memastikan tokoh dan teks tiap adegan benar. Perbaiki dengan tindakan `ganti`
+   (tambal bagian yang rusak saja), jangan menulis ulang seluruh halaman. Jangan menyatakan selesai
    sebelum cek.js LOLOS. Program juga memeriksa hal yang sama dan akan menolak video yang kosong.
    cek.js juga memberi LAPORAN GERAK: bagian video yang nyaris diam lebih dari 1,5 detik. Ini hanya
    laporan (tidak menggagalkan); bila diam itu tidak disengaja, beri gerak lalu render ulang.
