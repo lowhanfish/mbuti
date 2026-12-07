@@ -171,10 +171,13 @@ const Properti = (() => {
         const txt = el('text', { x: 82, y: 32, 'text-anchor': 'middle', fill: '#fff', 'font-size': 22, 'font-weight': 700, 'font-family': 'Fredoka, sans-serif' }, btn);
         txt.textContent = opsi.tombol || 'LAPOR';
       } else {
+        const labelTombol = opsi.tombol || 'KLIK';
+        const wBtn = Math.min(168, Math.max(128, labelTombol.length * 16 + 34));
+        const fsBtn = labelTombol.length > 7 ? 19 : 25;
         pulsa = el('g', { transform: 'translate(120,190)' }, g);
-        el('rect', { x: -64, y: -32, width: 128, height: 64, rx: 32, fill: '#4fb984' }, pulsa);
-        const txt = el('text', { x: 0, y: 9, 'text-anchor': 'middle', fill: '#fff', 'font-size': 26, 'font-weight': 700, 'font-family': 'Fredoka, sans-serif' }, pulsa);
-        txt.textContent = opsi.tombol || 'KLIK';
+        el('rect', { x: -wBtn / 2, y: -32, width: wBtn, height: 64, rx: 32, fill: '#4fb984' }, pulsa);
+        const txt = el('text', { x: 0, y: 8, 'text-anchor': 'middle', fill: '#fff', 'font-size': fsBtn, 'font-weight': 700, 'font-family': 'Fredoka, sans-serif' }, pulsa);
+        txt.textContent = labelTombol;
         for (let i = 0; i < 3; i++) {
           el('circle', { cx: 230, cy: 132 + i * 56, r: 16, fill: '#4fb984' }, g);
           el('path', { d: `M223 ${132 + i * 56} l5 5 l10 -11`, stroke: '#fff', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, g);

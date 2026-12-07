@@ -162,16 +162,54 @@ def _add_sfx(buf: list[float], t0: float, jenis: str, volume: float) -> None:
             buf[i0 + i] += sig * env * volume
 
 
-def main() -> int:
-    if len(sys.argv) < 2:
-        print("Pemakaian: python3 skill/suara-subtitle/audio.py video/audio.json", file=sys.stderr)
-        return 2
+def _auto_sfx(transkrip_path: Path | None, durasi: float) -> list[dict]:
+    sfx = [{"t": 0.15, "jenis": "pop", "volume": 0.4}]
+    if transkrip_path and transkrip_path.is_file():
+        data = json.loads(transkrip_path.read_text(encoding="utf-8"))
+        jenis_list = ["whoosh", "pop", "swoosh", "ding", "kertas", "boing"]
+        last_t = 0.15
+        idx = 0
+        for kal in data.get("kalimat") or []:
+            t_kal = float(kal.get("mulai") or 0)
+            if t_kal - last_t >= 7.0 and t_kal < durasi - 3.5:
+                sfx.append({"t": round(t_kal, 2), "jenis": jenis_list[idx % len(jenis_list)], "volume": 0.42})
+                last_t = t_kal
+                idx += 1
+    sfx.append({"t": round(max(0.5, durasi - 2.5), 2), "jenis": "ding", "volume": 0.45})
+    return sfx
 
+
+def _parse_args(argv: list[str], root: Path) -> dict | None:
+    if not argv:
+        return None
+    if not argv[0].startswith("--"):
+        cfg_path = Path(argv[0])
+        if not cfg_path.is_absolute():
+            cfg_path = root / cfg_path
+        return json.loads(cfg_path.read_text(encoding="utf-8"))
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Campur narasi, backsound, dan SFX.")
+    parser.add_argument("--narasi", default=None)
+    parser.add_argument("--keluaran", "--output", dest="keluaran", default="video/audio-mix.m4a")
+    parser.add_argument("--transkrip", default=None)
+    parser.add_argument("--backsound", default="ceria")
+    parser.add_argument("--volume-backsound", dest="volume_backsound", type=float, default=0.14)
+    parser.add_argument("--durasi", type=float, default=0.0)
+    ns = parser.parse_args(argv)
+    return vars(ns)
+
+
+def main() -> int:
     root = _root_dir()
-    cfg_path = Path(sys.argv[1])
-    if not cfg_path.is_absolute():
-        cfg_path = root / cfg_path
-    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    cfg = _parse_args(sys.argv[1:], root)
+    if cfg is None:
+        print(
+            "Pemakaian: python3 skill/suara-subtitle/audio.py video/audio.json\n"
+            "  atau: python3 skill/suara-subtitle/audio.py --narasi masukan/narasi.mp3 --output video/audio-mix.m4a --transkrip video/transkrip.json",
+            file=sys.stderr,
+        )
+        return 2
 
     ffmpeg = _find_ffmpeg(root)
     narasi = cfg.get("narasi")
@@ -187,6 +225,17 @@ def main() -> int:
         print("Durasi audio tidak ditentukan.", file=sys.stderr)
         return 1
 
+    transkrip = cfg.get("transkrip")
+    if transkrip:
+        transkrip_path = (root / transkrip) if not Path(transkrip).is_absolute() else Path(transkrip)
+    else:
+        default_t = root / "video" / "transkrip.json"
+        transkrip_path = default_t if default_t.is_file() else None
+
+    sfx_list = list(cfg.get("sfx") or [])
+    if not sfx_list:
+        sfx_list = _auto_sfx(transkrip_path, durasi)
+
     buf = [0.0] * int(math.ceil(durasi * SR))
     _synth_backsound(
         buf,
@@ -194,7 +243,7 @@ def main() -> int:
         str(cfg.get("backsound") or "ceria"),
         float(cfg.get("volume_backsound") if cfg.get("volume_backsound") is not None else 0.14),
     )
-    for item in cfg.get("sfx") or []:
+    for item in sfx_list:
         _add_sfx(
             buf,
             float(item.get("t", 0)),
@@ -211,7 +260,8 @@ def main() -> int:
         w.setframerate(SR)
         w.writeframes(pcm.tobytes())
 
-    out_path = Path(cfg.get("keluaran") or "video/audio-mix.m4a")
+    out_val = cfg.get("keluaran") or cfg.get("output") or "video/audio-mix.m4a"
+    out_path = Path(out_val)
     if not out_path.is_absolute():
         out_path = root / out_path
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -235,7 +285,7 @@ def main() -> int:
         return 1
 
     rel_out = out_path.relative_to(root) if out_path.is_relative_to(root) else out_path
-    print(f"Audio siap: {rel_out} ({durasi:.2f} detik, backsound={cfg.get('backsound') or 'ceria'}, sfx={len(cfg.get('sfx') or [])})")
+    print(f"Audio siap: {rel_out} ({durasi:.2f} detik, backsound={cfg.get('backsound') or 'ceria'}, sfx={len(sfx_list)})")
     return 0
 
 

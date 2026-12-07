@@ -17,9 +17,7 @@ Skill ini lintas gaya: bisa dipakai bersama gaya papercut (`video-kartun`), retr
    ```bash
    tools/whisper-venv/bin/python skill/suara-subtitle/transkrip.py masukan/narasi.mp3 video/transkrip.json
    ```
-   Perintah ini menghasilkan `video/transkrip.json` dan `video/transkrip.js` (`window.TRANSKRIP`), lalu mencetak durasi tepat dan jadwal kalimat `[mulai-selesai] teks`. Gunakan jadwal itu untuk:
-   - Menetapkan `window.TOTAL = window.TRANSKRIP.durasi` (atau angka durasi dari keluaran).
-   - Menentukan detik tepat setiap adegan dan kemunculan logo/item yang disebut pembicara.
+   Perintah ini menghasilkan `video/transkrip.json` dan `video/transkrip.js` (`window.TRANSKRIP`), lalu mencetak durasi tepat, jadwal kalimat `[mulai-selesai] teks`, serta **Saran pembagian panggung**. Gunakan keluaran itu langsung untuk menentukan `window.TOTAL = window.TRANSKRIP.durasi`, jumlah panggung, batas waktu `Peralihan.rangkai`, dan detik kemunculan logo/item. **JANGAN** memanggil `read video/transkrip.json` (berkas terlalu panjang; cukup muat `transkrip.js` lewat `<script>`).
 3. **Pasang subtitle kata menyala di `video/index.html`**:
    ```html
    <script src="transkrip.js"></script>
@@ -31,10 +29,18 @@ Skill ini lintas gaya: bisa dipakai bersama gaya papercut (`video-kartun`), retr
    sub.tampil(t);
    ```
    Pastikan elemen adegan/tokoh tidak menutupi area `y: 1480..1760` agar subtitle terbaca jelas.
-4. **Siapkan `video/audio.json` untuk backsound + SFX**, lalu campur dengan narasi:
+4. **Campur backsound + SFX dengan narasi** (`audio.py`):
+   Pilihan `backsound`: `'ceria'`, `'santai'`, `'retro'`, `'korporat'`, `'tidak'`.
+   Pilihan `sfx` `jenis`: `'whoosh'`, `'swoosh'`, `'pop'`, `'ding'`, `'klik'`, `'boing'`, `'kilat'`, `'kertas'`.
+   Cara paling ringkas (SFX otomatis mengikuti jeda kalimat di `transkrip.json`):
+   ```bash
+   python3 skill/suara-subtitle/audio.py --narasi masukan/narasi.mp3 --output video/audio-mix.m4a --transkrip video/transkrip.json --backsound ceria
+   ```
+   Atau tulis `video/audio.json` dengan daftar `sfx` khusus lalu jalankan `python3 skill/suara-subtitle/audio.py video/audio.json`:
    ```json
    {
      "narasi": "masukan/narasi.mp3",
+     "transkrip": "video/transkrip.json",
      "backsound": "ceria",
      "volume_backsound": 0.14,
      "sfx": [
@@ -43,12 +49,6 @@ Skill ini lintas gaya: bisa dipakai bersama gaya papercut (`video-kartun`), retr
      ],
      "keluaran": "video/audio-mix.m4a"
    }
-   ```
-   Pilihan `backsound`: `'ceria'`, `'santai'`, `'retro'`, `'korporat'`, `'tidak'`.
-   Pilihan `sfx` `jenis`: `'whoosh'`, `'swoosh'`, `'pop'`, `'ding'`, `'klik'`, `'boing'`, `'kilat'`, `'kertas'`.
-   Jalankan:
-   ```bash
-   python3 skill/suara-subtitle/audio.py video/audio.json
    ```
 5. **Render video dengan audio campuran**:
    - Video singkat: `node skill/video-html/render.js video video/index.html hasil/final.mp4 video/audio-mix.m4a`

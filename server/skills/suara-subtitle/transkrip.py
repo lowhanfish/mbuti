@@ -125,6 +125,31 @@ def main() -> int:
     print(f"Durasi: {durasi:.2f} detik | Jumlah kata: {len(kata)} | Keluaran: {rel_json} & {rel_js}")
     for k in kalimat:
         print(f"[{k['mulai']:05.2f}-{k['selesai']:05.2f}] {k['teks']}")
+
+    # Saran pembagian panggung ~10-14 detik agar sinkron dengan kalimat narasi
+    blok = []
+    mulai_b = 0.0
+    teks_b = []
+    for k in kalimat:
+        teks_b.append(k["teks"])
+        if k["selesai"] - mulai_b >= 10.0:
+            blok.append((mulai_b, k["selesai"], " ".join(teks_b)))
+            mulai_b = k["selesai"]
+            teks_b = []
+    if teks_b:
+        if blok and durasi - mulai_b < 5.0:
+            m0, _, t0 = blok[-1]
+            blok[-1] = (m0, durasi, t0 + " " + " ".join(teks_b))
+        else:
+            blok.append((mulai_b, durasi, " ".join(teks_b)))
+    elif blok:
+        m0, _, t0 = blok[-1]
+        blok[-1] = (m0, durasi, t0)
+    if blok:
+        print("\nSaran pembagian panggung (~10-14 detik):")
+        for idx, (a, b, ringkas) in enumerate(blok, 1):
+            cuplik = ringkas if len(ringkas) <= 95 else ringkas[:92] + "..."
+            print(f"P{idx} [{a:.2f}-{b:.2f}]: {cuplik}")
     return 0
 
 

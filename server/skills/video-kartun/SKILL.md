@@ -119,9 +119,11 @@ Jenis `Properti.buat(jenis, induk, o)` (semuanya punya bayangan papercut dan fun
 | `'lencana'` | Pita stempel miring penekanan | `teks`, `warna`, `gerak(t, { masuk: 0..1 })` |
 
 Tambahan merek, watermark, dan bingkai di `properti.js`:
-- `Properti.logo('claude', $('prop'), { skala: 1 })` + `.gerak(t, { masuk: seg(t, a, b) })`: kartu logo papercut siap pakai (`claude`, `anthropic`, `opus`, `sonnet`, `codex`, `openai`, `antigravity`, `gemini`, `whatsapp`, `facebook`, `nintendo`, `hermes`, `github`, atau nama merek apa pun).
+- `Properti.logo('claude', $('prop'), { skala: 1 })` + `.gerak(t, { masuk: seg(t, a, b) })`: kartu logo papercut ramping (`260×110px`) siap pakai (`claude`, `anthropic`, `opus`, `sonnet`, `codex`, `openai`, `antigravity`, `gemini`, `whatsapp`, `facebook`, `nintendo`, `hermes`, `github`, atau nama merek apa pun).
 - `Properti.watermark($('kamera'), '../masukan/logo.jpg', { posisi: 'kanan-atas', opasitas: 0.65 })`: menempelkan logo unggahan sebagai watermark transparan di pojok layar.
 - `Properti.bingkai($('kamera'), 'papercut')`: bingkai efek layar penuh (`'papercut'`, `'vignette'`, `'retro'`, `'kilau'`).
+
+**Peringatan tata letak:** Lebar properti `'aplikasi'` adalah `520px`, jadi jangan menaruh dua `'aplikasi'` berdampingan di satu layar (akan bertabrakan). Untuk menampilkan beberapa logo merek/item, WAJIB pakai `Properti.logo(...)` (`260×110px`).
 
 ## Jebakan yang sering terjadi
 

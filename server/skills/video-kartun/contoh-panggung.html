@@ -11,11 +11,12 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#222}
   filter:drop-shadow(0 10px 0 rgba(0,0,0,.16));text-align:center}
 </style></head><body>
 <div id="kamera">
-  <!-- PANGGUNG 1: kantor daerah, tokoh melambai, gedung kantor & lencana -->
+  <!-- PANGGUNG 1: kantor daerah, tokoh melambai, gedung kantor, logo & lencana -->
   <div class="panggung" id="p1">
     <div class="abs" id="bg1"></div>
     <div class="abs" id="prop1" style="left:500px;top:980px"></div>
-    <div class="abs" id="lencana1" style="left:110px;top:560px"></div>
+    <div class="abs" id="lencana1" style="left:90px;top:540px"></div>
+    <div class="abs" id="logo1" style="left:660px;top:540px"></div>
     <div class="kartu" id="judul1" style="left:110px;top:240px;width:860px;padding:42px 34px;font-size:80px;line-height:1.1">Halo! Kami<br><span style="font-size:52px;color:#237c80">asisten kantor daerah</span></div>
     <div class="abs" id="host1"></div>
   </div>
@@ -30,6 +31,9 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#222}
     <div class="abs" id="meja2" style="left:520px;top:1210px"></div>
   </div>
 </div>
+<!-- Bila ada audio narasi, aktifkan transkrip.js di bawah: -->
+<!-- <script src="transkrip.js"></script> -->
+<script src="../skill/suara-subtitle/subtitle.js"></script>
 <script src="../skill/video-kartun/rig.js"></script>
 <script src="../skill/video-kartun/properti.js"></script>
 <script src="../skill/peralihan-kreatif/peralihan.js"></script>
@@ -44,6 +48,7 @@ const seg = (t, a, b) => clamp((t - a) / (b - a));
 const latar1 = Properti.latar($('bg1'), { langit: ['#bfdde3', '#f6efdd'], bukit: ['#8dd3c3', '#6cc0ad', '#4ea894'], awan: true, matahari: true });
 const kantor1 = Properti.buat('kantor', $('prop1'), { skala: 1.05 });
 const lencana1 = Properti.buat('lencana', $('lencana1'), { teks: 'CERDAS', warna: '#237c80' });
+const logo1 = Properti.logo('claude', $('logo1'), { skala: 1.0 });
 
 const latar2 = Properti.latar($('bg2'), { langit: ['#f3b79c', '#fae0bc'], bukit: ['#e29470', '#ce7c58', '#b76745'], awan: true });
 const dok2 = Properti.buat('dokumen', $('dok2'), { skala: 0.95 });
@@ -58,26 +63,29 @@ budi.el.style.cssText += ';position:absolute;left:620px;top:1020px';
 const sari = Rig.buat($('host2'), { baju: '#237c80', rambut: '#5a3a2a', skala: 0.95, seed: 0.7 });
 sari.el.style.cssText += ';position:absolute;left:130px;top:1040px';
 
+const bingkai = Properti.bingkai($('kamera'), 'papercut');
+// Jika ada logo watermark di masukan/: Properti.watermark($('kamera'), '../masukan/logo.jpg', { posisi: 'kanan-atas', opasitas: 0.65 });
+const sub = window.TRANSKRIP && window.Subtitle ? Subtitle.buat($('kamera'), window.TRANSKRIP.kata, { y: 1520, maksKata: 5 }) : null;
+
 function seek(t) {
-  // Pakai Peralihan.rangkai untuk menyambung semua panggung agar tidak saling menimpa
   Peralihan.rangkai(t, [
     { el: $('p1'), sampai: 4 },
     { el: $('p2'), sampai: 8, efek: 'iris', durasi: 0.7, opsi: { x: 540, y: 960 } },
   ]);
 
-  // Latar & properti bergerak hidup di setiap panggung
-  latar1.gerak(t); kantor1.gerak(t); lencana1.gerak(t, { masuk: seg(t, 0.5, 1.1) });
+  latar1.gerak(t); kantor1.gerak(t); lencana1.gerak(t, { masuk: seg(t, 0.5, 1.1) }); logo1.gerak(t, { masuk: seg(t, 0.7, 1.3) });
   latar2.gerak(t); dok2.gerak(t, { progress: seg(t, 4.5, 6.2) }); app2.gerak(t);
   lencana2.gerak(t, { masuk: seg(t, 4.6, 5.2) }); meja2.gerak(t);
 
-  // Judul memantul masuk
   $('judul1').style.transform = `translateY(${(1 - back(seg(t, 0.2, 0.9))) * -400}px) rotate(${-2 + Math.sin(t * 2) * 0.6}deg)`;
   $('judul2').style.transform = `translateY(${(1 - back(seg(t, 4.3, 5.0))) * -400}px) rotate(${2 + Math.sin(t * 2) * 0.6}deg)`;
 
-  // Tokoh bergerak
   rani.pose(t, { lambai: ease(seg(t, 0.6, 1.0)) * (1 - seg(t, 2.4, 2.8)), tunjuk: seg(t, 2.8, 3.2), bicara: t > 1 && t < 3.6 ? 1 : 0 });
   sari.pose(t, { jalan: 1 - seg(t, 5.8, 6.2), x: (1 - ease(seg(t, 4.4, 6.0))) * -600, bicara: t > 6.4 ? 1 : 0 });
   budi.pose(t, { ekspresi: t < 6 ? 'kaget' : 'senang', hadap: -1, tunjuk: seg(t, 6.4, 6.8) });
+
+  bingkai.gerak(t);
+  if (sub) sub.tampil(t);
 }
 window.seek = seek;
 seek(0);

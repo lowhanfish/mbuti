@@ -22,6 +22,14 @@ Baca berkas skill dengan tindakan `read` (jangan memakai `run python3`).
    - **Gaya papercut / kartun bertokoh**: baca `skill/video-kartun/SKILL.md` dan `skill/peralihan-kreatif/SKILL.md`, lalu salin `skill/video-kartun/contoh-panggung.html` ke `video/index.html` dan **langsung ubah isinya** sesuai tugas (pertahankan `rig.js`, `properti.js`, `peralihan.js`, `window.TOTAL`, dan `window.seek`; untuk ≥3 adegan pakai `Peralihan.rangkai(t, [...])`, dan setiap panggung wajib punya `Properti.latar` serta 1–2 properti/logo).
    - **Gaya lain (retro, 3D, tipografi/motion graphic tanpa tokoh)**: ikuti skill gaya yang tersedia atau mulai dari `skill/video-html/contoh-adegan.html` + `skill/peralihan-kreatif/peralihan.js`, dengan tetap menjaga `window.TOTAL`, `window.seek(t)`, dan ukuran 1080×1920.
    - **JANGAN** mengarang nama berkas skrip yang tidak ada (seperti `engine.js`).
+
+### Daftar Periksa Sebelum Render (`video/index.html`)
+1. **Narasi & subtitle:** bila ada narasi, sudah menjalankan `transkrip.py`, mengaktifkan `<script src="transkrip.js">` + `subtitle.js` + `Subtitle.buat(...)`, dan menyinkronkan batas waktu `Peralihan.rangkai` mengikuti **Saran pembagian panggung** dari transkrip (6–8 panggung untuk 80–90 detik).
+2. **Logo merek/item:** bila diminta menampilkan logo item yang disebut, pakai `Properti.logo(...)` tepat di panggung saat merek itu disebut (jangan menumpuk dua `'aplikasi'` 520px).
+3. **Backsound & SFX:** bila diminta backsound ceria atau efek suara transisi, jalankan `audio.py` dengan `--transkrip video/transkrip.json` (atau daftar `sfx`) lalu pakai `video/audio-mix.m4a`.
+4. **Watermark & bingkai:** bila diminta watermark dan frame efek, pakai `Properti.watermark(..., { opasitas: 0.65 })` dan `Properti.bingkai(...)`.
+5. **Penutup:** pastikan layar akhir menampilkan teks/URL penutup yang diminta dan tidak bertabrakan dengan subtitle (`y: 1520`).
+
 4. **Periksa dengan gambar diam dulu** (cepat): `node skill/video-html/render.js stills video/index.html stills 1 15 35 60`. Selalu kerjakan dan render `video/index.html` (jangan merender berkas `index.html` lain di luar `video/`). Lalu lihat tiap gambar `stills/t*.jpg` dengan tindakan `lihat`.
 5. **Render video**:
    - Video singkat (≤ 45 detik): `node skill/video-html/render.js video video/index.html hasil/final.mp4 [video/audio-mix.m4a]`
