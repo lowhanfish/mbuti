@@ -23,7 +23,13 @@ from collections.abc import Sequence
 import httpx
 
 from app.core.config import settings
-from app.services.llm.generation import Generation, ModelFailed, ModelUnavailable, WebResult
+from app.services.llm.generation import (
+    Generation,
+    ModelFailed,
+    ModelUnavailable,
+    WebResult,
+    lowercase_types,
+)
 
 THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 
@@ -90,7 +96,7 @@ class LocalLlm:
         instruction = (
             f"{system}\n\nJawab HANYA dengan satu objek JSON yang sesuai skema berikut, "
             "tanpa teks lain:\n"
-            f"{json.dumps(schema, ensure_ascii=False)}"
+            f"{json.dumps(lowercase_types(schema), ensure_ascii=False)}"
         )
         content: object = user
         if images:
@@ -121,7 +127,7 @@ class LocalLlm:
                 **payload,
                 "response_format": {
                     "type": "json_schema",
-                    "json_schema": {"name": "hasil", "schema": schema},
+                    "json_schema": {"name": "hasil", "schema": lowercase_types(schema)},
                 },
             },
         )

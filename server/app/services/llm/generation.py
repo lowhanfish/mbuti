@@ -472,3 +472,15 @@ def get_llm_provider() -> LlmProvider:
 
         return LocalLlm()
     return GeminiLlm()
+
+
+def lowercase_types(value):
+    """Skema gaya Gemini memakai STRING/OBJECT; model lain mengenal string/object."""
+    if isinstance(value, dict):
+        return {
+            k: (v.lower() if k == "type" and isinstance(v, str) else lowercase_types(v))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [lowercase_types(v) for v in value]
+    return value

@@ -13,22 +13,16 @@ from collections.abc import Sequence
 import httpx
 
 from app.core.config import settings
-from app.services.llm.generation import Generation, ModelFailed, ModelUnavailable, WebResult
+from app.services.llm.generation import (
+    Generation,
+    ModelFailed,
+    ModelUnavailable,
+    WebResult,
+    lowercase_types,
+)
 from app.services.llm.local import read_json_object
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
-
-
-def _lowercase_types(value):
-    """Skema gaya Gemini memakai STRING/OBJECT; model lain mengenal string/object."""
-    if isinstance(value, dict):
-        return {
-            k: (v.lower() if k == "type" and isinstance(v, str) else _lowercase_types(v))
-            for k, v in value.items()
-        }
-    if isinstance(value, list):
-        return [_lowercase_types(v) for v in value]
-    return value
 
 
 class OpenRouterLlm:
@@ -54,7 +48,7 @@ class OpenRouterLlm:
         instruction = (
             f"{system}\n\nJawab HANYA dengan satu objek JSON yang sesuai skema berikut, "
             "tanpa teks lain:\n"
-            f"{json.dumps(_lowercase_types(schema), ensure_ascii=False)}"
+            f"{json.dumps(lowercase_types(schema), ensure_ascii=False)}"
         )
         content: object = user
         if images:

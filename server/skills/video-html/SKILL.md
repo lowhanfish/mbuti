@@ -16,9 +16,18 @@ Satu halaman HTML berisi seluruh video. Halaman itu menyediakan dua hal, dan han
 2. **Mulai dari contoh**: baca `skill/video-html/contoh-adegan.html`. Salin ke `video/index.html` lalu ubah. Contoh itu sudah memuat karakter kertas berlapis, latar paralaks, kartu teks yang memantul, dan peralihan sapuan kertas.
 3. **Periksa dengan gambar diam dulu** (cepat): `node skill/video-html/render.js stills video/index.html stills 1 4 7 10`. Lalu lihat tiap gambar `stills/t*.jpg` dengan tindakan `lihat`. Perbaiki sampai karakter, teks, dan tata letaknya benar.
 4. **Render video**: `node skill/video-html/render.js video video/index.html hasil/final.mp4` (tambahkan berkas suara di akhir bila ada, mis. `masukan/suara.mp3`). Merender 30 detik memakan beberapa menit.
-5. **Periksa hasil akhir**: ambil beberapa gambar dari video (mis. dengan `stills` pada detik berbeda) dan pastikan setiap adegan tampak benar sebelum menyatakan selesai.
+5. **Periksa hasil akhir (WAJIB sebelum selesai)**: `node skill/video-html/cek.js hasil/final.mp4`.
+   Skrip ini mengambil 10 cuplikan tersebar merata dari MP4 dan menandai yang KOSONG (hampir satu
+   warna, biasanya lembar peralihan yang tidak bergeser keluar atau adegan yang belum tampil).
+   Bila ada yang KOSONG: lihat cuplikannya (`stills/cek-<detik>.jpg`), perbaiki halaman, render
+   ulang, dan periksa lagi sampai LOLOS. Sesudah LOLOS, lihat juga 3 sampai 4 cuplikan itu dengan
+   tindakan `lihat` untuk memastikan tokoh dan teks tiap adegan benar. Jangan menyatakan selesai
+   sebelum cek.js LOLOS. Program juga memeriksa hal yang sama dan akan menolak video yang kosong.
 
 Ukuran halaman tetap 1080x1920 (vertikal). Durasi 30 detik berarti `TOTAL = 30`.
+
+Baca juga `skill/animasi-dasar/SKILL.md` (12 prinsip animasi, durasi, dan easing) sebelum
+menata gerak dan peralihan; di situ ada panduan agar gerak tidak kaku.
 
 ## Resep gaya papercut
 
@@ -36,4 +45,5 @@ Ukuran halaman tetap 1080x1920 (vertikal). Durasi 30 detik berarti `TOTAL = 30`.
 - Font dari internet boleh (Google Fonts) karena perender menunggu `document.fonts.ready`.
 - Bila suara diunggah, atur waktu adegan mengikuti durasi dan jeda suaranya. Tanpa suara, buat video tanpa audio.
 - Hapus draf lama dari `hasil/`; sisakan satu berkas akhir `final.mp4`.
-- Jangan menyatakan selesai sebelum melihat gambar dari video akhir dan memastikan karakter benar-benar tampak.
+- Peralihan harus selesai: lembar yang menyapu masuk HARUS bergeser keluar lagi (atau adegan baru
+  tampil di atasnya) sebelum adegan berikutnya mulai. Jangan biarkan lembar peralihan menutup layar.

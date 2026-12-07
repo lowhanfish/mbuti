@@ -53,7 +53,7 @@ async def test_role_writes_runs_checks_and_hands_over_the_result(root):
     assert result.ok and [p.name for p in result.files] == ["a.txt"] and result.steps == 4
     # Hasil perintah dan isi berkas kembali ke model pada giliran berikutnya
     assert "kode 0" in ask.seen[2] and "buat.py" in ask.seen[2]
-    assert "isi hasil/a.txt: jadi" in ask.seen[3]
+    assert "(selesai): jadi" in ask.seen[3]
 
 
 async def test_done_without_a_result_file_is_refused_and_paths_outside_are_rejected(root):

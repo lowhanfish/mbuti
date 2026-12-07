@@ -4,6 +4,8 @@ baca berkas, selesai), program menjalankannya di dalam pembatas dan menunjukkan 
 Berkas hasil dikumpulkan dari folder `hasil/`; pemanggil yang menyimpannya ke tugas.
 """
 
+import asyncio
+import contextlib
 import io
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -28,10 +30,12 @@ CHECK_FIRST = (
 MAX_STEPS = 40
 MAX_REJECTIONS = 2
 MAX_FILE_WRITE = 400_000
-READ_LIMIT = 4000
+READ_LIMIT = 12000
+OLD_READ = 300  # isi baca lama diringkas di riwayat agar prompt tidak membengkak
 HISTORY_LINES = 14
 LINE_LIMIT = 700
 MAX_SAME = 3
+MAX_BLANK_REJECTIONS = 3
 
 SYSTEM = """Anda adalah role AI yang bekerja di ruang kerja kode milik Anda sendiri, seperti
 pengembang yang mengerjakan tugas lewat terminal. Anda menulis kode, memasang paket, menjalankan,
@@ -47,6 +51,8 @@ Keadaan ruang kerja:
 - skill/ berisi skill: petunjuk kerja, skrip, dan contoh untuk jenis tugas tertentu (mis. video).
   Bila tugas cocok dengan sebuah skill, BACA SKILL.md-nya dulu lalu ikuti langkahnya.
 - Anda tidak bisa melihat konfigurasi server atau rahasia apa pun, dan tidak perlu.
+- Tindakan read: path berkas; berkas panjang dibaca bertahap. Bila hasilnya berkata masih ada
+  lanjutannya, baca lagi dengan start sesuai petunjuk, jangan mengulang dari awal.
 - Tindakan lihat: path berkas gambar (png, jpg, webp) di folder kerja; gambarnya ditunjukkan ke
   Anda pada giliran berikutnya. Untuk video, ambil cuplikan gambarnya dulu lalu lihat.
 - Tindakan gambar: prompt = gambar yang diinginkan (bahasa Inggris paling baik), path = nama
@@ -88,6 +94,7 @@ SCHEMA = {
             "enum": ["write", "run", "read", "lihat", "gambar", "done", "fail"],
         },
         "path": {"type": "STRING"},
+        "start": {"type": "INTEGER"},
         "prompt": {"type": "STRING"},
         "content": {"type": "STRING"},
         "command": {"type": "STRING"},
@@ -118,6 +125,16 @@ def _clip(text: str, limit: int = LINE_LIMIT) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
+def _compact(lines: list[str]) -> list[str]:
+    """Hasil membaca berkas yang bukan dua terbaru diringkas; isinya sudah pernah dilihat."""
+    reads = [i for i, line in enumerate(lines) if line.startswith("- isi ")]
+    old = set(reads[:-2])
+    return [
+        f"{line[:OLD_READ]}... (isi sudah dibaca; baca lagi hanya bila perlu)" if i in old else line
+        for i, line in enumerate(lines)
+    ]
+
+
 def _prompt(instruction: str, root: Path, history: list[str], warning: str) -> str:
     files = folder.tree(root)
     lines = [
@@ -132,7 +149,7 @@ def _prompt(instruction: str, root: Path, history: list[str], warning: str) -> s
             else []
         ),
         "Yang sudah Anda lakukan (lama ke baru):",
-        *(history[-HISTORY_LINES:] or ["(belum ada)"]),
+        *(_compact(history[-HISTORY_LINES:]) or ["(belum ada)"]),
     ]
     if warning:
         lines += ["", warning]
@@ -149,6 +166,23 @@ def _verify_prompt(instruction: str, claim: str, files: list[Path]) -> str:
 
 def _signature(root: Path) -> tuple:
     return tuple((str(p), p.stat().st_size, p.stat().st_mtime_ns) for p in folder.outputs(root))
+
+
+def _blank_in(root: Path, files: list[Path]) -> str:
+    """Pesan bila ada video yang sebagian layarnya kosong (diukur dari MP4, bukan kata role)."""
+    for path in files:
+        if path.suffix.lower() != ".mp4":
+            continue
+        with contextlib.suppress(Exception):
+            moments = facts.blank_moments(root, path)
+            if moments:
+                times = ", ".join(f"{m:g}" for m in moments)
+                return (
+                    f"{path.name} berisi layar hampir polos satu warna pada detik {times}. "
+                    "Biasanya lembar peralihan tidak bergeser keluar atau adegan belum tampil. "
+                    "Ambil gambar diam di detik-detik itu, perbaiki, lalu render ulang."
+                )
+    return ""
 
 
 def _look(target: Path) -> bytes:
@@ -217,11 +251,26 @@ async def _act(root: Path, answer: dict, state: "_State", draw: Draw | None) -> 
             return f"{path}: tidak ada."
         data = target.read_bytes()
         try:
-            text = data[:READ_LIMIT].decode("utf-8")
+            text = data.decode("utf-8")
         except UnicodeDecodeError:
             return f"{path}: berkas biner, {len(data)} bita."
-        return f"isi {path}: {_clip(text, READ_LIMIT)}"
+        try:
+            start = max(0, int(answer.get("start") or 0))
+        except (TypeError, ValueError):
+            start = 0
+        end = min(len(text), start + READ_LIMIT)
+        more = f" LANJUTAN ADA: baca lagi dengan start={end}." if end < len(text) else " (selesai)"
+        return f"isi {path} (huruf {start}-{end} dari {len(text)}){more}: {text[start:end]}"
     return None
+
+
+def _trace(root: Path, step: int, text: str) -> None:
+    """Catatan jalannya kerja untuk dilacak bila gagal; tidak ikut jadi hasil."""
+    with contextlib.suppress(OSError):
+        log = root / ".tmp" / "riwayat.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write(f"[{step}] {_clip(text, 400)}\n")
 
 
 async def work(
@@ -232,12 +281,14 @@ async def work(
     state = _State()
     warning = ""
     rejections = 0
+    blanks = 0
     for step in range(1, max_steps + 1):
         images, state.images = state.images, []
         extra = {"images": images} if images else {}
         answer = await ask(SYSTEM, _prompt(instruction, root, history, warning), SCHEMA, **extra)
         action = answer.get("action")
         warning = ""
+        _trace(root, step, f"{action} {answer.get('path') or answer.get('command') or ''}")
         if action == "fail":
             reason = _clip(str(answer.get("reason") or "tanpa penjelasan"), 500)
             return Result(False, reason, steps=step)
@@ -254,6 +305,13 @@ async def work(
                 history.append("- DITOLAK: done, tetapi hasil belum diperiksa dengan dilihat.")
                 warning = CHECK_FIRST
                 continue
+            if blanks < MAX_BLANK_REJECTIONS:
+                empty = await asyncio.to_thread(_blank_in, root, files)
+                if empty:
+                    blanks += 1
+                    history.append(f"- DITOLAK program: {empty}")
+                    warning = f"Pemeriksaan otomatis menolak video: {empty}"
+                    continue
             claim = str(answer.get("answer") or "").strip()
             if rejections < MAX_REJECTIONS:
                 verdict = await ask(
@@ -272,9 +330,18 @@ async def work(
         seen[mark] = seen.get(mark, 0) + 1
         if seen[mark] >= MAX_SAME:
             warning = "PERINGATAN: tindakan yang sama sudah diulang tanpa hasil baru. Ganti cara."
+        if action == "read" and seen[mark] > MAX_SAME:
+            note = (
+                f"DITOLAK: {answer.get('path')} sudah dibaca berkali-kali. Jangan membaca lagi; "
+                "tulis berkas hasilnya sekarang (video/index.html) berdasarkan yang sudah dibaca."
+            )
+            history.append(f"- {note}")
+            _trace(root, step, f"  -> {note}")
+            continue
         try:
             note = await _act(root, answer, state, draw)
         except sandbox.SandboxUnavailable as exc:
             return Result(False, str(exc), steps=step)
         history.append(f"- {note or 'DITOLAK: tindakan tidak dikenal.'}")
+        _trace(root, step, f"  -> {note}")
     return Result(False, "Langkah habis sebelum hasilnya jadi.", folder.outputs(root), max_steps)

@@ -4,6 +4,7 @@ untuk MP4, ukuran piksel untuk gambar. Pemeriksa independen membandingkannya den
 """
 
 import struct
+import subprocess
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
@@ -69,3 +70,40 @@ def describe(path: Path) -> str:
     except (OSError, struct.error, UnidentifiedImageError, IndexError):
         parts.append("(isinya tidak terbaca)")
     return ", ".join(parts)
+
+
+def _ffmpeg(root: Path) -> Path | None:
+    found = sorted((root / "tools").glob("node_modules/@ffmpeg-installer/*/ffmpeg"))
+    return found[0] if found else None
+
+
+def blank_moments(
+    root: Path, video: Path, count: int = 10, flat: float = 8.0
+) -> list[float] | None:
+    """Detik pada video yang gambarnya hampir satu warna (layar kosong); None bila tak terukur.
+
+    Diukur program dari MP4 akhir, bukan dari kata role: cuplikan tersebar merata, lalu
+    simpangan baku kecerahan tiap cuplikan. Adegan nyata punya simpangan puluhan; bidang polos
+    hampir nol.
+    """
+    ffmpeg = _ffmpeg(root)
+    info = _mp4(video.read_bytes()) if video.suffix.lower() == ".mp4" else {}
+    seconds = info.get("detik")
+    if ffmpeg is None or not seconds:
+        return None
+    blank = []
+    for i in range(count):
+        moment = round(seconds * (i + 0.5) / count, 2)
+        done = subprocess.run(
+            [str(ffmpeg), "-v", "error", "-ss", str(moment), "-i", str(video), "-frames:v", "1",
+             "-vf", "scale=96:-1,format=gray", "-f", "rawvideo", "-"],
+            capture_output=True, timeout=60, check=False,
+        )  # fmt: skip
+        if not done.stdout:
+            continue
+        pixels = list(done.stdout)
+        mean = sum(pixels) / len(pixels)
+        deviation = (sum((p - mean) ** 2 for p in pixels) / len(pixels)) ** 0.5
+        if deviation < flat:
+            blank.append(moment)
+    return blank

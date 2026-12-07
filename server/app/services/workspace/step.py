@@ -183,12 +183,23 @@ def _outside_asker(sessions: Sessions, job: Job, usage: Usage, llm, text_models,
     return ask
 
 
+def local_ready() -> bool:
+    """Server model sendiri sudah diatur (token terisi) sehingga bisa dipakai sebagai cadangan."""
+    return bool(settings.LOCAL_LLM_API_KEY.get_secret_value()) or "127.0.0.1" in (
+        settings.LOCAL_LLM_BASE_URL
+    )
+
+
+def _local(sessions: Sessions, job: Job, usage: Usage):
+    # Server sendiri: nama model dari LOCAL_LLM_MODEL; gambar hanya bila model membacanya
+    model = [settings.LOCAL_LLM_MODEL]
+    vision = model if settings.LOCAL_LLM_VISION else []
+    return _outside_asker(sessions, job, usage, LocalLlm(), model, vision)
+
+
 def _outside(sessions: Sessions, job: Job, usage: Usage):
     if provider_kind() == "local":
-        # Server sendiri: nama model dari LOCAL_LLM_MODEL; gambar hanya bila model membacanya
-        model = [settings.LOCAL_LLM_MODEL]
-        vision = model if settings.LOCAL_LLM_VISION else []
-        return _outside_asker(sessions, job, usage, LocalLlm(), model, vision)
+        return _local(sessions, job, usage)
     return _outside_asker(
         sessions,
         job,
@@ -240,15 +251,26 @@ async def execute(
 
     usage = Usage()
     gemini = _asker(sessions, job, llm_provider(), usage)
-    if provider_kind() != "gemini":
-        free = _outside(sessions, job, usage)
+
+    def either(first, second):
+        """Dua arah: bila model pertama macet atau menolak, coba yang kedua, dan sebaliknya."""
 
         async def ask(*args, **kwargs):
-            # Jatah model gratis kecil atau server sedang mati: lanjut dengan Gemini
             try:
-                return await free(*args, **kwargs)
-            except Stop:
-                return await gemini(*args, **kwargs)
+                return await first(*args, **kwargs)
+            except Stop as exc:
+                if isinstance(exc, OverBudget):
+                    raise
+                return await second(*args, **kwargs)
+
+        return ask
+
+    if provider_kind() != "gemini":
+        # Jatah model gratis kecil atau server sedang mati: lanjut dengan Gemini
+        ask = either(_outside(sessions, job, usage), gemini)
+    elif local_ready():
+        # Gemini sibuk atau jatahnya habis: lanjut dengan server sendiri
+        ask = either(gemini, _local(sessions, job, usage))
     else:
         ask = gemini
 
