@@ -46,15 +46,28 @@ function ffmpegPath() {
     if (file.startsWith(root) && fs.existsSync(file) && fs.statSync(file).isFile()) {
       res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
-    } else { res.writeHead(404); res.end(); }
+    } else {
+      if (req.url && !req.url.startsWith('/favicon.ico')) console.error('BERKAS TIDAK ADA (404):', req.url);
+      res.writeHead(404);
+      res.end();
+    }
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   const browser = await chromium.launch({ executablePath: chromePath(), headless: true,
     args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] });
   const p = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   p.on('pageerror', e => console.error('GALAT HALAMAN:', e.message));
+  p.on('console', m => { if (m.type() === 'error') console.error('GALAT KONSOL:', m.text()); });
   await p.goto(`http://127.0.0.1:${srv.address().port}/${page}`, { waitUntil: 'networkidle' });
-  await p.waitForFunction(() => typeof window.seek === 'function' && window.TOTAL > 0, null, { timeout: 15000 });
+  try {
+    await p.waitForFunction(() => typeof window.seek === 'function' && window.TOTAL > 0, null, { timeout: 6000 });
+  } catch (err) {
+    const info = await p.evaluate(() => ({ seek: typeof window.seek, total: window.TOTAL }));
+    throw new Error(
+      `Halaman belum siap (timeout 6 detik): typeof window.seek=${info.seek}, window.TOTAL=${info.total}. ` +
+      'Pastikan halaman menetapkan window.TOTAL = <durasi detik> dan window.seek = function(t) {...} tanpa galat skrip.'
+    );
+  }
   await p.evaluate(() => document.fonts.ready);
   if (mode === 'stills') {
     fs.mkdirSync(out, { recursive: true });

@@ -1,11 +1,15 @@
 // Peralihan antar adegan untuk video-html. Fungsi murni dari q (0..1), cocok dengan window.seek(t).
 //
 //   <script src="../skill/peralihan-kreatif/peralihan.js"></script>
-//   // di dalam seek(t); a = adegan keluar, b = adegan masuk (elemen setinggi layar, position:absolute)
-//   Peralihan.pasang('iris', $('p1'), $('p2'), seg(t, 4.0, 4.7), { x: 540, y: 960 });
+//   // Di dalam seek(t), cara utama untuk 2 atau lebih panggung (setinggi layar, position:absolute):
+//   Peralihan.rangkai(t, [
+//     { el: $('p1'), sampai: 6 },
+//     { el: $('p2'), sampai: 12, efek: 'iris', durasi: 0.7, opsi: { x: 540, y: 960 } },
+//     { el: $('p3'), sampai: 18, efek: 'sobek', durasi: 0.7 },
+//   ]);
 //
-// q <= 0: hanya a tampak. q >= 1: hanya b tampak. Di antaranya efek berjalan. Panggil TIAP seek
-// untuk setiap pasangan adegan (q dijepit sendiri), jangan mengatur display adegan di tempat lain.
+// Untuk satu pasangan saja boleh memakai Peralihan.pasang('iris', $('p1'), $('p2'), seg(t, 4.0, 4.7), { x: 540, y: 960 }).
+// Jangan memanggil Peralihan.pasang berulang untuk banyak pasangan dalam satu seek(t) karena saling menimpa.
 // Nama: potong, geser, dorong, whip, iris, sobek, blinds, sapuan, lipat, zoom, kilat.
 // Ide peralihan naratif dari saas-motion-kit (MIT, tugrawork-creator); resep ditulis ulang.
 const Peralihan = (() => {
@@ -110,6 +114,31 @@ const Peralihan = (() => {
     if (q >= 1) return tampak(a, b, false, true);
     (efek[nama] || efek.potong)(a, b, q, o);
   }
-  return { pasang, nama: Object.keys(efek) };
+
+  function rangkai(t, daftar) {
+    const items = (daftar || []).filter(d => d && d.el);
+    if (!items.length) return;
+    const induk = items[0].el.parentElement;
+    if (induk) induk.querySelectorAll('[data-peralihan]').forEach(e => { e.style.display = 'none'; });
+    items.forEach(d => {
+      bersih(d.el);
+      d.el.style.zIndex = '';
+      d.el.style.display = 'none';
+    });
+    for (let i = 1; i < items.length; i++) {
+      const batas = items[i - 1].sampai;
+      const dur = items[i].durasi ?? 0.7;
+      const mulai = batas - dur;
+      if (dur > 0 && t >= mulai && t < batas) {
+        const q = clamp((t - mulai) / dur);
+        (efek[items[i].efek] || efek.potong)(items[i - 1].el, items[i].el, q, items[i].opsi || {});
+        return;
+      }
+    }
+    const aktif = items.find(d => t < d.sampai) || items[items.length - 1];
+    aktif.el.style.display = 'block';
+  }
+
+  return { pasang, rangkai, nama: Object.keys(efek) };
 })();
 if (typeof window !== 'undefined') window.Peralihan = Peralihan;

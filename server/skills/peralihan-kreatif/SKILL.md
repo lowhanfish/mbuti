@@ -17,15 +17,23 @@ kodenya ditulis ulang untuk video-html.
 <script src="../skill/peralihan-kreatif/peralihan.js"></script>
 ```
 Tiap adegan adalah satu elemen setinggi layar (`position:absolute; inset:0`). Di dalam `seek(t)`,
-untuk **setiap** pasangan adegan berurutan, panggil:
+pakai **`Peralihan.rangkai(t, daftar)`** sebagai cara utama (contoh 5 panggung untuk 30 detik):
 
 ```js
-Peralihan.pasang('iris', $('adegan1'), $('adegan2'), seg(t, 4.0, 4.7), { x: 540, y: 900 });
+Peralihan.rangkai(t, [
+  { el: $('p1'), sampai: 6 },
+  { el: $('p2'), sampai: 12, efek: 'iris', durasi: 0.7, opsi: { x: 540, y: 960 } },
+  { el: $('p3'), sampai: 18, efek: 'sobek', durasi: 0.7 },
+  { el: $('p4'), sampai: 24, efek: 'lipat', durasi: 0.7 },
+  { el: $('p5'), sampai: 30, efek: 'sapuan', durasi: 0.8 },
+]);
 ```
-`a` = adegan keluar, `b` = adegan masuk, `q` = kemajuan 0..1 (pakai `seg(t, mulai, selesai)`).
-`q <= 0` hanya `a` tampak; `q >= 1` hanya `b` tampak. **Jangan** mengatur `display` adegan di
-tempat lain, dan jangan memanggil dengan `q` di luar pasangannya. Daftar nama:
-`Peralihan.nama`.
+Setiap objek punya `el` (elemen panggung), `sampai` (detik berakhirnya panggung itu), serta untuk
+panggung ke-2 dan seterusnya: `efek`, `durasi` (bawaan `0.7` detik), dan `opsi` opsional.
+**Jangan** mengatur `display` adegan di tempat lain, dan **JANGAN** memanggil `Peralihan.pasang(...)`
+berkali-kali untuk banyak pasangan adegan di dalam `seek(t)` karena panggilan berikutnya akan
+menimpa tampilan panggung sebelumnya (untuk 3 adegan atau lebih, WAJIB pakai `Peralihan.rangkai`).
+`Peralihan.pasang` hanya untuk satu pasangan adegan tunggal. Daftar nama: `Peralihan.nama`.
 
 | Nama | Kesan | Opsi | Dipakai untuk |
 |---|---|---|---|

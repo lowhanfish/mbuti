@@ -15,7 +15,8 @@ Pakai **bersama** `video-html` (perender, `cek.js`), `animasi-dasar` (prinsip ge
 ## Langkah kerja
 
 1. Salin contoh: `cp skill/video-kartun/contoh-panggung.html video/index.html`. Contoh itu sudah
-   memuat dua panggung, tiga tokoh, latar hidup, dan peralihan geser. Ubah isinya.
+   memuat `rig.js`, `peralihan.js`, dua panggung, tiga tokoh, latar hidup, dan `Peralihan.rangkai`.
+   Langsung ubah isinya sesuai tugas.
 2. Rencanakan **5 sampai 8 panggung**. Tiap panggung punya satu tujuan dan satu aksi utama.
 3. Periksa gambar diam: `node skill/video-html/render.js stills video/index.html stills 1 4 7 10`,
    lihat tiap gambar, perbaiki, lalu render video dan jalankan `cek.js`.
@@ -23,7 +24,8 @@ Pakai **bersama** `video-html` (perender, `cek.js`), `animasi-dasar` (prinsip ge
 ## Hukum panggung
 
 1. **Satu panggung per adegan.** Tiap adegan adalah satu elemen `.panggung` setinggi layar
-   (1080x1920) dengan latar sendiri. Pindah panggung dengan `Peralihan.pasang(...)`.
+   (1080x1920) dengan latar sendiri. Rangkai semua panggung dengan `Peralihan.rangkai(t, [...])`
+   (jangan memanggil `Peralihan.pasang` berulang untuk banyak pasangan).
 2. **Kontinu di dalam panggung, potong di antaranya.** Berganti kalimat tidak harus berganti
    panggung: bila ruang dan sebab-akibatnya masih sama, tetap di panggung itu dan ubah **aksinya**
    (lampu menyala, jarum naik, tokoh menunjuk benda lain). Pindah panggung hanya saat tempat,

@@ -37,6 +37,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#222}
   </div>
 </div>
 <script src="../skill/video-kartun/rig.js"></script>
+<script src="../skill/peralihan-kreatif/peralihan.js"></script>
 <script>
 window.TOTAL = 8;
 const $ = id => document.getElementById(id);
@@ -53,13 +54,11 @@ const sari = Rig.buat($('host2'), { baju: '#237c80', rambut: '#5a3a2a', skala: 1
 sari.el.style.cssText += ';position:absolute;left:120px;top:1040px';
 
 function seek(t) {
-  // Panggung 1: 0-4 dtk; panggung 2: 4-8 dtk. Cut dengan geser 96 px (keluar 0,28 dtk, masuk 0,42 dtk)
-  const q1 = seg(t, 3.72, 4.0), q2 = seg(t, 4.0, 4.42);
-  $('p1').style.display = t < 4.0 ? 'block' : 'none';
-  $('p2').style.display = t >= 4.0 ? 'block' : 'none';
-  $('p1').style.transform = `translateX(${-96 * q1 * q1}px)`;
-  $('p2').style.transform = `translateX(${96 * Math.pow(1 - q2, 3)}px)`;
-  $('p1').style.filter = `blur(${q1 * 8}px)`; $('p2').style.filter = `blur(${(1 - q2) * 8}px)`;
+  // Panggung 1: 0-4 dtk; panggung 2: 4-8 dtk. Pakai Peralihan.rangkai agar tidak saling menimpa
+  Peralihan.rangkai(t, [
+    { el: $('p1'), sampai: 4 },
+    { el: $('p2'), sampai: 8, efek: 'iris', durasi: 0.7, opsi: { x: 540, y: 960 } },
+  ]);
 
   // Latar hidup (aksi pendukung): awan, matahari, burung, lampu
   $('awan1').style.transform = `translate(${((t * 40 + 100) % 1500) - 300}px,260px)`;
