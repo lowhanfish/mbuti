@@ -194,7 +194,7 @@ class Settings(BaseSettings):
     LOCAL_LLM_VISION: bool = True
     # "none" mematikan mode berpikir agar cepat; kosongkan bila server tidak mengenalnya
     LOCAL_LLM_REASONING_EFFORT: str = "none"
-    LOCAL_LLM_TIMEOUT_SECONDS: int = 900
+    LOCAL_LLM_TIMEOUT_SECONDS: int = 300
     LOCAL_LLM_MAX_TOKENS: int = 4096
     LOCAL_EMBEDDING_MODEL: str = "qwen3-embedding:0.6b"
     # Kosong berarti memakai LOCAL_LLM_BASE_URL
