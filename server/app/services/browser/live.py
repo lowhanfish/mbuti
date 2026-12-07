@@ -177,6 +177,8 @@ Aturan:
   catatan sebagai "sudah terbaca otomatis"); tidak perlu read lagi, cukup tutup dan lanjut ke butir
   berikutnya.
 - Isi jawaban HANYA dari hasil read. Jangan mengarang nilai; yang tidak terbaca tulis "-".
+  Simbol penghias halaman (panah buka-tutup, ikon) bukan isian: tulis "-" bila tidak ada isi
+  sebenarnya, atau "ada dokumen" bila jelas itu tautan ke dokumen.
 - Daftar yang rinciannya baru tampil bila butirnya diklik: klik butir pertama, read rinciannya,
   tutup jendela rincian (tombol Tutup, ×, atau Kembali), lalu lanjut ke butir berikutnya sampai
   semua butir terbaca. Sesudah itu done dengan answer berupa tabel lengkap (format Markdown).
