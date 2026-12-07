@@ -35,3 +35,4 @@ server/.periksa-status.json
 # Akun uji lokal untuk alur aplikasi (E4)
 server/.akun-uji-alur
 log/
+server/ruang-kerja/

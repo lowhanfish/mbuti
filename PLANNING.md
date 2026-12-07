@@ -1184,6 +1184,31 @@ melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
 
 ---
 
+### 0.18 Ruang kerja kode per role (diskusi 7 Desember 2026, final)
+
+Mengubah dua butir bagian 0.17: "program baru menunggu server sendiri" dan "video dari templat kita". Keputusan
+pengguna: **tidak ada templat video** (terlalu kaku); role bekerja bebas seperti pengembang di terminal.
+
+1. **Satu folder kerja per role** (`server/ruang-kerja/<organisasi>/<role>/`, tidak masuk git). Role menulis kode,
+   memasang paket sendiri (`npm install`, `pip install`), dan menjalankannya. Tidak ada yang dipasang pengelola lebih dulu.
+2. **Terisolasi.** Program role hanya bisa membaca dan menulis folder itu: tidak bisa melihat `.env`, konfigurasi
+   server, brankas, atau folder role lain, dan tidak mewarisi variabel lingkungan worker. macOS memakai `sandbox-exec`,
+   Linux `bwrap`; tanpa keduanya perintah **ditolak**, bukan dijalankan tanpa pembatas. Batas waktu per perintah.
+3. **Berkas masuk dan keluar:** unggahan pemberi tugas (mis. suara dari ElevenLabs) masuk ke `masukan/`; hanya isi
+   `hasil/` yang diserahkan ke tugas.
+4. **Pintu terkontrol** untuk yang tidak boleh dikerjakan kode di dalam: membuat gambar (model gambar milik sistem,
+   biaya dicatat). Kunci API tidak pernah ada di ruang kerja. Suara dibuat di luar (ElevenLabs) dan diunggah.
+5. **Video: pengganti Remotion yang open source**, dipilih role sendiri (Revideo, Motion Canvas, MoviePy/FFmpeg).
+6. **Wajib memeriksa sebelum selesai:** hasil bermedia harus dilihat role sendiri (cuplikan gambar) sebelum `done`.
+
+**Status 7 Desember 2026:** pembatas, folder, dan putaran kerja sudah ada dan teruji (`services/workspace`, tes
+`test_workspace_*`). Uji nyata: role membuat MP4 30 detik sendiri dalam 16 langkah, tetapi gambarnya abstrak dan tanpa
+suara; itu yang melahirkan butir 6. Model gambar Gemini terdaftar tetapi kuotanya 429 pada semua kunci saat diuji;
+tidak ada model suara. **Belum:** penyambungan ke tugas (jenis langkah, lampiran hasil, biaya), unggahan suara,
+pembersihan folder otomatis, dan pengiriman hasil lewat WhatsApp.
+
+---
+
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
 
 Pegangan sebelum melanjutkan pekerjaan. Rinciannya ada di bagian yang dirujuk; bagian ini hanya merangkum.

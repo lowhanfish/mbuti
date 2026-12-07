@@ -203,6 +203,11 @@ class Settings(BaseSettings):
     # UNGGAHAN
     # ==========================
     UPLOAD_DIR: Path = SERVER_DIR / "uploads"
+    # Ruang kerja kode per role (services/workspace); terpisah dari unggahan
+    WORKSPACE_DIR: Path = SERVER_DIR / "ruang-kerja"
+    # Batas satu perintah di ruang kerja, dan keluaran yang dibaca kembali oleh model
+    WORKSPACE_COMMAND_SECONDS: int = 300
+    WORKSPACE_OUTPUT_CHARS: int = 4000
     MAX_UPLOAD_BYTES: int = 20 * 1024 * 1024
     # Gambar (pengetahuan dan lampiran tugas) dan PDF lampiran (E1c)
     MAX_IMAGE_BYTES: int = 10 * 1024 * 1024

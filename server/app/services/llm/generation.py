@@ -67,6 +67,36 @@ class GeminiLlm:
     def __init__(self, pool: KeyPool | None = None):
         self._pool = pool
 
+    async def draw(self, model: str, prompt: str) -> tuple[bytes, int, int]:
+        """Satu gambar dari model gambar: (PNG atau JPEG, token masukan, token keluaran)."""
+        config = types.GenerateContentConfig(response_modalities=["IMAGE"])
+
+        async def call(client):
+            return await client.aio.models.generate_content(
+                model=model, contents=prompt, config=config
+            )
+
+        try:
+            if self._pool is None:
+                self._pool = KeyPool.configured()
+            response = await self._pool.run(model, call, settings.GENERATION_TIMEOUT_SECONDS * 3)
+        except GeminiUnavailable as exc:
+            raise ModelUnavailable(str(exc)) from exc
+        except errors.APIError as exc:
+            if exc.code == 404:
+                raise ModelUnavailable(f"Model {model} tidak tersedia.") from exc
+            raise ModelFailed(f"Model gambar menolak permintaan ({exc.code}).") from exc
+        for candidate in response.candidates or []:
+            for part in (candidate.content.parts if candidate.content else None) or []:
+                if part.inline_data and part.inline_data.data:
+                    usage = response.usage_metadata
+                    return (
+                        part.inline_data.data,
+                        (usage.prompt_token_count or 0) if usage else 0,
+                        (usage.candidates_token_count or 0) if usage else 0,
+                    )
+        raise ModelFailed("Model gambar tidak mengembalikan gambar.")
+
     async def generate(
         self,
         model: str,
