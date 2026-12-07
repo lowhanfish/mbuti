@@ -23,6 +23,8 @@ Satu halaman HTML berisi seluruh video. Halaman itu menyediakan dua hal, dan han
    ulang, dan periksa lagi sampai LOLOS. Sesudah LOLOS, lihat juga 3 sampai 4 cuplikan itu dengan
    tindakan `lihat` untuk memastikan tokoh dan teks tiap adegan benar. Jangan menyatakan selesai
    sebelum cek.js LOLOS. Program juga memeriksa hal yang sama dan akan menolak video yang kosong.
+   cek.js juga memberi LAPORAN GERAK: bagian video yang nyaris diam lebih dari 1,5 detik. Ini hanya
+   laporan (tidak menggagalkan); bila diam itu tidak disengaja, beri gerak lalu render ulang.
 
 Ukuran halaman tetap 1080x1920 (vertikal). Durasi 30 detik berarti `TOTAL = 30`.
 
