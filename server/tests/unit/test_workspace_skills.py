@@ -40,3 +40,18 @@ def test_prompt_lists_skills_but_not_their_files(tmp_path, monkeypatch):
 
     assert "Skill yang tersedia" in prompt and "video-html: Membuat video dari HTML." in prompt
     assert "render.js" not in prompt
+
+
+def test_provider_choice_follows_the_setting_and_the_key(monkeypatch):
+    from pydantic import SecretStr
+
+    from app.services.workspace import step
+
+    monkeypatch.setattr(settings, "WORKSPACE_PROVIDER", "local")
+    assert step.provider_kind() == "local" and not step.uses_openrouter()
+
+    monkeypatch.setattr(settings, "WORKSPACE_PROVIDER", "auto")
+    monkeypatch.setattr(settings, "OPENROUTER_API", SecretStr(""))
+    assert step.provider_kind() == "gemini"
+    monkeypatch.setattr(settings, "OPENROUTER_API", SecretStr("kunci"))
+    assert step.provider_kind() == "openrouter" and step.uses_openrouter()

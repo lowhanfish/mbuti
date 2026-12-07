@@ -27,6 +27,7 @@ from app.services.engine.execution import fail_step_in, store_result_in
 from app.services.engine.runner import RunResult
 from app.services.knowledge import storage
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable
+from app.services.llm.local import LocalLlm
 from app.services.llm.openrouter import OpenRouterLlm
 from app.services.workspace import folder, loop, skills
 
@@ -147,24 +148,24 @@ async def _fail(sessions: Sessions, task_id, step_id, reason: str, code: str) ->
     await enqueue_task(task_id)
 
 
-def uses_openrouter() -> bool:
+def provider_kind() -> str:
+    """Penyedia model ruang kerja: local (server sendiri), openrouter, atau gemini."""
     provider = settings.WORKSPACE_PROVIDER
-    has_key = bool(settings.OPENROUTER_API.get_secret_value())
-    return provider == "openrouter" or (provider == "auto" and has_key)
+    if provider in ("local", "openrouter", "gemini"):
+        return provider
+    return "openrouter" if settings.OPENROUTER_API.get_secret_value() else "gemini"
 
 
-def _openrouter_asker(sessions: Sessions, job: Job, usage: Usage):
-    """Model gratis OpenRouter: dicoba berurutan; tanpa biaya, tetapi pemakaiannya dicatat."""
-    llm = OpenRouterLlm()
+def uses_openrouter() -> bool:
+    return provider_kind() == "openrouter"
+
+
+def _outside_asker(sessions: Sessions, job: Job, usage: Usage, llm, text_models, vision_models):
+    """Model di luar Gemini, dicoba berurutan; tanpa biaya per panggilan, pemakaian dicatat."""
 
     async def ask(system: str, user: str, schema: dict, strong: bool = False, images=None) -> dict:
-        models = (
-            settings.WORKSPACE_OPENROUTER_VISION_MODELS
-            if images
-            else settings.WORKSPACE_OPENROUTER_MODELS
-        )
         reason = "tidak ada model yang dikonfigurasi."
-        for model in models:
+        for model in vision_models if images else text_models:
             try:
                 generation = await llm.generate(model, system, user, schema, images or ())
             except (ModelUnavailable, ModelFailed) as exc:
@@ -177,9 +178,25 @@ def _openrouter_asker(sessions: Sessions, job: Job, usage: Usage):
                 task.updated_at = utcnow()
                 await session.commit()
             return generation.data
-        raise Stop(f"Model OpenRouter tidak tersedia: {reason}")
+        raise Stop(f"Model tidak tersedia: {reason}")
 
     return ask
+
+
+def _outside(sessions: Sessions, job: Job, usage: Usage):
+    if provider_kind() == "local":
+        # Server sendiri: nama model dari LOCAL_LLM_MODEL; gambar hanya bila model membacanya
+        model = [settings.LOCAL_LLM_MODEL]
+        vision = model if settings.LOCAL_LLM_VISION else []
+        return _outside_asker(sessions, job, usage, LocalLlm(), model, vision)
+    return _outside_asker(
+        sessions,
+        job,
+        usage,
+        OpenRouterLlm(),
+        settings.WORKSPACE_OPENROUTER_MODELS,
+        settings.WORKSPACE_OPENROUTER_VISION_MODELS,
+    )
 
 
 async def execute(
@@ -223,11 +240,11 @@ async def execute(
 
     usage = Usage()
     gemini = _asker(sessions, job, llm_provider(), usage)
-    if uses_openrouter():
-        free = _openrouter_asker(sessions, job, usage)
+    if provider_kind() != "gemini":
+        free = _outside(sessions, job, usage)
 
         async def ask(*args, **kwargs):
-            # Jatah model gratis per hari kecil; bila habis, lanjut dengan Gemini
+            # Jatah model gratis kecil atau server sedang mati: lanjut dengan Gemini
             try:
                 return await free(*args, **kwargs)
             except Stop:

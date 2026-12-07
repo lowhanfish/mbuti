@@ -174,7 +174,8 @@ class Settings(BaseSettings):
     # OpenRouter (model gratis untuk ruang kerja); kosong = tidak dipakai
     OPENROUTER_API: SecretStr = Field(default=SecretStr(""))
     OPENROUTER_TIMEOUT_SECONDS: int = 240
-    # Penyedia model ruang kerja: gemini, openrouter, atau auto (openrouter bila kuncinya ada)
+    # Penyedia model ruang kerja: gemini, openrouter, local (LOCAL_LLM_*), atau auto
+    # (openrouter bila kuncinya ada, selain itu gemini)
     WORKSPACE_PROVIDER: str = "auto"
     # Dicoba berurutan; yang pertama gagal atau sibuk diganti yang berikutnya
     WORKSPACE_OPENROUTER_MODELS: list[str] = [
