@@ -481,9 +481,16 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
             session, number, member, request, await _label(session, request), intent.wanted
         )
     if request is None:
-        return await _choices(
-            session, await permintaan.open_for_member(session, member_id)
-        ), "clarify"
+        waiting = await permintaan.open_for_member(session, member_id)
+        if not waiting:
+            # Kalimat yang terdengar seperti persetujuan ("iya benar") tetapi tidak ada yang
+            # menunggu: itu obrolan, bukan keputusan
+            chat = await diskusi.free(
+                session, member, number_phone, inbound.text, inbound.provider_ref or None
+            )
+            if chat:
+                return chat, "discuss"
+        return await _choices(session, waiting), "clarify"
     session.info["wa_request_id"] = request.id
     if request.status != "open":
         return await _explain_closed(session, request), "closed"

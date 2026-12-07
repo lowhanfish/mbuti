@@ -156,6 +156,21 @@ async def test_free_chat_uses_real_state_when_nothing_waits(
     assert "jangan mengarang kode" in chat.calls[0][1].lower()
 
 
+async def test_agreeing_remark_with_nothing_waiting_is_chat_not_a_stock_reply(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    await verified(member, database)
+    approve = {"intent": "approve", "code": "", "note": "", "confidence": 0.9}
+    chat = ScriptedLlm({"answer": "Iya, datanya memang kosong.", "needed": ""})
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: ScriptedLlm(approve))
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: chat)
+
+    reply = await say(database, "ooh iya benar, masih kosong")
+    assert reply.startswith("*Rani:* Iya, datanya memang kosong"), reply
+
+
 async def test_cancel_and_unknown_role(world, sign_in, database, monkeypatch):
     await add_agents(world, "a", "Rani", "Tegar")
     member = await sign_in("a_member")
