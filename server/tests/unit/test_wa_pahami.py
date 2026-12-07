@@ -93,3 +93,8 @@ async def test_command_needs_confidence_and_roles_are_listed():
     assert "Role yang bisa diberi permintaan: Rani" in llm.prompts[0]
     unsure = await pahami.understand("Rani?", JOBS, [], None, Scripted({**data, "confidence": 0.5}))
     assert unsure.kind == "unknown"
+
+
+def test_prompt_lists_role_titles_so_the_model_can_pick_a_fitting_role():
+    text = pahami._prompt("yang cocok saja", [], [], None, ["Kyo", "Piongnan"], {"Kyo": "Penulis"})
+    assert "Jabatan tiap role: Kyo = Penulis" in text

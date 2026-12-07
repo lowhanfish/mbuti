@@ -43,7 +43,11 @@ pesannya:
   - task: memberi tugas atau pekerjaan (mis. "Rani, buatkan caption acara besok").
   - skill: meminta role mempelajari atau menyusun cara kerja, SOP, atau langkah baru.
   - connect: meminta role disambungkan ke aplikasi atau layanan lain (mis. Google Drive).
-  Isi role (nama persis dari daftar role; kosong bila tidak disebut dan role lebih dari satu),
+  Isi role (hanya namanya, persis dari daftar role). Bila pengguna tidak menyebut nama atau
+  berkata "yang cocok", "siapa saja", "terserah", PILIH SENDIRI role yang paling cocok dari
+  jabatannya dan isi pesan serta percakapan sebelumnya (mis. pernah disarankan role tertentu);
+  kosongkan hanya bila benar-benar tidak ada yang cocok. Judul dan arahan diambil dari seluruh
+  percakapan, bukan hanya pesan terakhir,
   title (judul singkat 5 sampai 150 karakter), brief (arahan lengkap memakai kata-kata pengguna),
   app (nama aplikasi untuk connect).
 - unclear: tidak jelas, basa-basi, atau mencampur maksud yang bertentangan.
@@ -106,8 +110,13 @@ def _prompt(
     history: list[tuple[str, str]],
     replied: str | None,
     roles: list[str],
+    titles: dict[str, str] | None = None,
 ) -> str:
     lines = ["Role yang bisa diberi permintaan: " + (", ".join(roles) or "(tidak ada)")]
+    if titles:
+        lines.append(
+            "Jabatan tiap role: " + "; ".join(f"{n} = {t}" for n, t in titles.items() if t)
+        )
     lines.append("Pekerjaan dan usulan yang menunggu keputusan pemilik:")
     lines += [f"- {j.code}: {j.title} | dari role {j.agent} | {j.question}" for j in jobs] or [
         "- (tidak ada)"
@@ -171,13 +180,14 @@ async def understand(
     replied: str | None,
     llm: LlmProvider | None = None,
     roles: list[str] | None = None,
+    titles: dict[str, str] | None = None,
 ) -> Intent | None:
     """Maksud pesan menurut model, atau None bila model tidak bisa dipakai."""
     llm = llm or get_llm_provider()
     try:
         generation = await asyncio.wait_for(
             llm.generate(
-                model(), SYSTEM, _prompt(text, jobs, history, replied, roles or []), SCHEMA
+                model(), SYSTEM, _prompt(text, jobs, history, replied, roles or [], titles), SCHEMA
             ),
             TIMEOUT_SECONDS,
         )

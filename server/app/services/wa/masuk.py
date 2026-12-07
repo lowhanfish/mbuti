@@ -324,17 +324,21 @@ async def _read(session: AsyncSession, member, phone: str, inbound: Inbound) -> 
                 ),
             )
             .order_by(WaMessage.created_at.desc())
-            .limit(6)
+            .limit(10)
         )
     )
     history = [(row.direction, row.body) for row in reversed(earlier)]
     # Pemantau tidak memberi perintah, jadi model tidak diberi daftar role
-    roles = (
+    agents = (
         []
         if member.access_role == "viewer"
-        else [r.name for r in await perintah.roles_for(session, member.organization_id)]
+        else await perintah.roles_for(session, member.organization_id)
     )
-    understood = await pahami.understand(inbound.text, jobs, history, replied, roles=roles)
+    roles = [r.name for r in agents]
+    titles = {r.name: r.title for r in agents}
+    understood = await pahami.understand(
+        inbound.text, jobs, history, replied, roles=roles, titles=titles
+    )
     return understood or parse.read(inbound.text)
 
 
@@ -464,9 +468,9 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
             return said, "discuss"
         label = await _label(session, request)
         return (
-            f"Saya belum bisa menjawab untuk {label} sekarang. Pekerjaan ditahan dan tidak "
-            f"diteruskan. Balas dengan keputusan Anda, atau salah satu:\n"
-            f"{tampilan.choices(request.code)}",
+            "Maaf, saya belum sempat menjawab itu; coba kirim lagi sebentar lagi ya. "
+            f"Oh ya, {label} masih menunggu keputusan Anda (tidak diteruskan sebelum Anda "
+            f"menjawab):\n{tampilan.choices(request.code)}",
             "clarify",
         )
     if intent.kind == "view":
