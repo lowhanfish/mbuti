@@ -33,7 +33,6 @@ from app.services.browser.steps import describe, name_of, new_step
 # Tindakan yang ditolak berturut-turut sebelum putaran dianggap buntu
 MAX_ERRORS = 6
 # Model terkuat dipakai sekian langkah sesudah role tersendat
-STRONG_STEPS = 3
 MAX_DECISIONS = 80
 MAX_OPENED = 100
 MAX_REPEATS = 3
@@ -131,8 +130,7 @@ Tindakan:
   Pada click, isi effect menurut MAKNA tombol itu, bukan menurut kata di namanya: lihat nama,
   ikon (mis. tempat sampah = hapus), keterangan, dan halamannya. baca = hanya membuka, melihat,
   menyaring, pindah halaman, masuk atau login, membuka menu, tab, daftar, atau rincian,
-  serta menutup jendela, pop-up, atau pengumuman (tombol Tutup, Close, ×, Nanti saja, Lewati)
-  karena itu hanya menutup tampilan. ubah =
+  serta apa pun yang hanya menutup atau menyembunyikan tampilan tanpa mengubah data. ubah =
   menyimpan, mengirim, atau mengubah data yang sudah ada di aplikasi. hapus = menghapus atau
   membuang data. bayar = pembayaran atau transfer uang. Kebanyakan klik hanya baca; pilih ubah
   atau hapus hanya bila Anda yakin klik itu mengubah data di aplikasi.
@@ -260,7 +258,6 @@ def new_memory() -> dict:
         # Pilihan model tiap langkah, untuk menelusuri sebab putaran yang buntu
         "decisions": [],
         # Sisa langkah yang memakai model terkuat (sesudah diingatkan atau ditolak berulang)
-        "strong_left": 0,
     }
 
 
@@ -1070,6 +1067,7 @@ class Work:
             return waiting
         seen: dict[tuple, int] = {}
         errors = 0
+        repeating = False
 
         while memory["calls"] < settings.BROWSER_LIVE_MAX_STEPS * (1 + memory["stuck"]):
             began = time.monotonic()
@@ -1091,8 +1089,9 @@ class Work:
                 memory["history"],
                 frozenset(memory["opened"]),
             )
-            strong = memory["strong_left"] > 0 or errors >= 2
-            memory["strong_left"] = max(0, memory["strong_left"] - 1)
+            # Tersendat = tindakan yang sama baru saja diulang atau ditolak berkali-kali; selama
+            # itu model terkuat dan gambar dipakai, berhenti sendiri begitu role berganti tindakan
+            strong = repeating or errors >= 2
             # Gambar halaman hanya saat tersendat atau klik terakhir ditolak: hemat di langkah biasa
             blocked = bool(memory["decisions"]) and "refused" in memory["decisions"][-1]
             picture = await session.screenshot() if strong or blocked else None
@@ -1264,10 +1263,10 @@ class Work:
                 step["text"],
             )
             seen[mark] = seen.get(mark, 0) + 1
+            repeating = seen[mark] >= 2
             if seen[mark] == MAX_REPEATS:
                 # Diingatkan dulu agar mencoba cara lain; baru dihentikan bila tetap mengulang
                 memory["history"].append(f"- {REPEAT_WARNING}")
-                memory["strong_left"] = STRONG_STEPS
             if seen[mark] >= MAX_REPEATS + 2:
                 return await self.stuck(REPEATING)
             if step["action"] == "click" and not step.get("login"):

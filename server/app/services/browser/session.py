@@ -35,18 +35,14 @@ PAGE_SCRIPT = (Path(__file__).parent / "page.js").read_text(encoding="utf-8")
 VIEWPORT = {"width": 1280, "height": 800}
 SHOT_WIDTH = 1280
 MAX_LOGIN_FAILURES = 2
-# Tombol penutup jendela: bernama tutup/close, atau penutup bawaan kerangka jendela
-CLOSERS = (
-    '[aria-label*="tutup" i], [aria-label*="close" i], [data-dismiss="modal"], '
-    '[data-bs-dismiss="modal"], .modal-close, .close, button:text-is("Tutup"), '
-    'button:text-is("Close"), button:text-is("×")'
-)
+# Batas menunggu klik pertama; cukup untuk mengetahui ada jendela yang menghalangi
+COVER_CHECK_MS = 3000
 COVERED = (
     "Elemen tertutup jendela lain yang sedang terbuka. Tutup dulu jendela itu "
     "(mis. tombol Tutup atau ×), lalu coba lagi."
 )
 # Jaringan dianggap tenang bila selama ini tidak ada permintaan berjalan
-QUIET_SECONDS = 0.5
+QUIET_SECONDS = 0.3
 # Batas menunggu permintaan baca (aplikasi yang terus bertanya ke server tidak pernah tenang)
 READ_WAIT_SECONDS = 8
 # Lama menunggu kolom masuk menghilang sesudah tombolnya ditekan
@@ -264,7 +260,7 @@ class Session:
     async def settle(self) -> None:
         for state, limit in (
             ("domcontentloaded", settings.BROWSER_TIMEOUT_MS),
-            ("networkidle", 4000),
+            ("networkidle", 1500),
         ):
             with contextlib.suppress(PlaywrightError):
                 await self.page.wait_for_load_state(state, timeout=limit)
@@ -426,22 +422,29 @@ class Session:
     async def click(self, element: dict) -> None:
         url, before = self.page.url, await self._body_text()
 
-        async def press() -> None:
-            await self._act(self.locate(element).click(timeout=settings.BROWSER_TIMEOUT_MS))
+        async def press(limit: int = settings.BROWSER_TIMEOUT_MS) -> None:
+            await self._act(self.locate(element).click(timeout=limit))
 
         try:
-            await press()
+            # Penghalang kelihatan dalam beberapa detik; menunggu batas penuh hanya memperlambat
+            await press(COVER_CHECK_MS)
         except Refused as refused:
             if str(refused) != COVERED:
-                raise
-            # Jendela atau gambar besar yang menghalangi: tutup dengan tombolnya, Esc, atau
-            # klik di luarnya; sesudah tiap cara, klik yang dituju dicoba lagi
-            for close in (self._press_closer, self._press_escape, self._click_outside):
+                # Bukan tertutup: mungkin hanya lambat muncul, jadi diberi batas penuh
+                await press()
+                await self.settle()
+                await self._remember_appeared(url, before)
+                return
+            # Jendela atau gambar besar yang menghalangi: dicoba dua gerakan yang berlaku di
+            # situs mana pun (Esc, klik di luarnya); sesudah tiap cara, klik dicoba lagi. Bila
+            # tetap tertutup, penolakan sampai ke model, yang melihat gambarnya dan memilih
+            # sendiri apa yang ditutup
+            for close in (self._press_escape, self._click_outside):
                 await close()
                 # Yang dibandingkan: halaman sesudah penghalang tertutup, sebelum klik diulang
                 url, before = self.page.url, await self._body_text()
                 try:
-                    await press()
+                    await press(COVER_CHECK_MS)
                     break
                 except Refused as again:
                     if str(again) != COVERED:
@@ -450,13 +453,6 @@ class Session:
                 raise Refused(COVERED) from None
         await self.settle()
         await self._remember_appeared(url, before)
-
-    async def _press_closer(self) -> None:
-        closers = self.page.locator(CLOSERS).filter(visible=True)
-        with contextlib.suppress(PlaywrightError):
-            if await closers.count():
-                await closers.first.click(timeout=settings.BROWSER_TIMEOUT_MS)
-        await self.settle()
 
     async def _press_escape(self) -> None:
         await self.page.keyboard.press("Escape")

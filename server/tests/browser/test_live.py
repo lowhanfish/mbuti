@@ -507,8 +507,6 @@ async def test_pages_outside_the_registered_address_are_not_opened(app):
     "closer",
     [
         '<script>document.onkeydown = e => { if (e.key === "Escape") o.remove(); };</script>',
-        '<button aria-label="Tutup modal" onclick="o.remove()" style="position:fixed;z-index:9">'
-        "x</button>",
         "<script>o.onclick = () => o.remove();</script>",
     ],
 )

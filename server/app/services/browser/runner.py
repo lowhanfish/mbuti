@@ -341,7 +341,7 @@ def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
                         job.agent_id,
                         llm,
                         # Model sedang cukup cepat untuk langkah biasa; yang terkuat dipakai
-                        # saat role tersendat (live.STRONG_STEPS)
+                        # saat role tersendat (tanpa kemajuan beberapa langkah berturut-turut)
                         [models["thorough"], models["balanced"], models["fallback"]]
                         if strong
                         else [models["balanced"], models["fallback"]],

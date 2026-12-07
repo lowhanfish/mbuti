@@ -106,12 +106,26 @@ async def _target(
 RECENT = datetime.timedelta(days=3)
 
 
-async def _current(session: AsyncSession, member_id, number_id) -> tuple[WaRequest | None, str]:
+async def _permission_only(session: AsyncSession, request: WaRequest) -> bool:
+    """Permintaan izin (akses akun atau menekan tombol): belum ada hasil yang bisa dilihat."""
+    approval = await session.get(Approval, request.approval_id)
+    return approval is not None and (
+        permintaan.is_access(approval) or permintaan.is_press(approval)
+    )
+
+
+async def _current(
+    session: AsyncSession, member_id, number_id, viewing: bool = False
+) -> tuple[WaRequest | None, str]:
     """
     Pekerjaan yang dibicarakan bila pesan tidak menyebutnya: satu-satunya yang menunggu, atau bila
     tidak ada yang menunggu, pekerjaan terakhir yang sudah diputuskan ("diteruskan ke siapa?").
+    Untuk permintaan melihat hasil, permintaan izin yang menunggu dilewati: izin bukan hasil,
+    dan hasil yang dimaksud adalah pekerjaan terakhir (mis. tugas yang baru selesai).
     """
     waiting = await permintaan.open_for_member(session, member_id)
+    if viewing:
+        waiting = [w for w in waiting if not await _permission_only(session, w)]
     if len(waiting) == 1:
         return waiting[0], ""
     if waiting:
@@ -457,7 +471,7 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
         )
     if intent.kind == "view":
         if request is None:
-            request, choices = await _current(session, member_id, number.id)
+            request, choices = await _current(session, member_id, number.id, viewing=True)
             if request is None:
                 return choices, "clarify"
         if request.status not in ("open", "decided"):

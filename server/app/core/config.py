@@ -255,7 +255,7 @@ class Settings(BaseSettings):
     # Kotak pasir Chromium; matikan hanya bila server tidak mendukungnya
     BROWSER_SANDBOX: bool = True
     # Jeda antar-aksi agar aplikasi sasaran tidak dibanjiri
-    BROWSER_ACTION_DELAY_MS: int = 600
+    BROWSER_ACTION_DELAY_MS: int = 300
     BROWSER_TIMEOUT_MS: int = 15_000
     # Batas tindakan kerja di aplikasi, satu panggilan model per tindakan
     BROWSER_LIVE_MAX_STEPS: int = 60
