@@ -116,8 +116,17 @@ const Peralihan = (() => {
   }
 
   function rangkai(t, daftar) {
-    const items = (daftar || []).filter(d => d && d.el);
-    if (!items.length) return;
+    const items = (daftar || []).map(d => d && ({
+      el: d.el || d.panggung || d.adegan || d.elemen,
+      sampai: d.sampai ?? d.selesai ?? d.akhir ?? d.end,
+      efek: d.efek,
+      durasi: d.durasi,
+      opsi: d.opsi,
+    })).filter(d => d && d.el && d.sampai !== undefined);
+    if (!items.length) {
+      if (daftar && daftar.length) console.error('Peralihan.rangkai: elemen panggung tidak ditemukan, pakai { el, sampai, efek }');
+      return;
+    }
     const induk = items[0].el.parentElement;
     if (induk) induk.querySelectorAll('[data-peralihan]').forEach(e => { e.style.display = 'none'; });
     items.forEach(d => {
@@ -137,6 +146,7 @@ const Peralihan = (() => {
     }
     const aktif = items.find(d => t < d.sampai) || items[items.length - 1];
     aktif.el.style.display = 'block';
+    aktif.el.style.opacity = '1';
   }
 
   return { pasang, rangkai, nama: Object.keys(efek) };

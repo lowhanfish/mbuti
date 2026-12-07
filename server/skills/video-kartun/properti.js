@@ -302,6 +302,114 @@ const Properti = (() => {
     };
   }
 
-  return { latar, buat, jenis: ['meja', 'dokumen', 'aplikasi', 'chat', 'grafik', 'kalender', 'kantor', 'lencana'] };
+  function logo(nama, induk, opsi = {}) {
+    const key = String(nama || '').trim().toLowerCase();
+    const skala = opsi.skala || 1;
+    const svg = el('svg', { viewBox: '0 0 260 110', width: 260 * skala, height: 110 * skala }, induk);
+    svg.style.overflow = 'visible';
+    svg.style.filter = 'drop-shadow(0 8px 0 rgba(0,0,0,.16))';
+    const g = el('g', { transform: 'translate(130,55)' }, svg);
+    const peta = {
+      claude: ['#d97757', 'Claude', 'spark'],
+      anthropic: ['#191919', 'Anthropic', 'A'],
+      opus: ['#b85d3b', 'Claude Opus', 'spark'],
+      sonnet: ['#e0714f', 'Claude Sonnet', 'spark'],
+      codex: ['#10a37f', 'OpenAI Codex', 'hex'],
+      openai: ['#10a37f', 'OpenAI', 'hex'],
+      antigravity: ['#4285f4', 'Antigravity', 'orbit'],
+      gemini: ['#4285f4', 'Gemini', 'star'],
+      whatsapp: ['#25d366', 'WhatsApp', 'wa'],
+      facebook: ['#1877f2', 'Facebook', 'f'],
+      nintendo: ['#e60012', 'Nintendo', 'pad'],
+      hermes: ['#7c3aed', 'Hermes', 'wing'],
+      github: ['#24292f', 'GitHub', 'gh'],
+    };
+    const cocok = Object.keys(peta).find(k => key.includes(k));
+    const [warna, label, ikon] = cocok ? peta[cocok] : [opsi.warna || '#237c80', opsi.label || String(nama || 'AI'), 'badge'];
+
+    el('rect', { x: -124, y: -44, width: 248, height: 88, rx: 22, fill: '#fff6e0' }, g);
+    el('circle', { cx: -78, cy: 0, r: 28, fill: warna }, g);
+    if (ikon === 'spark') {
+      el('path', { d: 'M-78 -18 L-73 -5 L-60 0 L-73 5 L-78 18 L-83 5 L-96 0 L-83 -5Z', fill: '#fff' }, g);
+    } else if (ikon === 'hex') {
+      el('polygon', { points: '-78,-17 -63,-8 -63,9 -78,17 -93,9 -93,-8', fill: 'none', stroke: '#fff', 'stroke-width': 4.5 }, g);
+      el('circle', { cx: -78, cy: 0, r: 5, fill: '#fff' }, g);
+    } else if (ikon === 'orbit') {
+      el('ellipse', { cx: -78, cy: 0, rx: 18, ry: 8, fill: 'none', stroke: '#fff', 'stroke-width': 4, transform: 'rotate(-28 -78 0)' }, g);
+      el('circle', { cx: -78, cy: 0, r: 6, fill: '#ffd23f' }, g);
+    } else if (ikon === 'wa') {
+      el('circle', { cx: -78, cy: -1, r: 15, fill: 'none', stroke: '#fff', 'stroke-width': 4.5 }, g);
+      el('path', { d: 'M-91 10 L-94 17 L-85 14', fill: '#fff' }, g);
+    } else if (ikon === 'pad') {
+      el('rect', { x: -94, y: -10, width: 32, height: 20, rx: 8, fill: '#fff' }, g);
+      el('circle', { cx: -86, cy: 0, r: 3, fill: warna }, g);
+      el('circle', { cx: -70, cy: 0, r: 3, fill: warna }, g);
+    } else if (ikon === 'wing') {
+      el('path', { d: 'M-92 6 Q-78 -16 -62 -8 Q-72 6 -86 12Z', fill: '#fff' }, g);
+    } else {
+      const huruf = el('text', { x: -78, y: 9, 'text-anchor': 'middle', fill: '#fff', 'font-size': 26, 'font-weight': 700, 'font-family': 'Fredoka, sans-serif' }, g);
+      huruf.textContent = label.slice(0, 1).toUpperCase();
+    }
+    const teks = el('text', { x: -40, y: 8, fill: '#1b2a4a', 'font-size': label.length > 10 ? 22 : 26, 'font-weight': 700, 'font-family': 'Fredoka, sans-serif' }, g);
+    teks.textContent = opsi.label || label;
+
+    return {
+      el: svg,
+      gerak(t, o = {}) {
+        const m = o.masuk !== undefined ? back(o.masuk) : 1;
+        const rot = (o.miring ?? -2) + Math.sin(t * 2.4 + label.length) * 1.6;
+        g.setAttribute('transform', `translate(130,55) rotate(${rot.toFixed(2)}) scale(${m.toFixed(3)})`);
+      },
+    };
+  }
+
+  function watermark(induk, src, opsi = {}) {
+    const c = Object.assign({ posisi: 'kanan-atas', ukuran: 108, opasitas: 0.65, bulat: true, jarak: 36, zIndex: 95 }, opsi);
+    const img = document.createElement('img');
+    img.src = src;
+    const pos = {
+      'kanan-atas': `top:${c.jarak}px;right:${c.jarak}px`,
+      'kiri-atas': `top:${c.jarak}px;left:${c.jarak}px`,
+      'kanan-bawah': `bottom:${c.jarak}px;right:${c.jarak}px`,
+      'kiri-bawah': `bottom:${c.jarak}px;left:${c.jarak}px`,
+    }[c.posisi] || `top:${c.jarak}px;right:${c.jarak}px`;
+    img.style.cssText =
+      `position:absolute;${pos};width:${c.ukuran}px;height:${c.ukuran}px;object-fit:cover;` +
+      `opacity:${c.opasitas};pointer-events:none;z-index:${c.zIndex};` +
+      (c.bulat ? `border-radius:${c.ukuran / 2}px;border:3px solid rgba(255,255,255,0.6);` : 'border-radius:18px;') +
+      'box-shadow:0 8px 18px rgba(0,0,0,0.22)';
+    induk.appendChild(img);
+    return { el: img };
+  }
+
+  function bingkai(induk, jenis = 'papercut', opsi = {}) {
+    const div = document.createElement('div');
+    div.style.cssText = `position:absolute;inset:0;pointer-events:none;z-index:${opsi.zIndex || 85};overflow:hidden`;
+    if (jenis === 'vignette') {
+      div.style.boxShadow = 'inset 0 0 180px rgba(10,18,40,0.45)';
+    } else if (jenis === 'retro') {
+      div.style.background = 'repeating-linear-gradient(0deg,rgba(0,0,0,0.06) 0 2px,transparent 2px 6px)';
+      div.style.boxShadow = 'inset 0 0 140px rgba(0,0,0,0.42)';
+    } else if (jenis === 'kilau') {
+      div.style.border = '14px solid rgba(255,246,224,0.45)';
+      div.style.borderRadius = '40px';
+      div.style.margin = '18px';
+      div.style.boxShadow = 'inset 0 0 90px rgba(255,210,122,0.25)';
+    } else {
+      div.style.border = '18px solid rgba(255,246,224,0.85)';
+      div.style.borderRadius = '42px';
+      div.style.margin = '16px';
+      div.style.boxShadow = 'inset 0 0 0 6px rgba(27,42,74,0.08), inset 0 0 120px rgba(0,0,0,0.16)';
+    }
+    induk.appendChild(div);
+    return {
+      el: div,
+      gerak(t) {
+        if (jenis === 'kilau') div.style.opacity = (0.75 + 0.25 * Math.sin(t * 3.5)).toFixed(2);
+      },
+    };
+  }
+
+  return { latar, buat, logo, watermark, bingkai, jenis: ['meja', 'dokumen', 'aplikasi', 'chat', 'grafik', 'kalender', 'kantor', 'lencana'] };
 })();
 if (typeof window !== 'undefined') window.Properti = Properti;

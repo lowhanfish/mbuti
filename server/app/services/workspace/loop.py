@@ -27,7 +27,7 @@ CHECK_FIRST = (
     "ada dengan perintah pemeriksa. Baru selesai bila sudah sesuai."
 )
 
-MAX_STEPS = 40
+MAX_STEPS = 60
 MAX_REJECTIONS = 2
 MAX_FILE_WRITE = 400_000
 READ_LIMIT = 12000

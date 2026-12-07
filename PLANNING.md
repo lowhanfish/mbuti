@@ -1207,6 +1207,21 @@ suara; itu yang melahirkan butir 6. Model gambar Gemini terdaftar tetapi kuotany
 tidak ada model suara. **Belum:** penyambungan ke tugas (jenis langkah, lampiran hasil, biaya), unggahan suara,
 pembersihan folder otomatis, dan pengiriman hasil lewat WhatsApp.
 
+#### 0.18b Video dinamis lintas gaya, audio/subtitle, dan durasi panjang (8 Desember 2026, final)
+
+1. **Lintas gaya, tidak terkunci pada satu skill:** `video-html` berfungsi sebagai mesin fondasi netral
+   gaya (`render.js` mendukung `stills`, `video`, `segmen`, dan `gabung`; `cek.js` memeriksa layar kosong
+   serta laporan gerak). Role bebas memilih skill gaya sesuai permintaan tugas (`video-kartun` untuk
+   papercut/kartun bersendi dengan `rig.js` dan `properti.js`, atau gaya lain seperti retro/3D bila tersedia).
+2. **Suara, transkrip per kata, subtitle menyala, backsound & SFX (`suara-subtitle`):**
+   - `setup.sh` memasang `faster-whisper` di `tools/whisper-venv/` (terisolasi di folder kerja).
+   - `transkrip.py` memecah audio `masukan/` menjadi stempel waktu per kata (`transkrip.json` & `transkrip.js`).
+   - `subtitle.js` menampilkan subtitle kata menyala sinkron waktu; `audio.py` mensintesis backsound ringan
+     serta efek suara (SFX) lalu mencampurnya dengan narasi memakai FFmpeg.
+3. **Batas kerja & fakta media untuk video 80–90 detik:** `MAX_STEPS = 60` (`loop.py`), `LOCAL_LLM_MAX_TOKENS = 8192`
+   (`config.py`), dan `facts.describe()` melaporkan ada/tidaknya trek audio MP4 agar pemeriksa independen
+   menolak video bisu bila audio diminta.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)

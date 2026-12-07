@@ -35,11 +35,33 @@ function ffmpegPath() {
 
 (async () => {
   const [mode, page, out, ...rest] = process.argv.slice(2);
-  if (!['stills', 'video'].includes(mode) || !page || !out) {
+  if (!['stills', 'video', 'segmen', 'gabung'].includes(mode) || !page || !out) {
     console.error('Cara pakai yang benar:\n  node skill/video-html/render.js stills video/index.html stills 1 4 7 10\n' +
-      '  node skill/video-html/render.js video video/index.html hasil/final.mp4\n' +
-      'Argumen pertama hanya boleh "stills" atau "video".');
+      '  node skill/video-html/render.js video video/index.html hasil/final.mp4 [audio]\n' +
+      '  node skill/video-html/render.js segmen video/index.html bagian/s1.mp4 0 15\n' +
+      '  node skill/video-html/render.js gabung hasil/final.mp4 video/audio-mix.m4a bagian/s1.mp4 bagian/s2.mp4\n' +
+      'Argumen pertama hanya boleh "stills", "video", "segmen", atau "gabung".');
     process.exit(2);
+  }
+  if (mode === 'gabung') {
+    const outAbs = path.resolve(root, page);
+    const audioArg = out && out !== '-' ? path.resolve(root, out) : null;
+    const parts = rest.map(r => path.resolve(root, r));
+    if (!parts.length) {
+      console.error('Mode gabung butuh minimal 1 berkas potongan MP4.');
+      process.exit(2);
+    }
+    fs.mkdirSync(path.dirname(outAbs), { recursive: true });
+    const listFile = path.join(root, '.tmp', 'gabung-list.txt');
+    fs.mkdirSync(path.dirname(listFile), { recursive: true });
+    fs.writeFileSync(listFile, parts.map(p => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
+    const args = ['-y', '-f', 'concat', '-safe', '0', '-i', listFile,
+      ...(audioArg ? ['-i', audioArg, '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest'] : ['-c', 'copy']),
+      '-movflags', '+faststart', outAbs];
+    const ff = spawn(ffmpegPath(), args, { stdio: ['ignore', 'inherit', 'inherit'] });
+    await new Promise((res, rej) => ff.on('close', c => c === 0 ? res() : rej(new Error('ffmpeg gabung keluar dengan kode ' + c))));
+    console.log('gabung selesai:', page);
+    return;
   }
   const srv = http.createServer((req, res) => {
     const file = path.join(root, decodeURIComponent((req.url || '/').split('?')[0]));
@@ -56,7 +78,8 @@ function ffmpegPath() {
   const browser = await chromium.launch({ executablePath: chromePath(), headless: true,
     args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] });
   const p = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
-  p.on('pageerror', e => console.error('GALAT HALAMAN:', e.message));
+  const pageErrors = [];
+  p.on('pageerror', e => { pageErrors.push(e.message); console.error('GALAT HALAMAN:', e.message); });
   p.on('console', m => { if (m.type() === 'error') console.error('GALAT KONSOL:', m.text()); });
   await p.goto(`http://127.0.0.1:${srv.address().port}/${page}`, { waitUntil: 'networkidle' });
   try {
@@ -79,15 +102,24 @@ function ffmpegPath() {
   } else {
     const fps = 30;
     const total = await p.evaluate(() => window.TOTAL);
-    const n = Math.round(total * fps);
-    const audio = rest[0] ? ['-i', path.resolve(root, rest[0])] : [];
+    const startSec = mode === 'segmen' ? Math.max(0, parseFloat(rest[0] || '0')) : 0;
+    const endSec = mode === 'segmen' ? Math.min(total, parseFloat(rest[1] || String(total))) : total;
+    const dur = Math.max(0.1, endSec - startSec);
+    const n = Math.max(1, Math.round(dur * fps));
+    const outAbs = path.resolve(root, out);
+    fs.mkdirSync(path.dirname(outAbs), { recursive: true });
+    const audio = (mode === 'video' && rest[0]) ? ['-i', path.resolve(root, rest[0])] : [];
     const args = ['-y', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', ...audio,
       '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'medium', '-crf', '20',
-      ...(audio.length ? ['-c:a', 'aac', '-b:a', '160k', '-shortest'] : []),
-      '-t', String(total), '-movflags', '+faststart', path.resolve(root, out)];
+      ...(audio.length ? ['-c:a', 'aac', '-b:a', '192k', '-shortest'] : []),
+      '-t', String(dur), '-movflags', '+faststart', outAbs];
     const ff = spawn(ffmpegPath(), args, { stdio: ['pipe', 'inherit', 'inherit'] });
     for (let i = 0; i < n; i++) {
-      await p.evaluate(v => window.seek(v), i / fps);
+      await p.evaluate(v => window.seek(v), startSec + i / fps);
+      if (i === 0 && pageErrors.length) {
+        ff.kill('SIGKILL');
+        throw new Error('Render dihentikan karena galat halaman pada frame pertama: ' + pageErrors[0]);
+      }
       const buf = await p.screenshot({ type: 'jpeg', quality: 92 });
       if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
       if (i % 150 === 0) console.log(`frame ${i}/${n}`);

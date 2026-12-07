@@ -124,6 +124,8 @@ async def test_independent_checker_can_send_the_work_back(root):
 
 
 def test_measured_facts_include_video_duration_and_size(tmp_path):
+    import struct
+
     from app.services.workspace import facts
 
     picture = tmp_path / "gambar.png"
@@ -131,6 +133,20 @@ def test_measured_facts_include_video_duration_and_size(tmp_path):
 
     size = picture.stat().st_size
     assert facts.describe(picture) == f"gambar.png: {size} bita, ukuran 30x20 piksel"
+
+    def box(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I4s", 8 + len(body), kind) + body
+
+    mvhd = box(b"mvhd", b"\x00" * 12 + struct.pack(">II", 1000, 12500))
+    hdlr_sound = box(b"hdlr", b"\x00" * 8 + b"soun" + b"\x00" * 4)
+    trak_sound = box(b"trak", box(b"mdia", hdlr_sound))
+    silent = tmp_path / "diam.mp4"
+    silent.write_bytes(box(b"moov", mvhd))
+    voiced = tmp_path / "bersuara.mp4"
+    voiced.write_bytes(box(b"moov", mvhd + trak_sound))
+
+    assert "durasi 12.5 detik, tanpa audio" in facts.describe(silent)
+    assert "durasi 12.5 detik, dengan audio" in facts.describe(voiced)
 
 
 def test_repeated_reads_keep_only_the_latest_full_and_gate_only_what_is_visible():

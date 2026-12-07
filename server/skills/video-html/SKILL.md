@@ -1,44 +1,47 @@
 ---
 name: video-html
-description: Membuat video pendek bergaya potongan kertas (papercut) atau motion graphic dari kode HTML/CSS/SVG, lalu merendernya ke MP4 dengan Chromium dan FFmpeg. Pakai untuk Reels, status WhatsApp, atau video penjelasan; karakter dan efek digambar dengan kode, tanpa model gambar.
+description: Mesin dasar video vertikal 9:16 dari kode HTML/CSS/SVG (perender Chromium+FFmpeg, cek layar kosong, render per segmen, dan gabung audio). Lintas gaya: pilih skill gaya yang cocok (misalnya video-kartun untuk papercut/kartun, atau gaya retro/3D sesuai permintaan) dan suara-subtitle bila bernarasi.
 ---
 
-# Video dari HTML (open source, mirip Remotion)
+# Video dari HTML (mesin lintas gaya, mirip Remotion)
 
 Satu halaman HTML berisi seluruh video. Halaman itu menyediakan dua hal, dan hanya itu yang dibutuhkan perender:
 
 - `window.TOTAL` = durasi video dalam detik.
 - `window.seek(t)` = menata SELURUH tampilan untuk detik ke-`t`. Fungsi ini murni: hasilnya hanya bergantung pada `t`, bukan pada jam nyata, `setTimeout`, atau CSS animation yang berjalan sendiri. Dengan begitu tiap frame bisa dipotret dengan tepat.
 
+Skill ini **netral terhadap gaya visual**: pilih skill gaya sesuai permintaan tugas (misalnya `skill/video-kartun/SKILL.md` untuk gaya papercut/kartun datar, atau gaya lain bila diminta retro/3D/motion graphic). Jika ada suara narasi atau butuh backsound/SFX/subtitle kata menyala, baca juga `skill/suara-subtitle/SKILL.md`.
+
 ## Langkah kerja
 
 Baca berkas skill dengan tindakan `read` (jangan memakai `run python3`).
 
 1. **Pasang alat sekali saja** (hanya bila folder `tools/` belum ada): `bash skill/video-html/setup.sh`. Perintah ini memasang Playwright, Chromium, dan FFmpeg ke folder `tools/` dan butuh beberapa menit.
-2. **Mulai dari contoh**: untuk video bertokoh atau kartun (kasus biasa) WAJIB baca `skill/video-kartun/SKILL.md` dan `skill/peralihan-kreatif/SKILL.md`, lalu salin `skill/video-kartun/contoh-panggung.html` ke `video/index.html` dan **langsung ubah isinya** sesuai permintaan tugas sebelum merender (jangan membuang langkah merender contoh mentah). Pertahankan `<script src="../skill/video-kartun/rig.js">`, `<script src="../skill/video-kartun/properti.js">`, `<script src="../skill/peralihan-kreatif/peralihan.js">`, `window.TOTAL`, dan `window.seek`; **JANGAN** mengarang nama skrip (seperti `engine.js`) dan **JANGAN** menggambar tokoh sendiri dari kotak. Untuk 3 adegan atau lebih, WAJIB pakai `Peralihan.rangkai(t, [...])`, dan setiap panggung wajib punya `Properti.latar(...)` serta minimal 1–2 `Properti.buat(...)`. Bila tanpa tokoh, boleh dari `skill/video-html/contoh-adegan.html` (karakter kertas berlapis, latar paralaks, kartu memantul).
-3. **Periksa dengan gambar diam dulu** (cepat): `node skill/video-html/render.js stills video/index.html stills 1 4 7 10`. Selalu kerjakan dan render `video/index.html` (jangan merender berkas `index.html` lain di luar `video/`). Lalu lihat tiap gambar `stills/t*.jpg` dengan tindakan `lihat`. Perbaiki sampai karakter, teks, dan tata letaknya benar.
-4. **Render video**: `node skill/video-html/render.js video video/index.html hasil/final.mp4` (tambahkan berkas suara di akhir bila ada, mis. `masukan/suara.mp3`). Merender 30 detik memakan beberapa menit.
-5. **Periksa hasil akhir (WAJIB sebelum selesai)**: `node skill/video-html/cek.js hasil/final.mp4`.
-   Skrip ini mengambil 10 cuplikan tersebar merata dari MP4 dan menandai yang KOSONG (hampir satu
-   warna, biasanya lembar peralihan yang tidak bergeser keluar atau adegan yang belum tampil).
-   Bila ada yang KOSONG: lihat cuplikannya (`stills/cek-<detik>.jpg`), perbaiki `video/index.html`,
-   render ulang, dan periksa lagi sampai LOLOS. Sesudah LOLOS, WAJIB memanggil tindakan `lihat` pada
-   3 berkas `stills/cek-*.jpg` dari awal, tengah, DAN akhir video sebelum `done` agar semua adegan
-   benar-benar diperiksa (program menolak `done` jika belum ada gambar yang dilihat setelah render
-   terakhir). Perbaiki dengan tindakan `ganti` (tambal bagian yang rusak saja), jangan menulis ulang
-   seluruh halaman. Jangan menyatakan selesai sebelum `cek.js` LOLOS. Program juga memeriksa hal yang
-   sama dan akan menolak video yang kosong. `cek.js` juga memberi LAPORAN GERAK: bagian video yang
-   nyaris diam lebih dari 1,5 detik. Ini hanya laporan (tidak menggagalkan); bila diam itu tidak
-   disengaja, beri gerak lalu render ulang.
+2. **Bila ada suara atau butuh subtitle/backsound/SFX**: ikuti `skill/suara-subtitle/SKILL.md` dulu untuk mentranskrip stempel waktu per kata (`video/transkrip.js`) dan menyiapkan audio campuran (`video/audio-mix.m4a`).
+3. **Pilih gaya & mulai halaman `video/index.html`**:
+   - **Gaya papercut / kartun bertokoh**: baca `skill/video-kartun/SKILL.md` dan `skill/peralihan-kreatif/SKILL.md`, lalu salin `skill/video-kartun/contoh-panggung.html` ke `video/index.html` dan **langsung ubah isinya** sesuai tugas (pertahankan `rig.js`, `properti.js`, `peralihan.js`, `window.TOTAL`, dan `window.seek`; untuk ≥3 adegan pakai `Peralihan.rangkai(t, [...])`, dan setiap panggung wajib punya `Properti.latar` serta 1–2 properti/logo).
+   - **Gaya lain (retro, 3D, tipografi/motion graphic tanpa tokoh)**: ikuti skill gaya yang tersedia atau mulai dari `skill/video-html/contoh-adegan.html` + `skill/peralihan-kreatif/peralihan.js`, dengan tetap menjaga `window.TOTAL`, `window.seek(t)`, dan ukuran 1080×1920.
+   - **JANGAN** mengarang nama berkas skrip yang tidak ada (seperti `engine.js`).
+4. **Periksa dengan gambar diam dulu** (cepat): `node skill/video-html/render.js stills video/index.html stills 1 15 35 60`. Selalu kerjakan dan render `video/index.html` (jangan merender berkas `index.html` lain di luar `video/`). Lalu lihat tiap gambar `stills/t*.jpg` dengan tindakan `lihat`.
+5. **Render video**:
+   - Video singkat (≤ 45 detik): `node skill/video-html/render.js video video/index.html hasil/final.mp4 [video/audio-mix.m4a]`
+   - Video panjang (> 45 detik, mis. 80–90 detik): boleh langsung mode `video`, atau pecah per segmen lalu gabung agar lebih aman dan mudah ditambal per bagian:
+     ```bash
+     node skill/video-html/render.js segmen video/index.html bagian/s1.mp4 0 30
+     node skill/video-html/render.js segmen video/index.html bagian/s2.mp4 30 60
+     node skill/video-html/render.js segmen video/index.html bagian/s3.mp4 60 87
+     node skill/video-html/render.js gabung hasil/final.mp4 video/audio-mix.m4a bagian/s1.mp4 bagian/s2.mp4 bagian/s3.mp4
+     ```
+6. **Periksa hasil akhir (WAJIB sebelum selesai)**: `node skill/video-html/cek.js hasil/final.mp4`.
+   Skrip ini mengambil 10 cuplikan tersebar merata dari MP4 dan menandai yang KOSONG (hampir satu warna). Bila ada yang KOSONG: lihat cuplikannya (`stills/cek-<detik>.jpg`), perbaiki `video/index.html` dengan `ganti`, render ulang (atau render ulang segmen yang rusak saja lalu `gabung`), dan cek lagi sampai LOLOS. Sesudah LOLOS, WAJIB memanggil tindakan `lihat` pada 3 berkas `stills/cek-*.jpg` dari awal, tengah, DAN akhir video sebelum `done`. Jangan lupa memeriksa bahwa audio campuran benar-benar ada bila video diminta bersuara.
 
-Ukuran halaman tetap 1080x1920 (vertikal). Durasi 30 detik berarti `TOTAL = 30`.
+Ukuran halaman tetap 1080x1920 (vertikal).
 
 Baca juga sebelum menata gerak dan peralihan (agar tidak kaku):
 - `skill/animasi-dasar/SKILL.md`: 12 prinsip animasi, durasi, easing, hukum gerak, dan daftar larangan.
-- `skill/video-kartun/SKILL.md`: tokoh bersendi yang bergerak (`rig.js`), satu panggung per adegan,
-  dan latar hidup. Pakai bila videonya bertokoh atau bergaya kartun.
-- `skill/peralihan-kreatif/SKILL.md`: pustaka peralihan antar adegan (`peralihan.js`) dan aturan
-  memilihnya. Pakai bila ada lebih dari dua adegan.
+- `skill/peralihan-kreatif/SKILL.md`: pustaka peralihan antar adegan (`Peralihan.rangkai`) dan aturan memilihnya.
+- `skill/suara-subtitle/SKILL.md`: transkrip Whisper per kata, subtitle kata menyala, backsound & SFX.
+- `skill/video-kartun/SKILL.md`: khusus gaya papercut / kartun bersendi (`rig.js`, `properti.js`).
 
 ## Resep gaya papercut
 

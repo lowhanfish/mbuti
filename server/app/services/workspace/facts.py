@@ -47,6 +47,8 @@ def _mp4(data: bytes) -> dict:
                 width, height = struct.unpack(">II", data[stop - 8 : stop])
                 if width >> 16 and height >> 16:
                     found["lebar"], found["tinggi"] = width >> 16, height >> 16
+            elif kind == b"hdlr" and b"soun" in data[body:stop]:
+                found["audio"] = True
 
     walk(0, len(data))
     return found
@@ -62,6 +64,7 @@ def describe(path: Path) -> str:
             facts = _mp4(path.read_bytes())
             if facts.get("detik") is not None:
                 parts.append(f"durasi {facts['detik']} detik")
+                parts.append("dengan audio" if facts.get("audio") else "tanpa audio")
             if "lebar" in facts:
                 parts.append(f"ukuran {facts['lebar']}x{facts['tinggi']} piksel")
         elif suffix in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
