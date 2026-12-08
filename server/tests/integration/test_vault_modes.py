@@ -266,3 +266,29 @@ async def test_a_follow_up_after_the_task_ends_becomes_a_new_task_to_confirm(
     assert "Balas *ya* untuk memulai" in reply
     reply = await say(database, "ya")
     assert reply.startswith("Tugas dibuat untuk Rani"), reply
+
+
+async def test_an_addition_while_the_role_works_reaches_the_job(
+    world, sign_in, database, queued_runs, queued_tasks, monkeypatch
+):
+    agent, account_id = await prepare(world, APP, access="ask")
+    owner = await sign_in("a_member")
+    await verified(owner, database)
+    task_id = await create_task(
+        owner, agent, title="Laporan harian", brief="Isi laporan harian.", app_account_id=account_id
+    )
+    await run(database, task_id, ScriptedLlm())
+    run_id = queued_runs.pop(0)
+    assert await runner._claim(world.sessions, uuid.UUID(run_id)) is None
+    async with database() as session:
+        code = await session.scalar(select(WaRequest.code))
+    assert "Dicatat" in await say(database, f"#SETUJU-{code}")
+
+    llm = ChatLlm("Semua kegiatan untuk tanggal 7 Desember 2026.")
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: llm)
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: llm)
+    reply = await say(database, "untuk tanggal 7 ya semuanya")
+    assert "Diteruskan ke pekerjaan yang sedang berjalan" in reply, reply
+    async with database() as session:
+        row = await session.get(BrowserRun, uuid.UUID(run_id))
+        assert "tanggal 7 Desember 2026" in row.inputs["perintah"]

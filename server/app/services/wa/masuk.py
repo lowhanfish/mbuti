@@ -430,7 +430,15 @@ async def _follows_up(session: AsyncSession, number, member, command: dict) -> b
         .limit(1)
     )
     task = await session.get(Task, request.task_id) if request else None
-    if task is None or task.status not in FINISHED or command.get("action", "task") != "task":
+    if command.get("action", "task") != "task":
+        return False
+    # Tambahan atas pekerjaan yang sedang berjalan juga dibaca role, bukan dijadikan tugas baru
+    run = await diskusi.working_run(session, member)
+    if run is not None:
+        agent = await session.get(Agent, run.agent_id)
+        role = command.get("role", "").lower()
+        return not role or (agent is not None and agent.name.lower() == role)
+    if task is None or task.status not in FINISHED:
         return False
     agent = await session.get(Agent, request.agent_id) if request.agent_id else None
     role = command.get("role", "").lower()
@@ -462,10 +470,8 @@ async def _is_chat(
     if focus is None or intent.kind != "decision" or intent.decision == "rejected":
         return False
     if intent.decision == "revise":
-        if focus.status == "decided":
-            task = await session.get(Task, focus.task_id)
-            return task is not None and task.status in FINISHED
-        return await _permission_only(session, focus)
+        # Yang sudah diputuskan tidak bisa direvisi lewat keputusan lagi: dibicarakan
+        return focus.status == "decided" or await _permission_only(session, focus)
     # Izin akses yang disertai permintaan ("ya, tapi lihat dulu")
     approval = await session.get(Approval, focus.approval_id)
     return (

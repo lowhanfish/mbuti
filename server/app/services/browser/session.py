@@ -45,6 +45,9 @@ COVERED = (
 QUIET_SECONDS = 0.3
 # Batas menunggu permintaan baca (aplikasi yang terus bertanya ke server tidak pernah tenang)
 READ_WAIT_SECONDS = 8
+# Halaman yang belum berisi apa pun (aplikasi lambat) ditunggu selama ini, lalu dibuka ulang sekali
+BLANK_WAIT_SECONDS = 20
+BLANK_TEXT = 200
 # Lama menunggu kolom masuk menghilang sesudah tombolnya ditekan
 LOGIN_GONE_MS = 3000
 HIDDEN = "‹rahasia›"
@@ -113,6 +116,10 @@ class Cancelled(Exception):
     """Pengguna menghentikan putaran."""
 
 
+def _blank(observation: dict) -> bool:
+    return not observation["elements"] and len(observation["text"].strip()) < BLANK_TEXT
+
+
 class Hooks(Protocol):
     async def event(
         self, message: str, status: str = "done", step_no: int | None = None, shot=None
@@ -124,7 +131,8 @@ class Hooks(Protocol):
 
     async def before_risk(self) -> None: ...
 
-    async def remember(self, memory: dict) -> None: ...
+    # Mengembalikan perintah terbaru bila pemilik menambahinya selagi role bekerja
+    async def remember(self, memory: dict) -> str | None: ...
 
     async def keep_file(self, name: str, extension: str, source: str, data: bytes) -> str: ...
 
@@ -290,6 +298,23 @@ class Session:
             await asyncio.sleep(0.05)
 
     async def observe(self) -> dict:
+        observation = await self._read_page()
+        for reopen in (False, True):
+            if not _blank(observation):
+                break
+            if reopen:
+                # Dibuka ulang dengan goto (GET), bukan reload, agar tidak ada kiriman terulang
+                with contextlib.suppress(PlaywrightError):
+                    await self.page.goto(self.page.url, timeout=settings.BROWSER_TIMEOUT_MS)
+                await self.settle()
+                observation = await self._read_page()
+            until = time.monotonic() + BLANK_WAIT_SECONDS
+            while _blank(observation) and time.monotonic() < until:
+                await asyncio.sleep(1)
+                observation = await self._read_page()
+        return observation
+
+    async def _read_page(self) -> dict:
         for attempt in range(3):
             try:
                 return await self.page.evaluate(PAGE_SCRIPT)

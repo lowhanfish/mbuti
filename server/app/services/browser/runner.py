@@ -121,11 +121,13 @@ class DbHooks:
             run.submitted_at = utcnow()
             await session.commit()
 
-    async def remember(self, memory: dict) -> None:
+    async def remember(self, memory: dict) -> str | None:
         async with self.sessions() as session:
             run = await self._alive(session)
             run.memory = dict(memory)
+            command = run.inputs.get("perintah")
             await session.commit()
+        return command
 
     async def keep_file(self, name: str, extension: str, source: str, data: bytes) -> str:
         async with self.sessions() as session:

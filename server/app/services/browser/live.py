@@ -1110,7 +1110,8 @@ class Work:
             began = time.monotonic()
             # Disimpan tiap langkah agar keadaannya bisa dilihat selagi putaran berjalan;
             # sekaligus memeriksa putaran belum dihentikan
-            await hooks.remember(memory)
+            # Tambahan atau koreksi pemilik selagi bekerja ikut dipakai mulai langkah ini
+            self.command = await hooks.remember(memory) or self.command
             saved = time.monotonic()
             observation = await session.observe()
             if observation["captcha"]:

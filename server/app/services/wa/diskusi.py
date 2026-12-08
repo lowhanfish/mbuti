@@ -161,6 +161,16 @@ Aturan pekerjaan: yang menunggu sekarang adalah izin menekan satu tombol
 di aplikasi. Isinya tidak bisa diubah dari sini; bila pemilik ingin lain, sarankan menolak, lalu
 memberi tugas lagi dengan permintaannya. change kosong."""
 
+WORKING_RULE = """
+
+Aturan pekerjaan: Anda SEDANG mengerjakan tugas "{title}" di aplikasi. Bila pesan sekarang menambah
+atau mengoreksi isi pekerjaan itu (tanggal, jam, isian, urutan, batasan), tulis di change satu
+kalimat lengkap yang bisa langsung dikerjakan; sistem meneruskannya ke pekerjaan yang berjalan. Bila
+pemilik hanya bertanya atau mengobrol, change kosong, dan jangan berkata sudah mencatat sesuatu.
+task_title dan task_brief hanya untuk pekerjaan LAIN yang jelas terpisah."""
+# Putaran kerja aplikasi yang masih bisa menerima tambahan dari pemilik
+WORKING = ("queued", "running", "waiting_otp", "waiting_answer")
+
 SCHEMA = {
     "type": "OBJECT",
     "properties": {
@@ -493,6 +503,17 @@ async def _from_internet(
     return f"{reply[:1200]}\n\n_Dari internet:_\n{links}"
 
 
+async def working_run(session: AsyncSession, member: Membership) -> BrowserRun | None:
+    """Pekerjaan di aplikasi milik pemilik ini yang sedang berjalan."""
+    return await session.scalar(
+        select(BrowserRun)
+        .join(Task, Task.id == BrowserRun.task_id)
+        .where(Task.created_by_member_id == member.id, BrowserRun.status.in_(WORKING))
+        .order_by(BrowserRun.created_at.desc())
+        .limit(1)
+    )
+
+
 async def talk(
     session: AsyncSession,
     member: Membership,
@@ -520,6 +541,13 @@ async def talk(
     waiting = request is not None and request.status == "open"
     access = waiting and permintaan.is_access(approval)
     press = waiting and permintaan.is_press(approval)
+    # Pekerjaan yang sedang berjalan lebih penting daripada pekerjaan terakhir yang dibicarakan
+    run = None if waiting else await working_run(session, member)
+    if run is not None:
+        task = await session.get(Task, run.task_id)
+        agent = await session.get(Agent, run.agent_id)
+        step = await session.get(TaskStep, run.step_id) if run.step_id else None
+        request = request if request and request.task_id == run.task_id else None
     searchable = await _may_search(session, agent)
     system = SYSTEM.format(
         name=agent.name,
@@ -528,8 +556,16 @@ async def talk(
         instructions=(agent.instructions or "-")[:1500],
         internet=CAN_SEARCH if searchable else CANNOT_SEARCH,
     )
-    system += ACCESS_RULE if access else PRESS_RULE if press else ""
-    system += "" if access or press else RESULT_RULE if waiting else TASK_RULE
+    if access:
+        system += ACCESS_RULE
+    elif press:
+        system += PRESS_RULE
+    elif waiting:
+        system += RESULT_RULE
+    elif run is not None:
+        system += WORKING_RULE.format(title=task.title[:150])
+    else:
+        system += TASK_RULE
     history = await _history(session, number.phone, skip_ref)
     chunks = await _documents(session, agent, meaning)
     prompt = "\n".join(
@@ -577,7 +613,16 @@ async def talk(
         reply = found or "Saya sudah cari di internet, tetapi belum menemukan jawabannya."
     lines = [f"*{agent.name}:* {reply}"]
     change = " ".join(str(data.get("change") or "").split())[:300]
-    changed = access and change and await _change_task(session, approval, task, change)
+    changed = False
+    if change and access:
+        changed = await _change_task(session, task, change, ("waiting_approval",))
+    elif change and run is not None:
+        changed = await _change_task(session, task, change, WORKING)
+        if changed:
+            lines.append(f'\n_Diteruskan ke pekerjaan yang sedang berjalan: "{change}"._')
+        else:
+            lines.append("\n_Pekerjaannya sudah berhenti, jadi tambahan ini belum masuk._")
+        return "\n".join(lines)
     if access and data.get("permit") is True and permits(text):
         # Dicatat sebagai keputusan oleh `masuk`, lewat jalan yang sama dengan "ya"
         session.info["wa_permit"] = True
@@ -615,17 +660,18 @@ async def talk(
     return "\n".join(lines)
 
 
-async def _change_task(session: AsyncSession, approval: Approval, task: Task, change: str) -> bool:
-    """Perubahan dari pemilik ditambahkan ke tugas dan ke perintah yang menunggu."""
+async def _change_task(
+    session: AsyncSession, task: Task, change: str, statuses: tuple[str, ...]
+) -> bool:
+    """Perubahan dari pemilik ditambahkan ke tugas dan ke perintah putaran kerjanya."""
     await flow.lock_task(session, task.id)
-    await session.refresh(approval)
     await session.refresh(task)
     run = await session.scalar(
         select(BrowserRun)
-        .where(BrowserRun.task_id == task.id, BrowserRun.status == "waiting_approval")
+        .where(BrowserRun.task_id == task.id, BrowserRun.status.in_(statuses))
         .execution_options(populate_existing=True)
     )
-    if approval.status != "pending" or run is None:
+    if run is None:
         return False
     line = f"\nPerubahan dari pemilik (mengalahkan yang di atas): {change}"
     command = run.inputs.get("perintah", "")
