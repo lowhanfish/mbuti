@@ -1247,6 +1247,25 @@ bisa ditambah sendiri), dan `SKILL.md` di `server/skills/` hanya dibaca ruang ke
 
 **Status:** belum dikerjakan.
 
+### 0.20 Pilihan konfirmasi di setiap tugas (8 Desember 2026, diminta pengguna)
+
+Setiap tugas yang diberikan harus punya pilihan **butuh konfirmasi** atau **tidak**. Tugas yang tidak butuh konfirmasi
+langsung dikerjakan sampai selesai tanpa bertanya kepada pengguna.
+
+1. Pilihan ada di semua jalan memberi tugas: formulir tugas, tugas rutin, dan perintah lewat WhatsApp.
+2. *Tanpa konfirmasi:* role tidak meminta persetujuan di tengah atau di akhir pekerjaan; hasilnya cukup dilaporkan.
+   Penilaian antar-role tetap berjalan karena tidak melibatkan pengguna.
+
+Batas yang mengikuti aturan yang sudah ada (usulan Claude, belum ditegaskan pengguna):
+
+- Pilihan akun brankas (0.17 butir 3) tetap berlaku: bila akunnya *tanya dulu* untuk akses atau mengubah data, pilihan
+  di tugas tidak mengalahkannya. Hanya pemilik akun yang bisa mengubahnya ke *otomatis*.
+- Pembayaran tetap tidak pernah dijalankan.
+- Role tetap boleh bertanya bila data yang diperlukan tidak ada atau ia buntu; tidak boleh mengarang.
+- Bawaannya *butuh konfirmasi*.
+
+**Status:** belum dikerjakan.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
