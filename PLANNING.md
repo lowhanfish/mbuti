@@ -1256,10 +1256,12 @@ langsung dikerjakan sampai selesai tanpa bertanya kepada pengguna.
 2. *Tanpa konfirmasi:* role tidak meminta persetujuan di tengah atau di akhir pekerjaan; hasilnya cukup dilaporkan.
    Penilaian antar-role tetap berjalan karena tidak melibatkan pengguna.
 
-Batas yang mengikuti aturan yang sudah ada (usulan Claude, belum ditegaskan pengguna):
+3. **Pilihan brankas mengalahkan pilihan di tugas** (ditegaskan pengguna): bila akunnya *tanya dulu* (0.17 butir 3)
+   untuk akses atau mengubah data, tugas tanpa konfirmasi tetap meminta izin. Hanya pemilik akun yang bisa mengubahnya
+   ke *otomatis*.
 
-- Pilihan akun brankas (0.17 butir 3) tetap berlaku: bila akunnya *tanya dulu* untuk akses atau mengubah data, pilihan
-  di tugas tidak mengalahkannya. Hanya pemilik akun yang bisa mengubahnya ke *otomatis*.
+Batas lain yang mengikuti aturan yang sudah ada (usulan Claude, belum ditegaskan pengguna):
+
 - Pembayaran tetap tidak pernah dijalankan.
 - Role tetap boleh bertanya bila data yang diperlukan tidak ada atau ia buntu; tidak boleh mengarang.
 - Bawaannya *butuh konfirmasi*.
