@@ -1291,7 +1291,10 @@ bisa dibatalkan.** Berlaku mula-mula untuk kerja di aplikasi; role lain dan vide
 **Urutan:** butir 1-2 dan 4-5, lalu uji di aplikasi yang belum pernah dilihat role (titik penentuan), baru butir 3, 6,
 7, kemudian role lain dan video. Ukuran berhasil: tugas selesai di aplikasi asing tanpa catatan atau kode khusus.
 
-**Status:** sedang dikerjakan.
+**Status (9 Desember 2026, dini hari):** butir 1, 2, 4, 5 sudah dibuat. Uji aplikasi asing buatan sendiri (dropdown,
+kalender, tombol simpan tak standar) berhasil dengan model sungguhan, dan di e-Kinerja asli dua kegiatan (UJI COBA)
+tersimpan. Belum: butir 3, 6, 7, 8. Temuan: peramban yang ditutup setiap menunggu persetujuan membuat role mengisi
+ulang dari awal dan berbeda-beda (butir 6 paling mendesak); `gemini-3.8-flash` dan `3.6-flash` sering tidak tersedia.
 
 ---
 
