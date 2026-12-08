@@ -129,3 +129,23 @@ async def test_a_helper_button_needs_no_approval_but_a_sending_one_does(app):  #
         by_name = {e["name"]: e for e in found["elements"]}
         outcome = await work.click(by_name["Simpan"], found, "ubah")
         assert outcome.status == "waiting_approval" and not session.gate.writes
+
+
+async def test_approval_follows_what_is_in_the_form_not_how_it_was_typed(app):  # noqa: F811
+    async with open_session(credentials(app), FakeHooks()) as session:
+        await session.goto()
+        await session.page.set_content(
+            "<form><input name=uraian value=Rapat><button type=button>Simpan</button></form>"
+            f"<p>{'Keterangan halaman ini. ' * 12}</p>"
+        )
+        memory = live.new_memory()
+        work = live.Work(session, None, "x", "", [], [], {}, memory)
+        found = await session.observe()
+        button = next(e for e in found["elements"] if e["name"] == "Simpan")
+        work.form = await session.form_values(button)
+        assert work.form == [["uraian", "Rapat"]]
+        memory["approved"] = {"key": "k", "values": [], "target": {}, "form": work.form}
+        work.typed["kotak cari"] = "rap"
+        assert work._approved_for("k")
+        work.form = [["uraian", "Lain"]]
+        assert not work._approved_for("k")

@@ -548,6 +548,8 @@ class Work:
         guidance: str = "",
     ):
         self.guidance = guidance
+        # Isi formulir tombol yang sedang ditimbang
+        self.form: list = []
         self.errors = 0
         self.seen: dict[tuple, int] = {}
         self.session = session
@@ -711,6 +713,7 @@ class Work:
             "kind": "approval",
             "question": question,
             "values": self.values(),
+            "form": self.form,
             "choices": [],
             "shot": shot,
             "key": key,
@@ -822,7 +825,12 @@ class Work:
 
     def _approved_for(self, key: str) -> bool:
         approved = self.memory["approved"]
-        return bool(approved) and approved["key"] == key and approved["values"] == self.values()
+        if not approved or approved["key"] != key:
+            return False
+        # Isi formulirnya yang dibandingkan; cara mengisinya boleh berbeda
+        if approved.get("form"):
+            return approved["form"] == self.form
+        return approved["values"] == self.values()
 
     async def click(
         self, element: dict, observation: dict, effect: str = "baca"
@@ -848,6 +856,7 @@ class Work:
         if risk == "payment":
             raise Refused(NO_PAYMENT)
         key = button_key(observation["url"], element)
+        self.form = await session.form_values(element)
         if any(s["key"] == key and s["values"] == self.values() for s in self.memory["sent"]):
             raise Refused(ALREADY_SENT)
         name = element.get("name", "")
@@ -1203,6 +1212,7 @@ class Work:
             return
         if button_key(observation["url"], element) != approved["key"]:
             return
+        self.form = await self.session.form_values(element)
         if self._approved_for(approved["key"]):
             # Tombol yang disetujui bisa jadi langkah jalan pintas yang sedang menunggu
             path, position = self.memory["path"], self.memory["path_pos"]

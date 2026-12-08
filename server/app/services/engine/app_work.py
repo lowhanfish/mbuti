@@ -224,6 +224,7 @@ async def decide(
         _resume(task, run, run.memory)
         return
     approved = {k: pending[k] for k in ("key", "values", "target")}
+    approved["form"] = pending.get("form")
     await records.add_event(session, run, f"Disetujui {name}.", "done")
     run.approved_by_member_id = member.id
     _resume(task, run, {**run.memory, "approved": approved})

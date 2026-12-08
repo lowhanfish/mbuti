@@ -151,6 +151,21 @@ FOCUSED = """() => {
 }"""
 
 
+# Isi kolom di sekitar sebuah tombol: formulir atau jendelanya
+FORM_VALUES = """el => {
+  const root = el.closest('form, [role=dialog], [aria-modal=true], .modal') || document;
+  const found = [];
+  for (const f of root.querySelectorAll('input, textarea, select')) {
+    if (['hidden', 'password', 'search', 'button', 'submit'].includes(f.type)) continue;
+    if (f.hasAttribute('data-mbuti-secret')) continue;
+    const value = ['checkbox', 'radio'].includes(f.type) ? (f.checked ? 'dicentang' : '') : f.value;
+    const label = f.name || f.getAttribute('aria-label') || f.placeholder || f.type;
+    if (value) found.push([label.slice(0, 80), String(value).slice(0, 200)]);
+  }
+  return found;
+}"""
+
+
 class Refused(Exception):
     """Satu tindakan ditolak program; saat belajar, model diberi tahu dan boleh memilih lain."""
 
@@ -528,6 +543,13 @@ class Session:
             raise Stop(PAYMENT)
         await self._act(self.page.keyboard.type(text, delay=20))
         await self.settle()
+
+    async def form_values(self, element: dict) -> list:
+        """Yang akan ikut terkirim bila tombol itu ditekan, sebatas yang berupa kolom."""
+        try:
+            return await self.locate(element).evaluate(FORM_VALUES, timeout=3000)
+        except PlaywrightError:
+            return []
 
     async def at_point(self, x: float, y: float) -> dict | None:
         return await self.page.evaluate(AT_POINT, [x, y])
