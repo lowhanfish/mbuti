@@ -1,6 +1,5 @@
 """Gerakan bantu: menunggu, menggulir, dan papan ketik tidak boleh menjadi jalan mengubah data."""
 
-
 import pytest
 
 from app.services.browser import live, runner
@@ -173,3 +172,27 @@ async def test_a_held_browser_presses_the_approved_button_on_the_same_page(app):
         )
         assert outcome.status == "succeeded" and len(outcome.memory["sent"]) == 1
         assert live.HELD in model.prompts[0]
+
+
+async def test_done_is_refused_while_a_new_entry_is_still_unsent(app):  # noqa: F811
+    page = (
+        "<form><input id=u name=uraian><textarea id=t></textarea></form>"
+        f"<p>Kegiatan berhasil disimpan. {'Keterangan halaman ini. ' * 12}</p>"
+    )
+    async with open_session(credentials(app), FakeHooks()) as session:
+        await session.goto()
+        await session.page.set_content(page)
+        memory = {**live.new_memory(), "sent": [{"key": "a", "values": []}]}
+        memory["outputs"] = [{"label": "Pesan aplikasi", "value": "Kegiatan berhasil disimpan."}]
+        memory["decisions"] = [{}]
+        work = live.Work(session, None, "x", "", [], [], {}, memory)
+        await session.page.fill("#u", "Rapat kedua")
+        work.typed["uraian"] = "Rapat kedua"
+        done = {"action": "done", "answer": "Kedua kegiatan sudah disimpan."}
+        outcome = await work.act(done, await session.observe())
+        assert not isinstance(outcome, live.Outcome)
+        assert "BELUM tersimpan" in memory["history"][-1] and "Rapat kedua" in memory["history"][-1]
+        # Kolom yang dikosongkan, atau formulir yang sudah tertutup, tidak menghalangi
+        await session.page.fill("#u", "")
+        outcome = await work.act(done, await session.observe())
+        assert outcome.status == "succeeded"

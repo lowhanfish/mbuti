@@ -313,6 +313,11 @@ NOTHING_SENT = (
     "kolomnya lalu tekan tombol simpannya; bila tidak bisa, jawab apa adanya bahwa belum "
     "dikerjakan."
 )
+NOT_SENT_YET = (
+    "Isian ini diketik sesudah pengiriman terakhir dan masih ada di layar, jadi BELUM tersimpan: "
+    "{values}. Pesan berhasil yang masih tampil adalah untuk kiriman sebelumnya. Tekan tombol "
+    "simpannya; bila memang tidak untuk dikirim, kosongkan dulu kolomnya, atau tanya pemilik."
+)
 
 
 def ungrounded(reply: str, read_texts: list[str]) -> list[str]:
@@ -577,6 +582,20 @@ class Work:
             self.typed[name_of(step)] = step["text"]
         elif step["action"] == "check":
             self.typed[name_of(step)] = "dicentang"
+
+    async def left_unsent(self) -> list[str]:
+        """
+        Sesudah ada kiriman: isian baru yang masih tampak di layar tetapi belum dikirim. Tanpa ini
+        pesan "berhasil" dari kiriman sebelumnya bisa dikira untuk isian berikutnya.
+        """
+        if not self.memory["sent"] or not self.typed:
+            return []
+        shown = await self.session.shown_values()
+        return [
+            f'{label} = "{self.session.redact(value)}"'
+            for label, value in self.typed.items()
+            if " ".join(value.split()) in shown
+        ]
 
     def record(self, step: dict, *, permit: bool = False) -> None:
         self.remember_input(step)
@@ -1365,6 +1384,8 @@ class Work:
                     raise Refused("Jawaban masih kosong; isi answer.")
                 if not memory["sent"] and CLAIMS_SAVED.search(reply):
                     raise Refused(NOTHING_SENT)
+                if left := await self.left_unsent():
+                    raise Refused(NOT_SENT_YET.format(values="; ".join(left)))
                 if missing := ungrounded(reply, [o["value"] for o in memory["outputs"]]):
                     raise Refused(UNGROUNDED.format(values="; ".join(missing)))
                 note = session.redact(str(answer.get("manual_note") or "")).strip()

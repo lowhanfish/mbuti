@@ -166,6 +166,14 @@ FORM_VALUES = """el => {
 }"""
 
 
+# Isi kolom tulis yang sedang tampak di layar
+SHOWN_VALUES = """() => [...document.querySelectorAll('input, textarea')]
+  .filter(f => !['hidden', 'password', 'search', 'checkbox', 'radio', 'button', 'submit']
+    .includes(f.type) && !f.hasAttribute('data-mbuti-secret'))
+  .filter(f => f.getClientRects().length && getComputedStyle(f).visibility !== 'hidden')
+  .map(f => f.value.replace(/\\s+/g, ' ').trim()).filter(Boolean)"""
+
+
 class Refused(Exception):
     """Satu tindakan ditolak program; saat belajar, model diberi tahu dan boleh memilih lain."""
 
@@ -552,6 +560,13 @@ class Session:
             return await self.locate(element).evaluate(FORM_VALUES, timeout=3000)
         except PlaywrightError:
             return []
+
+    async def shown_values(self) -> set[str]:
+        found: set[str] = set()
+        for frame in self.page.frames:
+            with contextlib.suppress(PlaywrightError):
+                found.update(await frame.evaluate(SHOWN_VALUES))
+        return found
 
     async def at_point(self, x: float, y: float) -> dict | None:
         return await self.page.evaluate(AT_POINT, [x, y])
