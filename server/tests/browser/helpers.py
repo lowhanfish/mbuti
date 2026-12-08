@@ -82,6 +82,11 @@ class ScriptedModel:
             # `name` = tombol papan ketik, `source` = nama kolom yang difokuskan
             ref = {"element": self._ref(source, user)} if source else {}
             return {"action": "key", "text": name, **ref}
+        if action == "mouse":
+            # `name` = [x, y] skala 0-1000, `source` = efek
+            return {"action": "mouse", "x": name[0], "y": name[1], "effect": source or "baca"}
+        if action in ("type", "script"):
+            return {"action": action, "text": name}
         if action == "hover-text":
             return {"action": "hover", "text": name}
         if action == "open":

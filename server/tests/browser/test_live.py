@@ -187,7 +187,7 @@ async def test_asks_the_owner_for_otp_and_for_directions_when_stuck(app):
 
 
 async def test_a_repeated_action_is_warned_then_asks_for_directions(app):
-    script = (*LOGIN, *[("click", "Data Pegawai")] * 7)
+    script = (*LOGIN, *[("click", "Data Pegawai")] * 14)
     outcome, model, _ = await command(app, script)
     assert outcome.status == "waiting_answer" and "mengulang" in outcome.pending["question"]
     # Sebelum dihentikan, role diingatkan untuk mencoba cara lain

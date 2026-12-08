@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import difflib
 import io
+import json
 import logging
 import os
 import re
@@ -124,6 +125,32 @@ PRESSES_BUTTON = """() => {
 }"""
 
 
+# Kolom rahasia yang masih terisi atau tampil di bingkai mana pun
+HAS_SECRET = """() => !!document.querySelector('input[type=password], [data-mbuti-secret]')"""
+SCRIPT_SECONDS = 15
+SCRIPT_LIMIT = 4000
+# Token sesi yang bisa terbaca skrip tidak diteruskan ke model
+TOKEN_LIKE = re.compile(r"eyJ[\w-]+\.[\w.-]+|[A-Za-z0-9_+/=-]{48,}")
+# Elemen di sebuah titik layar: nomor elemennya bila terdaftar
+AT_POINT = """([x, y]) => {
+  let el = document.elementFromPoint(x, y);
+  while (el && el.shadowRoot && el.shadowRoot.elementFromPoint(x, y) &&
+         el.shadowRoot.elementFromPoint(x, y) !== el) el = el.shadowRoot.elementFromPoint(x, y);
+  if (!el) return null;
+  const listed = el.closest('[data-mbuti-ref]');
+  const name = (el.getAttribute('aria-label') || el.innerText || el.getAttribute('title') || '')
+    .replace(/\\s+/g, ' ').trim().slice(0, 60);
+  return {ref: listed ? Number(listed.getAttribute('data-mbuti-ref')) : null, name};
+}"""
+FOCUSED = """() => {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el) return {};
+  return {type: el.type || '', autocomplete: el.getAttribute('autocomplete') || '',
+    name: el.getAttribute('aria-label') || el.name || el.placeholder || '', selector: el.id || ''};
+}"""
+
+
 class Refused(Exception):
     """Satu tindakan ditolak program; saat belajar, model diberi tahu dan boleh memilih lain."""
 
@@ -195,6 +222,8 @@ class Session:
         self.login_failures = 0
         self.logged_in = False
         self._codes: set[str] = set()
+        # Halaman ini sudah dijalankani skrip role, jadi dimuat ulang sebelum rahasia diisikan
+        self.scripted = False
         # Diisi hanya bila sesi ini menerima berkas (kerja di aplikasi)
         self.captures = False
         self.received: list[Received] = []
@@ -473,18 +502,72 @@ class Session:
         await self.page.mouse.wheel(0, -SCROLL_PIXELS if up else SCROLL_PIXELS)
         await self.settle()
 
-    async def press_key(self, element: dict | None, key: str) -> None:
+    async def press_key(self, element: dict | None, key: str, free: bool = False) -> None:
         """
-        Satu tombol papan ketik. Enter tidak menekan tombol atau tautan: yang itu harus lewat
-        click agar efeknya dinilai dan, bila mengubah data, disetujui pemilik. Kiriman data dari
-        Enter di kolom isian tetap ditahan penjaga.
+        Satu tombol atau gabungan tombol. Tanpa `free` (brankas: tanya dulu), Enter tidak
+        menekan tombol atau tautan: yang itu lewat click agar bisa disetujui pemilik.
         """
         if element is not None:
             await self._act(self.locate(element).focus(timeout=settings.BROWSER_TIMEOUT_MS))
-        if key == "Enter" and await self.page.evaluate(PRESSES_BUTTON):
+        if not free and key.endswith("Enter") and await self.page.evaluate(PRESSES_BUTTON):
             raise Refused("Tombol atau tautan ditekan dengan click, bukan Enter.")
-        await self._act(self.page.keyboard.press(key))
+        try:
+            await self.page.keyboard.press(key)
+        except PlaywrightError:
+            raise Refused(f"Tombol papan ketik {key} tidak dikenal.") from None
         await self.settle()
+
+    async def type_text(self, text: str) -> None:
+        """Ketik pada bagian yang sedang aktif, mis. daftar atau kalender buatan sendiri."""
+        focused = await self.page.evaluate(FOCUSED)
+        if focused.get("type") == "password":
+            raise Refused("Kolom password hanya boleh diisi password dari brankas.")
+        if is_card_field(focused):
+            raise Stop(PAYMENT)
+        await self._act(self.page.keyboard.type(text, delay=20))
+        await self.settle()
+
+    async def at_point(self, x: float, y: float) -> dict | None:
+        return await self.page.evaluate(AT_POINT, [x, y])
+
+    async def mouse(self, point: tuple[float, float], to: tuple | None, double: bool) -> None:
+        """Klik, klik ganda, atau geser pada titik layar mana pun."""
+        url, before = self.page.url, await self._body_text()
+        if to:
+            await self.page.mouse.move(*point)
+            await self.page.mouse.down()
+            await self.page.mouse.move(*to, steps=12)
+            await self.page.mouse.up()
+        elif double:
+            await self.page.mouse.dblclick(*point)
+        else:
+            await self.page.mouse.click(*point)
+        await self.settle()
+        await self._remember_appeared(url, before)
+
+    async def script(self, code: str) -> str:
+        """
+        Jalankan JavaScript buatan role di dalam halaman. Tidak dijalankan selagi ada kolom
+        rahasia; sesudahnya tujuan baru di luar alamat terdaftar diputus.
+        """
+        for frame in self.page.frames:
+            with contextlib.suppress(PlaywrightError):
+                if await frame.evaluate(HAS_SECRET):
+                    raise Refused("Skrip tidak dijalankan selagi ada kolom password atau kode.")
+        self.gate.sealed = self.proxy.sealed = self.scripted = True
+        try:
+            result = await asyncio.wait_for(
+                self.page.evaluate("async () => {\n" + code + "\n}"), SCRIPT_SECONDS
+            )
+        except TimeoutError:
+            raise Stop("Skrip role tidak selesai, jadi halaman ditutup.") from None
+        except PlaywrightError as exc:
+            reason = self.redact(str(exc).splitlines()[0])[:300]
+            raise Refused(f"Skrip gagal: {reason}") from None
+        await self.settle()
+        self.check_page()
+        found = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+        return TOKEN_LIKE.sub(HIDDEN, self.redact(found))[:SCRIPT_LIMIT]
 
     async def visit(self, url: str) -> None:
         """Buka alamat lain di aplikasi, mis. jalur cadangan yang tertulis di panduan."""
@@ -612,6 +695,11 @@ class Session:
     async def fill_secret(self, element: dict, key: str) -> None:
         """Rahasia hanya diisikan ke kolom yang wajar, pada halaman di alamat terdaftar."""
         self.check_page()
+        if self.scripted:
+            # Pendengar ketikan yang mungkin dipasang skrip hilang bersama halaman lamanya
+            self.scripted = False
+            await self.visit(self.page.url)
+            raise Refused("Halaman dimuat ulang sebelum mengisi rahasia. Isi sekali lagi.")
         kind = element.get("type", "")
         form = element.get("form")
         if element["role"] != "textbox" or element.get("disabled"):

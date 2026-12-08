@@ -122,6 +122,9 @@ class AddressProxy:
         self._server: asyncio.Server | None = None
         self._tasks: set[asyncio.Task] = set()
         self.refused: list[str] = []
+        # Sesudah skrip role dijalankan: hanya host yang sudah pernah dipakai halaman
+        self.hosts: set[str] = set()
+        self.sealed = False
         # Gangguan jaringan, untuk catatan worker: nama host yang tidak ditemukan dan
         # tujuan yang tidak bisa disambungi
         self.unresolved: list[str] = []
@@ -159,8 +162,9 @@ class AddressProxy:
         tunnel = method == "CONNECT"
         parts = urlsplit(f"//{target}" if tunnel else target)
         host, port = parts.hostname, parts.port or (443 if tunnel else 80)
-        addresses = await resolve(host, port) if host else None
-        if host and addresses is None:
+        sealed_out = self.sealed and host not in self.hosts
+        addresses = await resolve(host, port) if host and not sealed_out else None
+        if host and addresses is None and not sealed_out:
             self.unresolved.append(host)
         if (
             addresses is None
@@ -173,6 +177,7 @@ class AddressProxy:
             )
             await writer.drain()
             return
+        self.hosts.add(host)
         try:
             upstream_reader, upstream = await connect_first(addresses, port)
         except OSError:
@@ -268,6 +273,10 @@ class RequestGate:
         self.writes = 0
         self.failed_status: int | None = None
         self.blocked_pages: list[str] = []
+        # Sesudah skrip role dijalankan, tujuan baru di luar alamat terdaftar diputus: halaman
+        # tidak bisa dipakai menyelundupkan data keluar
+        self.seen: set[str] = set()
+        self.sealed = False
 
     @contextlib.contextmanager
     def permit(self) -> Iterator[None]:
@@ -286,6 +295,10 @@ class RequestGate:
         request = route.request
         origin = request_origin(request.url)
         registered = origin in self.origins
+        if self.sealed and not registered and origin not in self.seen:
+            await route.abort()
+            return
+        self.seen.add(origin)
         if request.is_navigation_request() and _is_top_level(request):
             if not registered:
                 self.blocked_pages.append(origin)

@@ -230,6 +230,8 @@ class Job:
     rules: dict[str, str] = field(default_factory=dict)
     # Brankas: mengubah data otomatis, tanpa persetujuan per tombol
     auto_change: bool = False
+    # Instruksi role: aturan dari pemilik yang ikut dibaca saat bekerja
+    guidance: str = ""
 
 
 async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
@@ -303,6 +305,7 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
                 notes=[note.text for note in notes],
                 rules={n.button_key: n.verdict for n in notes if n.button_key},
                 auto_change=account.change_mode == "auto",
+                guidance=(agent.instructions or "").strip(),
             )
             await session.commit()
             return job
@@ -453,6 +456,7 @@ async def _drive(job: Job, hooks: DbHooks, ask, manual: list[str]) -> Result:
                 job.rules,
                 job.memory,
                 job.auto_change,
+                job.guidance,
             )
         except Stop as stop:
             await hooks.event(stop.message, "failed", None, await browser.screenshot())

@@ -2,19 +2,21 @@
 
 import time
 
-from app.services.browser import runner
-from app.services.browser.session import PRESSES_BUTTON
-from tests.browser.helpers import LOGIN
+import pytest
+
+from app.services.browser import live, runner
+from app.services.browser.session import PRESSES_BUTTON, Refused, open_session
+from tests.browser.helpers import LOGIN, FakeHooks, ScriptedModel, credentials
 from tests.browser.test_live import app, command  # noqa: F401
 
 
 async def test_wait_scroll_and_keys_are_carried_out_and_noted(app):  # noqa: F811
-    script = (*LOGIN, ("wait", "1"), ("scroll", "bawah"), ("key", "escape"), ("key", "F5"))
+    script = (*LOGIN, ("wait", "1"), ("scroll", "bawah"), ("key", "escape"), ("key", "Tombolaneh"))
     outcome, model, _ = await command(app, script)
     history = "\n".join(outcome.memory["history"])
     for line in ("Menunggu 1 detik", "Gulir ke bawah", "Tekan Escape di papan ketik"):
         assert line in history
-    assert "Tombol papan ketik itu tidak tersedia" in history
+    assert "Tombol papan ketik Tombolaneh tidak dikenal" in history
     assert not outcome.memory["sent"] and all(model.images)
 
 
@@ -45,3 +47,64 @@ def test_an_unavailable_strong_model_rests_only_for_app_work():
     finally:
         runner._resting.clear()
     assert runner._order(models, True, browsing=True)[:2] == ["kuat", backup]
+
+
+# Aplikasi buatan sendiri: tombolnya bukan tombol, jadi tidak terdaftar sebagai elemen
+CUSTOM = (
+    """<body style="margin:0"><div style="width:200px;height:100px"
+ onmousedown="fetch('/simpan', {method: 'POST', body: 'x'})">Rekam</div>
+<p style="margin-top:300px">"""
+    + "Keterangan halaman ini. " * 12
+)
+
+
+async def _custom(app, *script, auto=False):  # noqa: F811
+    async with open_session(credentials(app), FakeHooks()) as session:
+        await session.goto()
+        await session.page.set_content(CUSTOM)
+        model = ScriptedModel(*script)
+        work = live.Work(session, model, "Rekam", "", [], [], {}, live.new_memory(), auto)
+        for _ in script:
+            observation = await session.observe()
+            answer = await model("", "", {})
+            work._note_decision(answer, observation, [])
+            await work.act(answer, observation)
+        return work.memory, session.gate
+
+
+async def test_a_click_anywhere_is_held_unless_the_vault_allows_changes(app):  # noqa: F811
+    memory, gate = await _custom(app, ("mouse", [50, 50]))
+    assert "akan mengirim data" in memory["history"][-1] and not memory["sent"]
+    memory, gate = await _custom(app, ("mouse", [50, 50]), auto=True)
+    assert gate.writes == 1 and memory["sent"] and "DATA TERKIRIM" in "".join(memory["history"])
+
+
+async def test_a_script_reads_the_page_but_never_sends(app):  # noqa: F811
+    code = (
+        "fetch('/simpan', {method: 'POST', body: 'x'}).catch(() => {}); "
+        "return document.body.innerText"
+    )
+    memory, gate = await _custom(app, ("script", code), auto=True)
+    assert gate.sealed and not gate.writes and not memory["sent"]
+    assert any("Rekam" in item["value"] for item in memory["outputs"])
+
+
+async def test_no_script_runs_beside_a_password_field(app):  # noqa: F811
+    async with open_session(credentials(app), FakeHooks()) as session:
+        await session.goto()
+        await session.page.set_content('<input type="password">')
+        with pytest.raises(Refused):
+            await session.script("return 1")
+        assert not session.gate.sealed
+
+
+def test_rules_from_the_owner_reach_the_model(app):  # noqa: F811
+    class Session:
+        creds = credentials(app)
+
+        def redact(self, text):
+            return text
+
+    seen = {"url": "u", "title": "t", "elements": [], "readables": [], "text": ""}
+    prompt = live.user_prompt(Session(), seen, "x", "", [], [], [], guidance="Jangan mengarang.")
+    assert "Aturan dari pemilik" in prompt and "Jangan mengarang." in prompt
