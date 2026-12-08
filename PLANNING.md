@@ -1268,6 +1268,31 @@ Batas lain yang mengikuti aturan yang sudah ada (usulan Claude, belum ditegaskan
 
 **Status:** belum dikerjakan.
 
+### 0.21 Role yang berpikir, bukan mengikuti dikte (diskusi 9 Desember 2026, final)
+
+Sebab: seharian percobaan di e-Kinerja menunjukkan role terlalu kaku. Program yang menentukan geraknya (satu nomor
+elemen per langkah dari daftar buatan program) dan memvonis ia buntu, sehingga aplikasi yang belum dikenal selalu
+menghambat. Prinsip yang disepakati: **bebas dalam cara, jujur dalam hasil, bertanya saat bingung atau saat tidak
+bisa dibatalkan.** Berlaku mula-mula untuk kerja di aplikasi; role lain dan video menyusul.
+
+1. **Alat bebas:** klik di titik mana pun pada gambar layar, papan ketik bebas, JavaScript di dalam halaman, beberapa
+   gerakan sekali jawab. Daftar elemen hanya bantuan.
+2. **Pagar di akibatnya:** password diisi program dan tidak dilihat model; sambungan hanya ke alamat terdaftar akun;
+   pembayaran tidak pernah dijalankan; semua tercatat; ada rem darurat biaya dan waktu.
+3. **Izin sekali di depan** tugas; ditanya lagi hanya untuk yang tidak bisa dibatalkan. Konfirmasi sebelum menyimpan
+   menjadi pilihan per tugas (0.20).
+4. **Role sendiri yang menilai ia bingung** dan bertanya hanya hal yang cuma pemilik tahu; tidak mengarang fakta.
+   Sesudah menyimpan, hasilnya dibuktikan dari layar.
+5. **Instruksi role ikut dibaca** saat bekerja di aplikasi.
+6. **Peramban tetap terbuka** saat menunggu jawaban, tanpa menahan antrean tugas lain.
+7. **Mode belajar:** role menjelajah aplikasi tanpa bisa mengirim data, lalu menulis panduannya sendiri.
+8. Yang digantikan **dihapus bersih** sesudah yang baru terbukti.
+
+**Urutan:** butir 1-2 dan 4-5, lalu uji di aplikasi yang belum pernah dilihat role (titik penentuan), baru butir 3, 6,
+7, kemudian role lain dan video. Ukuran berhasil: tugas selesai di aplikasi asing tanpa catatan atau kode khusus.
+
+**Status:** sedang dikerjakan.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
