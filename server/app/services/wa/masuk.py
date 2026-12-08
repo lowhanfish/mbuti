@@ -411,7 +411,8 @@ async def _permission_chat(
 ) -> tuple[str, str] | None:
     """
     Pesan atas permintaan izin yang bukan setuju atau tolak (pertanyaan, atau minta ubah) dijawab
-    role sebagai obrolan; izinnya tetap menunggu. None bila bukan tentang permintaan izin.
+    role sebagai obrolan; izinnya tetap menunggu. Izin akses yang disertai permintaan ("ya,
+    silakan masuk, lihat dulu") dicatat sebagai persetujuan. None bila bukan permintaan izin.
     """
     if parse.TAG.search(inbound.text) or intent.kind in ("view", "delegate"):
         return None
@@ -434,7 +435,24 @@ async def _permission_chat(
     if not said:
         return None
     session.info["wa_request_id"] = request.id
-    return said, "discuss"
+    if not session.info.pop("wa_permit", False):
+        return said, "discuss"
+    try:
+        await approvals.apply_decision(
+            session,
+            member.organization_id,
+            member,
+            request.approval_id,
+            "approved",
+            "",
+            channel="whatsapp",
+            message=inbound.text,
+            phone=number.phone,
+        )
+    except AppException as exc:
+        await session.rollback()
+        return f"Belum bisa dicatat untuk {request.code}: {exc.message}", "refused"
+    return said, "decision"
 
 
 async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:

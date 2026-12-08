@@ -16,6 +16,7 @@ Aturan yang dipegang:
 import asyncio
 import datetime
 import logging
+import re
 import time
 
 from sqlalchemy import func, select
@@ -108,8 +109,13 @@ PENTING, mengalahkan aturan revisi di atas: yang menunggu sekarang adalah IZIN m
 aplikasi; pekerjaannya belum dimulai. Bila pemilik meminta perubahan isi tugas (tanggal, jam,
 isian, batasan, dan sejenisnya), tulis di change satu kalimat lengkap yang bisa langsung dikerjakan
 (tanggal ditulis lengkap dengan bulan dan tahun), dan di answer sampaikan perubahan itu sudah
-dicatat. Bila pemilik hanya bertanya atau mengobrol, change kosong. Jangan berkata sudah masuk atau
-sudah mengerjakan: pekerjaan baru dimulai sesudah pemilik membalas ya."""
+dicatat. Bila pemilik hanya minta melihat atau melaporkan, tulis juga "jangan mengisi atau menyimpan
+apa pun". Bila pemilik hanya bertanya atau mengobrol, change kosong.
+permit: true HANYA bila pesan sekarang jelas memberi izin masuk saat ini (mis. "ya, saya izinkan",
+"silakan masuk"). Pertanyaan, usulan, atau "nanti" = false. Bila permit false, jangan berkata akan,
+sedang, atau sudah masuk: katakan belum ada yang berjalan dan minta balas ya.
+Anda belum melihat isi aplikasinya: jangan mengarang uraian, daftar, rekomendasi, atau data dari
+aplikasi itu."""
 
 PRESS_RULE = """
 
@@ -121,12 +127,30 @@ SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "change": {"type": "STRING"},
+        "permit": {"type": "BOOLEAN"},
         "answer": {"type": "STRING"},
         "needed": {"type": "STRING"},
         "make_skill": {"type": "STRING"},
     },
     "required": ["answer", "needed"],
 }
+
+# Izin masuk tidak pernah ditebak model saja: kalimatnya sendiri harus jelas mengizinkan
+PERMIT = re.compile(
+    r"^\W*(ya|iya|oke?|baik|setuju|silah?kan)\b|\bsaya (izinkan|ijinkan|setuju)|"
+    r"\b(silah?kan|boleh) masuk",
+    re.IGNORECASE,
+)
+NOT_PERMIT = re.compile(
+    r"\b(jangan|tidak|belum|gak|nggak|enggak)\s+(dulu\s+)?(saya\s+)?"
+    r"(izinkan|ijinkan|boleh|setuju|masuk)",
+    re.IGNORECASE,
+)
+
+
+def permits(text: str) -> bool:
+    return "?" not in text and bool(PERMIT.search(text)) and not NOT_PERMIT.search(text)
+
 
 COMMAND_TEXT = {
     "pending": "rangkumannya menunggu jawaban ya atau batal dari pemilik",
@@ -302,7 +326,15 @@ async def answer(
         await _note_needed(session, agent, needed)
     lines = [f"*{agent.name}:* {reply}"]
     change = " ".join(str(generation.data.get("change") or "").split())[:300]
-    if access and change and await _change_task(session, approval, task, change):
+    changed = access and change and await _change_task(session, approval, task, change)
+    if access and generation.data.get("permit") is True and permits(text):
+        # Dicatat sebagai keputusan oleh `masuk`, lewat jalan yang sama dengan "ya"
+        session.info["wa_permit"] = True
+        if changed:
+            lines.append(f'\n_Perubahan dicatat: "{change}"._')
+        lines.append("_Izin dicatat, saya mulai sekarang. Kabar selesainya saya kirim ke sini._")
+        return "\n".join(lines)
+    if changed:
         lines.append(
             f'\n_Perubahan dicatat: "{change}". Balas *ya* untuk mengizinkan saya mengerjakannya, '
             "atau *tolak*._"
@@ -337,6 +369,7 @@ async def _change_task(session: AsyncSession, approval: Approval, task: Task, ch
     command = run.inputs.get("perintah", "")
     run.inputs = {**run.inputs, "perintah": command[: app_work.MAX_COMMAND - len(line)] + line}
     task.brief = (task.brief or "")[: 4000 - len(line)] + line
+    await session.flush()
     return True
 
 

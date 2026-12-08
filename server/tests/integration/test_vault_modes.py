@@ -161,10 +161,11 @@ class ChatLlm:
 
     def __init__(self, change: str):
         self.change = change
+        self.permit = False
 
     async def generate(self, model, system, user, schema):
         if "answer" in schema["properties"]:
-            data = {"answer": "Baik.", "needed": "", "change": self.change}
+            data = {"answer": "Baik.", "needed": "", "change": self.change, "permit": self.permit}
         else:
             data = {"intent": "revise", "code": "", "note": "pakai tanggal 7", "command": ""}
         return Generation(data, 10, 5)
@@ -200,3 +201,16 @@ async def test_access_request_can_be_discussed_and_changed(
     reply = await say(database, "ini untuk apa?")
     assert reply.startswith("*Rani:* Baik.") and "Perubahan dicatat" not in reply, reply
     assert len(pending(await detail(owner, task_id))) == 1
+
+    # Model yang mengira pertanyaan sebagai izin tidak cukup: kalimatnya harus mengizinkan
+    llm.permit = True
+    await say(database, "kalau masuk nanti lihat apa?")
+    assert len(pending(await detail(owner, task_id))) == 1
+
+    llm.change = "Hanya lihat rekomendasi lalu laporkan; jangan mengisi atau menyimpan apa pun."
+    reply = await say(database, "Iya saya izinkan masuk, lihat rekomendasinya lalu laporkan")
+    assert "Izin dicatat" in reply and "Perubahan dicatat" in reply, reply
+    assert pending(await detail(owner, task_id)) == [] and queued_runs == [run_id]
+    async with database() as session:
+        row = await session.get(BrowserRun, uuid.UUID(run_id))
+        assert "jangan mengisi" in row.inputs["perintah"]
