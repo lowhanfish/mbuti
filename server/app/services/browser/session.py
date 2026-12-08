@@ -47,6 +47,9 @@ QUIET_SECONDS = 0.3
 READ_WAIT_SECONDS = 8
 # Halaman yang belum berisi apa pun (aplikasi lambat) ditunggu selama ini, lalu dibuka ulang sekali
 BLANK_WAIT_SECONDS = 20
+# Membuka alamat cukup sampai halamannya bisa dipakai (bukan semua gambar dan huruf termuat),
+# dengan batas yang longgar untuk situs pemerintah yang lambat
+OPEN_TIMEOUT_MS = 60_000
 BLANK_TEXT = 200
 # Lama menunggu kolom masuk menghilang sesudah tombolnya ditekan
 LOGIN_GONE_MS = 3000
@@ -84,7 +87,7 @@ LOGIN_FAILED = (
     "lagi sampai passwordnya diganti atau dikonfirmasi."
 )
 OTP_TIMEOUT = "Kode OTP tidak dimasukkan dalam batas waktu."
-APP_UNREACHABLE = "Aplikasi tidak bisa dibuka. Periksa alamatnya, lalu coba lagi."
+APP_UNREACHABLE = "Aplikasi tidak bisa dibuka: situsnya lambat atau alamatnya salah. Coba lagi."
 NAME_UNKNOWN = (
     "Alamat aplikasi tidak ditemukan di jaringan. Periksa alamatnya di brankas dan sambungan "
     "internet komputer ini, lalu coba lagi."
@@ -305,7 +308,7 @@ class Session:
             if reopen:
                 # Dibuka ulang dengan goto (GET), bukan reload, agar tidak ada kiriman terulang
                 with contextlib.suppress(PlaywrightError):
-                    await self.page.goto(self.page.url, timeout=settings.BROWSER_TIMEOUT_MS)
+                    await self._open(self.page.url)
                 await self.settle()
                 observation = await self._read_page()
             until = time.monotonic() + BLANK_WAIT_SECONDS
@@ -368,6 +371,9 @@ class Session:
     def locate(self, element: dict):
         return self.page.locator(f'[data-mbuti-ref="{int(element["ref"])}"]')
 
+    async def _open(self, url: str) -> None:
+        await self.page.goto(url, wait_until="domcontentloaded", timeout=OPEN_TIMEOUT_MS)
+
     async def goto(self) -> None:
         # Gangguan sesaat (situs lambat, jaringan tersendat) dicoba lagi dengan jeda makin lama
         host = urlsplit(self.creds.url).hostname or ""
@@ -376,7 +382,7 @@ class Session:
             self.proxy.unresolved.clear()
             self.proxy.unconnected.clear()
             try:
-                await self.page.goto(self.creds.url, timeout=settings.BROWSER_TIMEOUT_MS)
+                await self._open(self.creds.url)
                 break
             except PlaywrightError as exc:
                 if self.gate.blocked_pages:
@@ -448,7 +454,7 @@ class Session:
         """Buka alamat lain di aplikasi, mis. jalur cadangan yang tertulis di panduan."""
         self.gate.reset()
         try:
-            await self.page.goto(url, timeout=settings.BROWSER_TIMEOUT_MS)
+            await self._open(url)
         except PlaywrightError:
             if self.gate.blocked_pages:
                 raise Stop(outside(self.gate.blocked_pages[-1])) from None
