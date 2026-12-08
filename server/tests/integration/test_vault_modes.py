@@ -162,12 +162,14 @@ class ChatLlm:
     def __init__(self, change: str):
         self.change = change
         self.permit = False
+        self.intent = "revise"
 
     async def generate(self, model, system, user, schema):
         if "answer" in schema["properties"]:
             data = {"answer": "Baik.", "needed": "", "change": self.change, "permit": self.permit}
         else:
-            data = {"intent": "revise", "code": "", "note": "pakai tanggal 7", "command": ""}
+            data = {"intent": self.intent, "code": "", "note": "pakai tanggal 7", "command": ""}
+            data["confidence"] = 0.95
         return Generation(data, 10, 5)
 
 
@@ -207,6 +209,8 @@ async def test_access_request_can_be_discussed_and_changed(
     await say(database, "kalau masuk nanti lihat apa?")
     assert len(pending(await detail(owner, task_id))) == 1
 
+    # Pembaca maksud boleh menganggapnya "setuju" biasa; permintaannya tetap tidak hilang
+    llm.intent = "approve"
     llm.change = "Hanya lihat rekomendasi lalu laporkan; jangan mengisi atau menyimpan apa pun."
     reply = await say(database, "Iya saya izinkan masuk, lihat rekomendasinya lalu laporkan")
     assert "Izin dicatat" in reply and "Perubahan dicatat" in reply, reply

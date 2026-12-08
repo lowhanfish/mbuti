@@ -406,6 +406,9 @@ async def _proposal(
     return said, "decision"
 
 
+SHORT_YES = 5
+
+
 async def _permission_chat(
     session: AsyncSession, number, member, inbound: Inbound, intent: parse.Intent
 ) -> tuple[str, str] | None:
@@ -416,7 +419,12 @@ async def _permission_chat(
     """
     if parse.TAG.search(inbound.text) or intent.kind in ("view", "delegate"):
         return None
-    if intent.kind == "decision" and intent.decision != "revise":
+    # "Ya" yang disertai permintaan ("ya, tapi lihat dulu") juga dibaca role, agar permintaannya
+    # ikut dikerjakan; "ya" pendek langsung menjadi keputusan
+    approving = intent.kind == "decision" and intent.decision == "approved"
+    if intent.kind == "decision" and not approving and intent.decision != "revise":
+        return None
+    if approving and len(inbound.text.split()) <= SHORT_YES:
         return None
     # Perintah baru yang bukan balasan atas permintaan izin tetap menjadi tugas baru
     if intent.kind == "command" and not inbound.reply_to_ref:
@@ -429,13 +437,20 @@ async def _permission_chat(
         request = waiting[0] if len(waiting) == 1 else None
     if request is None or request.status != "open" or not await _permission_only(session, request):
         return None
+    approval = await session.get(Approval, request.approval_id)
+    if approving and not permintaan.is_access(approval):
+        return None
     said = await diskusi.answer(
         session, request, inbound.text, number.phone, inbound.provider_ref or None
     )
     if not said:
         return None
     session.info["wa_request_id"] = request.id
-    if not session.info.pop("wa_permit", False):
+    permitted = session.info.pop("wa_permit", False)
+    if approving and not permitted:
+        # Tetap persetujuan menurut pembaca maksud; perubahan yang sempat dicatat ikut tersimpan
+        return None
+    if not permitted:
         return said, "discuss"
     try:
         await approvals.apply_decision(
