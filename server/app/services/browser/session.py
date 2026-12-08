@@ -111,6 +111,19 @@ class Stop(Exception):
         self.memory: dict | None = None
 
 
+# Sekali gulir: kira-kira satu layar
+SCROLL_PIXELS = 600
+# Benar bila Enter pada elemen yang terfokus sama dengan menekan tombol atau tautan
+PRESSES_BUTTON = """() => {
+  let el = document.activeElement;
+  while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (!el || el.tagName === 'IFRAME') return true;
+  return el.matches('a, button, summary, input[type=submit], input[type=button], ' +
+    'input[type=image], input[type=reset], input[type=password], [role=button], [role=link], ' +
+    '[role=menuitem]');
+}"""
+
+
 class Refused(Exception):
     """Satu tindakan ditolak program; saat belajar, model diberi tahu dan boleh memilih lain."""
 
@@ -449,6 +462,29 @@ class Session:
             locator = self.page.get_by_text(text).filter(visible=True).first
         await self._act(locator.hover(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.pause()
+
+    async def scroll(self, element: dict | None, up: bool) -> None:
+        """Gulir di atas elemen (daftar di dalam jendela) atau di tengah layar."""
+        if element is not None:
+            await self._act(self.locate(element).hover(timeout=settings.BROWSER_TIMEOUT_MS))
+        else:
+            size = self.page.viewport_size or {"width": 1280, "height": 720}
+            await self.page.mouse.move(size["width"] / 2, size["height"] / 2)
+        await self.page.mouse.wheel(0, -SCROLL_PIXELS if up else SCROLL_PIXELS)
+        await self.settle()
+
+    async def press_key(self, element: dict | None, key: str) -> None:
+        """
+        Satu tombol papan ketik. Enter tidak menekan tombol atau tautan: yang itu harus lewat
+        click agar efeknya dinilai dan, bila mengubah data, disetujui pemilik. Kiriman data dari
+        Enter di kolom isian tetap ditahan penjaga.
+        """
+        if element is not None:
+            await self._act(self.locate(element).focus(timeout=settings.BROWSER_TIMEOUT_MS))
+        if key == "Enter" and await self.page.evaluate(PRESSES_BUTTON):
+            raise Refused("Tombol atau tautan ditekan dengan click, bukan Enter.")
+        await self._act(self.page.keyboard.press(key))
+        await self.settle()
 
     async def visit(self, url: str) -> None:
         """Buka alamat lain di aplikasi, mis. jalur cadangan yang tertulis di panduan."""

@@ -56,7 +56,7 @@ class BrowserLlm:
     def __init__(self, *script):
         self.model = ScriptedModel(*script)
 
-    async def generate(self, model, system, user, schema):
+    async def generate(self, model, system, user, schema, **_):
         return Generation(await self.model(system, user, schema), 1000, 100)
 
 
@@ -195,7 +195,7 @@ async def test_budget_and_stop_end_the_run(
     )
 
     class Costly(BrowserLlm):
-        async def generate(self, model, system, user, schema):
+        async def generate(self, model, system, user, schema, **_):
             return Generation(await self.model(system, user, schema), 3_000_000, 100)
 
     await browse(world, queued_runs, Costly(*LOGIN))

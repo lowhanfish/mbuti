@@ -164,7 +164,7 @@ class ChatLlm:
         self.permit = False
         self.intent = "revise"
 
-    async def generate(self, model, system, user, schema):
+    async def generate(self, model, system, user, schema, **_):
         if "answer" in schema["properties"]:
             data = {"answer": "Baik.", "needed": "", "change": self.change, "permit": self.permit}
         else:
@@ -225,7 +225,7 @@ class FollowLlm:
 
     name = "gemini"
 
-    async def generate(self, model, system, user, schema):
+    async def generate(self, model, system, user, schema, **_):
         if "task_brief" in schema["properties"]:
             assert "Pekerjaan yang dibicarakan" in user and "Laporan harian" in user
             data = {

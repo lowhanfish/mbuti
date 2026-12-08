@@ -3,6 +3,7 @@
 import asyncio
 import datetime
 import logging
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -54,6 +55,11 @@ logger = logging.getLogger("mbuti.browser")
 Sessions = async_sessionmaker[AsyncSession]
 OTP_POLL_SECONDS = 2.0
 MODEL_RETRIES = 3
+# Kerja di aplikasi: model terkuat dengan mode berpikir di setiap langkah
+BROWSER_THINKING = "medium"
+# Model terkuat yang sedang tidak tersedia diistirahatkan, agar tiap langkah tidak menunggunya lagi
+REST_SECONDS = 600
+_resting: dict[str, float] = {}
 MODEL_RETRY_SECONDS = 20
 # Putaran tanpa kabar selama ini dianggap ditinggalkan worker
 STALE_AFTER = datetime.timedelta(minutes=10)
@@ -320,8 +326,27 @@ class Usage:
     tokens: int = 0
 
 
-def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
-    """Satu panggilan per tindakan; biayanya langsung masuk tugas dan langkahnya."""
+def _order(models: dict, strong: bool, browsing: bool = False) -> list[str]:
+    """
+    Urutan model. Kerja di aplikasi (`browsing`) punya pengganti kuat, dan yang terkuat dilewati
+    selagi diistirahatkan.
+    """
+    chosen = [models["balanced"], models["fallback"]]
+    if browsing and settings.BROWSER_BACKUP_MODEL:
+        chosen = [settings.BROWSER_BACKUP_MODEL, *chosen]
+    if strong and not (browsing and _resting.get(models["thorough"], 0) > time.monotonic()):
+        chosen = [models["thorough"], *chosen]
+    return chosen
+
+
+def _asker(
+    sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage, thinking: str | None = None
+):
+    """
+    Satu panggilan per tindakan; biayanya langsung masuk tugas dan langkahnya. Dengan `thinking`
+    (kerja di aplikasi) setiap panggilan memakai model terkuat dan mode berpikir; tanpa itu
+    pemanggil yang memilih lewat `strong`.
+    """
 
     async def ask(
         system: str, user: str, schema: dict, strong: bool = False, images: list | None = None
@@ -337,6 +362,7 @@ def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
                     # Model bisa butuh beberapa menit; sambungan database dilepas selama menunggu
                     # agar tidak diputus server database sebagai transaksi yang menganggur
                     await session.commit()
+                    order = _order(models, strong or bool(thinking), bool(thinking))
                     generation, model, cost = await generate_with_fallback(
                         session,
                         Caller(
@@ -344,16 +370,15 @@ def _asker(sessions: Sessions, job: Job, llm: LlmProvider, usage: Usage):
                         ),
                         job.agent_id,
                         llm,
-                        # Model sedang cukup cepat untuk langkah biasa; yang terkuat dipakai
-                        # saat role tersendat (tanpa kemajuan beberapa langkah berturut-turut)
-                        [models["thorough"], models["balanced"], models["fallback"]]
-                        if strong
-                        else [models["balanced"], models["fallback"]],
+                        order,
                         system,
                         user,
                         schema,
                         images,
+                        thinking,
                     )
+                    if thinking and order[0] == models["thorough"] and model != order[0]:
+                        _resting[order[0]] = time.monotonic() + REST_SECONDS
                 break
             except AppException as exc:
                 if exc.status_code != 503 or attempt == MODEL_RETRIES - 1:
@@ -453,7 +478,7 @@ async def execute(
     usage, citations = Usage(tokens=(job.memory or {}).get("tokens", 0)), []
     try:
         manual, citations = await _manual(sessions, job, embedding_provider())
-        ask = _asker(sessions, job, llm_provider(), usage)
+        ask = _asker(sessions, job, llm_provider(), usage, BROWSER_THINKING)
         result = await _drive(job, hooks, ask, manual)
     except Cancelled:
         return

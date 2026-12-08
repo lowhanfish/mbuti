@@ -104,12 +104,15 @@ class GeminiLlm:
         user: str,
         schema: dict,
         images: Sequence[tuple[str, bytes]] = (),
+        thinking: str | None = None,
     ) -> Generation:
         config = types.GenerateContentConfig(
             system_instruction=system,
             response_mime_type="application/json",
             response_schema=schema,
         )
+        if thinking:
+            config.thinking_config = types.ThinkingConfig(thinking_level=thinking.upper())
         contents: object = user
         if images:
             # Gambar WebP dikirim bersama teks; resolusi sedang agar hemat token (kontrak 16.6)

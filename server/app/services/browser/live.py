@@ -33,7 +33,6 @@ from app.services.browser.steps import describe, name_of, new_step
 
 # Tindakan yang ditolak berturut-turut sebelum putaran dianggap buntu
 MAX_ERRORS = 6
-# Model terkuat dipakai sekian langkah sesudah role tersendat
 MAX_DECISIONS = 80
 MAX_OPENED = 100
 MAX_REPEATS = 3
@@ -59,7 +58,38 @@ NOTHING_APPEARED = (
     "tidak ada yang muncul; halaman mungkin masih memuat. Coba hover sekali lagi, atau pilih "
     "bagian lain."
 )
-ACTIONS = ("fill", "select", "check", "click", "hover", "open", "read", "ask", "done", "fail")
+# Gerakan bantu: tidak mengubah data dan tidak masuk jalan pintas
+MOVES = ("wait", "scroll", "key")
+ACTIONS = (
+    "fill",
+    "select",
+    "check",
+    "click",
+    "hover",
+    "open",
+    "read",
+    *MOVES,
+    "ask",
+    "done",
+    "fail",
+)
+KEYS = (
+    "Enter",
+    "Escape",
+    "Tab",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "PageUp",
+    "PageDown",
+    "Home",
+    "End",
+    "Backspace",
+)
+WAIT_SECONDS = 5
+MAX_WAIT_SECONDS = 15
+MAX_PLAN = 1500
 # Alamat lengkap yang tertulis di perintah, catatan, atau manual
 ADDRESS = re.compile(r"https?://[^\s\"'<>()\[\]]+")
 
@@ -106,6 +136,8 @@ KEPT = ("action", "target", "source", "key", "text", "login", "label")
 SCHEMA = {
     "type": "OBJECT",
     "properties": {
+        # Ditulis lebih dulu: rencana ditinjau sebelum tindakan dipilih
+        "plan": {"type": "STRING"},
         "action": {"type": "STRING", "enum": list(ACTIONS)},
         "element": {"type": "INTEGER"},
         "source": {"type": "STRING", "enum": ["secret", "text"]},
@@ -120,11 +152,20 @@ SCHEMA = {
         "expect": {"type": "ARRAY", "items": {"type": "STRING"}},
         "manual_note": {"type": "STRING"},
     },
-    "required": ["action"],
+    "required": ["plan", "action"],
 }
 
 SYSTEM = """Anda bekerja di aplikasi web untuk memenuhi satu perintah.
 Pilih TEPAT SATU tindakan per jawaban, memakai nomor elemen pada halaman sekarang.
+
+Setiap jawaban:
+- Lihat dulu gambar layar yang terlampir (jendela yang terbuka, tanggal atau tab yang sedang
+  terpilih, pesan galat), dan periksa apakah tindakan terakhir benar-benar berhasil. Elemen tetap
+  dipilih dari daftar bernomor.
+- Tulis plan: catatan kerja Anda sendiri yang dibawa ke langkah berikutnya, singkat. Isinya tujuan,
+  yang sudah dipastikan beres, nilai penting (mis. tanggal yang diminta dan yang sekarang
+  terpilih), cara yang sudah gagal, dan langkah berikutnya. Jangan menulis password atau kode.
+  Bila catatan lama sudah tidak cocok dengan layar, perbaiki. Jangan mengulang cara yang gagal.
 
 Tindakan:
 - fill: isi kolom teks. select: pilih satu pilihan. check: centang kotak atau pilih tombol radio.
@@ -145,6 +186,13 @@ Tindakan:
 - read: baca bagian halaman yang menjawab perintah (text = nama datanya). Tanpa element yang
   cocok, seluruh isi halaman yang dibaca; cara ini cocok untuk daftar yang tidak berbentuk
   tabel.
+- wait: tunggu halaman yang masih memuat (text = jumlah detik, paling lama 15).
+- scroll: gulir untuk melihat bagian lain (text = "bawah" atau "atas"). Isi element bila yang
+  digulir daftar atau jendela tertentu.
+- key: tekan satu tombol papan ketik (text = Enter, Escape, Tab, ArrowUp, ArrowDown, ArrowLeft,
+  ArrowRight, PageUp, PageDown, Home, End, atau Backspace), pada element bila diisi. Berguna untuk
+  daftar pilihan yang muncul saat mengetik dan untuk menutup jendela. Tombol dan tautan tetap
+  ditekan dengan click.
 - ask: bertanya kepada pemilik (question = pertanyaannya, wajib). choices = nomor elemen yang
   menjadi pilihan, bila ada. topic "how" bila tentang cara memakai aplikasi (menu atau tombol mana),
   "data" bila tentang data mana yang dimaksud. Pertanyaan "how" tidak boleh menyebut nama orang,
@@ -264,18 +312,13 @@ def new_memory() -> dict:
         "opened": [],
         # Pilihan model tiap langkah, untuk menelusuri sebab putaran yang buntu
         "decisions": [],
-        # Sisa langkah yang memakai model terkuat (sesudah diingatkan atau ditolak berulang)
+        # Catatan kerja model, dibawa dari langkah ke langkah
+        "plan": "",
     }
 
 
-# (system, user, schema, strong=False): strong meminta model terkuat
+# (system, user, schema, images=None)
 Ask = Callable[..., Awaitable[dict]]
-
-SEEING = (
-    "Gambar halaman yang sedang terbuka terlampir untuk membantu melihat tampilannya (jendela "
-    "yang terbuka, ikon, tata letak). Tetap pilih elemen dari daftar bernomor di atas, bukan "
-    "dari gambar."
-)
 
 
 def _clean(text: str) -> str:
@@ -442,6 +485,7 @@ def user_prompt(
     notes: list[str],
     history: list[str],
     opened: frozenset[str] = frozenset(),
+    plan: str = "",
 ) -> str:
     available = ["username", "password"] + (["totp"] if session.creds.totp else []) + ["otp"]
     lines = [f"Perintah: {_clean(command)}"]
@@ -457,6 +501,8 @@ def user_prompt(
         "</catatan>",
         "Tindakan sejauh ini:",
         *(history[-MAX_HISTORY:] or ["(belum ada)"]),
+        "Catatan kerja Anda dari langkah sebelumnya:",
+        _clean(plan) or "(belum ada)",
         "<halaman>",
         f"Alamat: {session.redact(observation['url'])}",
         f"Judul: {session.redact(_clean(observation['title']))}",
@@ -927,6 +973,40 @@ class Work:
         await self.session.visit(url)
         return new_step("open", None, text=url, target=_text_target(url[:60]))
 
+    async def move(self, answer: dict, element: dict | None, observation: dict) -> str:
+        """Menunggu, menggulir, atau menekan tombol papan ketik; mengembalikan keterangannya."""
+        session = self.session
+        action = answer["action"]
+        text = str(answer.get("text") or "").strip()
+        if action == "wait":
+            found = re.search(r"\d+", text)
+            seconds = min(int(found.group()) if found else WAIT_SECONDS, MAX_WAIT_SECONDS)
+            await asyncio.sleep(seconds)
+            await session.settle()
+            line = f"Menunggu {seconds} detik"
+        elif action == "scroll":
+            up = "atas" in text.lower() or "up" in text.lower()
+            session.gate.reset()
+            await session.scroll(element, up)
+            line = f"Gulir ke {'atas' if up else 'bawah'}"
+        else:
+            key = next((k for k in KEYS if k.lower() == text.lower()), None)
+            if key is None:
+                raise Refused(f"Tombol papan ketik itu tidak tersedia. Pilih: {', '.join(KEYS)}.")
+            if key == "Enter" and observation["password_visible"]:
+                raise Refused("Untuk masuk, tekan tombol masuknya dengan click.")
+            session.gate.reset()
+            await session.press_key(element, key)
+            if session.gate.blocked_writes:
+                raise Refused(
+                    f"{key} akan mengirim data, jadi ditahan. Tekan tombol simpannya dengan click."
+                )
+            # Jalan pintas tanpa tombol ini tidak lengkap
+            self.memory["savable"] = False
+            line = f"Tekan {key} di papan ketik"
+        session.check_page()
+        return line
+
     # ---------- melanjutkan ----------
 
     async def _replay_step(self, step: dict, element: dict, observation: dict) -> bool:
@@ -1119,7 +1199,6 @@ class Work:
             return waiting
         seen: dict[tuple, int] = {}
         errors = 0
-        repeating = False
 
         while memory["calls"] < settings.BROWSER_LIVE_MAX_STEPS * (1 + memory["stuck"]):
             began = time.monotonic()
@@ -1141,25 +1220,17 @@ class Work:
                 self.notes,
                 memory["history"],
                 frozenset(memory["opened"]),
+                memory["plan"],
             )
-            # Tersendat = tindakan yang sama baru saja diulang atau ditolak berkali-kali; selama
-            # itu model terkuat dan gambar dipakai, berhenti sendiri begitu role berganti tindakan
-            strong = repeating or errors >= 2
-            # Gambar halaman hanya saat tersendat atau klik terakhir ditolak: hemat di langkah biasa
-            blocked = bool(memory["decisions"]) and "refused" in memory["decisions"][-1]
-            picture = await session.screenshot() if strong or blocked else None
-            if picture:
-                prompt += "\n\n" + SEEING
+            picture = await session.screenshot()
             asked = time.monotonic()
             answer = await self.ask(
-                SYSTEM,
-                prompt,
-                SCHEMA,
-                strong=strong,
-                **({"images": [("halaman", picture)]} if picture else {}),
+                SYSTEM, prompt, SCHEMA, images=[("halaman", picture)] if picture else None
             )
             answered = time.monotonic()
             memory["calls"] += 1
+            if plan := str(answer.get("plan") or "").strip():
+                memory["plan"] = session.redact(plan)[:MAX_PLAN]
             picked = next(
                 (
                     item
@@ -1171,7 +1242,6 @@ class Work:
             memory["decisions"].append(
                 {
                     "no": memory["calls"],
-                    "model": "kuat" if strong else "sedang",
                     "action": str(answer.get("action") or ""),
                     "element": answer.get("element"),
                     "effect": str(answer.get("effect") or ""),
@@ -1265,6 +1335,19 @@ class Work:
                 if element is None and action in ("click", "read") and text:
                     # Nomornya terlewat atau keliru, tetapi tulisannya menunjuk sebuah elemen
                     element = by_name(current, text, reading=action == "read")
+                if action in MOVES:
+                    line = await self.move(answer, element, current)
+                    errors = 0
+                    page = hashlib.sha256(observation["text"].encode()).hexdigest()
+                    mark = (observation["url"], page, action, answer.get("element"), text)
+                    seen[mark] = seen.get(mark, 0) + 1
+                    if seen[mark] == MAX_REPEATS:
+                        memory["history"].append(f"- {REPEAT_WARNING}")
+                    if seen[mark] >= MAX_REPEATS + 2:
+                        return await self.stuck(REPEATING)
+                    memory["history"].append(f"- {line}")
+                    await self.event(line)
+                    continue
                 if action == "open":
                     url = str(answer.get("text") or "").strip()
                     step, found = await self.open_address(url), ""
@@ -1321,7 +1404,6 @@ class Work:
                 step["text"],
             )
             seen[mark] = seen.get(mark, 0) + 1
-            repeating = seen[mark] >= 2
             if seen[mark] == MAX_REPEATS:
                 # Diingatkan dulu agar mencoba cara lain; baru dihentikan bila tetap mengulang
                 memory["history"].append(f"- {REPEAT_WARNING}")

@@ -206,6 +206,8 @@ class Settings(BaseSettings):
     LLM_MODEL_BALANCED: str = "gemini-3.5-flash-lite"
     LLM_MODEL_THOROUGH: str = "gemini-3.8-flash"
     LLM_FALLBACK_MODEL: str = "gemini-3.1-flash-lite"
+    # Kerja di aplikasi: pengganti selagi model teliti tidak tersedia. Kosong = langsung ke seimbang
+    BROWSER_BACKUP_MODEL: str = "gemini-3.6-flash"
     GENERATION_TIMEOUT_SECONDS: int = 60
     # Kurs untuk mengubah harga dolar menjadi rupiah (JISDOR 10 November 2026: 18.059)
     USD_IDR_RATE: int = 18_000

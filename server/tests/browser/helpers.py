@@ -55,7 +55,6 @@ class ScriptedModel:
     def __init__(self, *script: tuple):
         self.script = list(script)
         self.prompts: list[str] = []
-        self.strong: list[bool] = []
         self.images: list[bool] = []
 
     @staticmethod
@@ -64,11 +63,8 @@ class ScriptedModel:
         assert found, f"Elemen {name!r} tidak ada di halaman:\n{user}"
         return int(found.group(1))
 
-    async def __call__(
-        self, system: str, user: str, schema: dict, strong: bool = False, images=None
-    ) -> dict:
+    async def __call__(self, system: str, user: str, schema: dict, images=None) -> dict:
         self.prompts.append(user)
-        self.strong.append(strong)
         self.images.append(bool(images))
         if not self.script:
             return {"action": "done"}
@@ -80,6 +76,12 @@ class ScriptedModel:
             # `name` = pertanyaan, `source` = nama elemen pilihan, `value` = topik
             picked = [self._ref(item, user) for item in source or []]
             return {"action": "ask", "question": name, "choices": picked, "topic": value or "data"}
+        if action in ("wait", "scroll"):
+            return {"action": action, "text": name}
+        if action == "key":
+            # `name` = tombol papan ketik, `source` = nama kolom yang difokuskan
+            ref = {"element": self._ref(source, user)} if source else {}
+            return {"action": "key", "text": name, **ref}
         if action == "hover-text":
             return {"action": "hover", "text": name}
         if action == "open":

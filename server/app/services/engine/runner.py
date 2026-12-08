@@ -148,17 +148,17 @@ async def generate_with_fallback(
     user: str,
     schema: dict,
     images: list[tuple[str, bytes]] | None = None,
+    thinking: str | None = None,
 ) -> tuple[Generation, str, int]:
     """Coba model profil, lalu cadangan bila tidak tersedia. Setiap panggilan dicatat."""
     for model in dict.fromkeys(models):
         started = time.monotonic()
         try:
             # Penyedia lama tanpa dukungan gambar tetap bisa dipakai bila tidak ada gambar
-            generation = await (
-                llm.generate(model, system, user, schema, images=images)
-                if images
-                else llm.generate(model, system, user, schema)
-            )
+            extra = {"images": images} if images else {}
+            if thinking:
+                extra["thinking"] = thinking
+            generation = await llm.generate(model, system, user, schema, **extra)
         except ModelUnavailable as exc:
             logger.warning("Model %s tidak tersedia: %s", model, exc)
             await _record(session, caller, agent_id, llm.name, model, (0, 0), started, "error")
