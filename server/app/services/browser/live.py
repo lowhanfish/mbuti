@@ -1181,7 +1181,8 @@ class Work:
                 await self.hover_and_see(observation, None, step["text"])
                 done.append(step)
                 continue
-            element = match_element(observation, step["target"])
+            # Ditunggu sampai muncul: halaman yang lambat bukan berarti jalannya berubah
+            element, observation = await find_target(session, step)
             if element is None:
                 # Sesi tersimpan masih berlaku: langkah masuk tidak diperlukan
                 if step["login"] and not observation["password_visible"]:
@@ -1206,8 +1207,8 @@ class Work:
         approved = self.memory["approved"]
         if not approved:
             return
-        observation = await self.session.observe()
-        element = match_element(observation, approved["target"])
+        wanted = {"action": "click", "target": approved["target"], "login": False}
+        element, observation = await find_target(self.session, wanted)
         if element is None:
             return
         if button_key(observation["url"], element) != approved["key"]:
