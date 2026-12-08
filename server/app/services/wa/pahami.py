@@ -65,6 +65,8 @@ Aturan:
 - confidence: 0 sampai 1, seberapa yakin Anda pada maksud DAN kodenya.
 - Pertanyaan tentang pekerjaan dalam daftar adalah question, bukan command.
 - Jangan pernah menebak persetujuan atau perintah.
+- command hanya bila pesan SEKARANG meminta sesuatu; sapaan atau basa-basi bukan command, walau
+  di percakapan sebelumnya ada permintaan.
 - utuh: tulis ulang pesan sekarang menjadi satu kalimat lengkap yang bisa dipahami tanpa
   percakapan ("yang itu" diisi dengan yang dimaksud), tanpa menambah maksud baru."""
 

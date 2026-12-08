@@ -284,6 +284,9 @@ async def _read(session: AsyncSession, member, phone: str, inbound: Inbound) -> 
     """Tagar dibaca aturan pasti; kalimat bebas dipahami model, dengan aturan sebagai cadangan."""
     if parse.TAG.search(inbound.text):
         return parse.read(inbound.text)
+    # Sapaan dikenali program, agar permintaan lama di riwayat tidak ikut terbawa
+    if parse.is_greeting(inbound.text):
+        return parse.Intent("discuss")
     member_id = member.id
     jobs = []
     for request in await permintaan.open_for_member(session, member_id):

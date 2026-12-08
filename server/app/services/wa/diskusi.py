@@ -50,7 +50,7 @@ from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.embedding import get_embedding_provider
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
 from app.services.tools.catalog import CATALOG, map_tool
-from app.services.wa import kabar, pahami, permintaan, tampilan
+from app.services.wa import kabar, pahami, parse, permintaan, tampilan
 
 logger = logging.getLogger("mbuti.wa")
 
@@ -131,7 +131,9 @@ task_brief harus lengkap berdiri sendiri, digabung dari percakapan dan hasil tug
 yang dikerjakan, di aplikasi apa, tanggal lengkap, tiap butir isian apa adanya, jam, tautan, dan
 batasan. Jangan menambah butir yang tidak disebut pemilik atau tidak ada di hasil. Yang belum
 disebut (mis. jam atau tautan bukti) JANGAN dikarang: tulis "tanyakan kepada pemilik". Bila pemilik
-hanya bertanya atau mengobrol, task_title dan task_brief kosong."""
+hanya bertanya atau mengobrol, task_title dan task_brief kosong. Pekerjaan hanya bila pesan SEKARANG
+memintanya: permintaan lama di percakapan yang tidak disinggung lagi bukan permintaan, dan sapaan
+cukup dijawab dengan sapaan."""
 
 RESULT_RULE = """
 
@@ -591,7 +593,7 @@ async def talk(
         return "\n".join(lines)
     title = " ".join(str(data.get("task_title") or "").split())[:150]
     brief = str(data.get("task_brief") or "").strip()[:4000]
-    if title and brief and not (access or press):
+    if title and brief and not (access or press or parse.is_greeting(text)):
         # Dirangkum oleh `masuk` lewat jalan perintah biasa: baru jalan sesudah "ya"
         session.info["wa_follow_up"] = {
             "action": "task",

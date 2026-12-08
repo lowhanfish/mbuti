@@ -133,6 +133,35 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
+GREETINGS = {
+    "halo",
+    "hallo",
+    "hello",
+    "hai",
+    "hay",
+    "hi",
+    "hy",
+    "hei",
+    "hey",
+    "pagi",
+    "siang",
+    "sore",
+    "malam",
+    "selamat",
+    "assalamualaikum",
+    "permisi",
+}
+GREETING_FILLER = {"pak", "bu", "kak", "mas", "mbak", "bro", "apa", "kabar", "ya"}
+
+
+def is_greeting(text: str) -> bool:
+    """Sapaan saja ("hy kiken"), boleh dengan satu nama. Tidak pernah dibaca sebagai pekerjaan."""
+    words = _tokens(text)
+    if not words or len(words) > 5 or words[0] not in GREETINGS:
+        return False
+    return sum(w not in GREETINGS | GREETING_FILLER for w in words) <= 1
+
+
 # Kata yang menyebut bentuk berkas: "konversi ke pdf", "kirim versi word", "excel-nya"
 FORMAT_WORDS = (
     ("pdf", {"pdf"}),

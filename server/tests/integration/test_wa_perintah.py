@@ -249,3 +249,17 @@ async def test_general_question_goes_to_the_internet_with_sources(
     reply = await say(database, "libur nasional 2027 berapa hari?")
     assert reply.startswith("*Rani:* Ada beberapa hari libur."), reply
     assert "_Dari internet:_\nhttps://contoh.go.id/libur" in reply
+
+
+async def test_a_greeting_is_never_turned_into_a_task(world, sign_in, database, monkeypatch):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    await verified(member, database)
+    llm = ScriptedLlm(
+        {"answer": "Halo juga!", "needed": "", "task_title": "Tugas lama", "task_brief": "Isi."}
+    )
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: llm)
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: llm)
+
+    reply = await say(database, "hy rani")
+    assert reply == "*Rani:* Halo juga!", reply
