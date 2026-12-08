@@ -282,6 +282,21 @@ def _clean(text: str) -> str:
     return text.replace("<", "‹").replace(">", "›")
 
 
+# Laporan bahwa data sudah diubah, yang hanya sah bila ada kiriman data
+_ME = "menambah|menyimpan|mengisi|mengirim|mengubah|memperbarui|menghapus|mengunggah|mendaftar"
+_DI = "ditambah|disimpan|diisi|dikirim|diubah|diperbarui|dihapus|diunggah|didaftar"
+CLAIMS_SAVED = re.compile(
+    rf"(?<!tidak )(?<!belum )\bberhasil\s+({_ME}|{_DI})|\bsaya\s+(sudah|telah)\s+({_ME})|"
+    r"\b(sudah|telah)\s+(berhasil\s+)?(ditambahkan|disimpan|dikirim)",
+    re.IGNORECASE,
+)
+NOTHING_SENT = (
+    "Belum ada tombol simpan atau kirim yang ditekan, jadi belum ada data yang berubah. Isi "
+    "kolomnya lalu tekan tombol simpannya; bila tidak bisa, jawab apa adanya bahwa belum "
+    "dikerjakan."
+)
+
+
 def ungrounded(reply: str, read_texts: list[str]) -> list[str]:
     """Isi sel tabel jawaban (yang memuat angka) yang tidak ada pada satu pun hasil bacaan."""
     haystack = normal(" ".join(read_texts))
@@ -1190,6 +1205,8 @@ class Work:
                     reply = session.redact(str(answer.get("answer") or "")).strip()
                     if not reply:
                         raise Refused("Jawaban masih kosong; isi answer.")
+                    if not memory["sent"] and CLAIMS_SAVED.search(reply):
+                        raise Refused(NOTHING_SENT)
                     if missing := ungrounded(reply, [o["value"] for o in memory["outputs"]]):
                         raise Refused(UNGROUNDED.format(values="; ".join(missing)))
                     note = session.redact(str(answer.get("manual_note") or "")).strip()
