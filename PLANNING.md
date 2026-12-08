@@ -1222,6 +1222,31 @@ pembersihan folder otomatis, dan pengiriman hasil lewat WhatsApp.
    (`config.py`), dan `facts.describe()` melaporkan ada/tidaknya trek audio MP4 agar pemeriksa independen
    menolak video bisu bila audio diminta.
 
+### 0.19 Skill unggahan untuk organisasi dan role (diskusi 8 Desember 2026, final)
+
+Cara memakai aplikasi sekarang hanya terkumpul sebagai catatan dari jawaban pemilik (pendek, tumpang tindih, tidak
+bisa ditambah sendiri), dan `SKILL.md` di `server/skills/` hanya dibaca ruang kerja. Keputusan pengguna: skill bisa
+**diunggah**, dalam dua tingkat.
+
+1. **Bentuk:** satu berkas `.md` seperti `SKILL.md` (nama, uraian, petunjuk); zip atau alamat GitHub bila ada berkas
+   pendukung.
+2. **Skill organisasi** (mis. cara mengisi E-Kinerja yang berlaku bagi semua pegawai): diunggah admin, dipakai semua
+   role yang punya akun aplikasi itu. **Skill role** (mis. cara Kiken mengambil riwayat di MyASN): diunggah pemilik
+   role, dipakai role itu saja. Bila bertentangan, skill role menang.
+3. **Dibagikan caranya, bukan akunnya.** NIP, password, dan OTP tetap di brankas tiap role; tidak boleh ditulis di
+   skill.
+4. **Ditinjau dulu:** sistem membaca isi tanpa menjalankan, menampilkan nama, uraian, isi, dan daftar skrip; aktif
+   sesudah disetujui manusia. Skrip hanya boleh jalan di pembatas ruang kerja (0.18); versi dan lisensi dicatat.
+5. **Kerja di aplikasi:** skill yang ditautkan ke aplikasinya dibaca **utuh** setiap kali, bukan dicari per potongan
+   seperti dokumen Pengetahuan.
+6. **Skill bukan izin.** Mengirim dan menghapus tetap menunggu persetujuan, kecuali pemilik akun memilih otomatis di
+   brankas (0.17).
+7. **Pengisian harian** memakai tugas rutin. Untuk catatan pertanggungjawaban seperti E-Kinerja, isi kegiatan harus
+   dari orangnya (mis. role bertanya lewat WhatsApp tiap sore, lalu merapikan jawabannya); role tidak mengarang, dan
+   tidak mengisi bila tidak dijawab.
+
+**Status:** belum dikerjakan.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)
