@@ -1,6 +1,5 @@
 """Gerakan bantu: menunggu, menggulir, dan papan ketik tidak boleh menjadi jalan mengubah data."""
 
-import time
 
 import pytest
 
@@ -37,16 +36,11 @@ async def test_enter_never_presses_a_button_or_link(app):  # noqa: F811
     assert found == {"a": False, "b": True, "c": True}
 
 
-def test_an_unavailable_strong_model_rests_only_for_app_work():
+def test_app_work_has_its_own_model_order():
     models = {"thorough": "kuat", "balanced": "sedang", "fallback": "cadangan"}
-    backup = runner.settings.BROWSER_BACKUP_MODEL
-    runner._resting["kuat"] = time.monotonic() + 60
-    try:
-        assert runner._order(models, True, browsing=True) == [backup, "sedang", "cadangan"]
-        assert runner._order(models, True) == ["kuat", "sedang", "cadangan"]
-    finally:
-        runner._resting.clear()
-    assert runner._order(models, True, browsing=True)[:2] == ["kuat", backup]
+    own = runner.settings.BROWSER_MODEL
+    assert runner._order(models, True, browsing=True) == [own, "sedang", "cadangan"]
+    assert runner._order(models, True) == ["kuat", "sedang", "cadangan"]
 
 
 # Aplikasi buatan sendiri: tombolnya bukan tombol, jadi tidak terdaftar sebagai elemen

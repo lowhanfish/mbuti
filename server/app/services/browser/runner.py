@@ -55,11 +55,8 @@ logger = logging.getLogger("mbuti.browser")
 Sessions = async_sessionmaker[AsyncSession]
 OTP_POLL_SECONDS = 2.0
 MODEL_RETRIES = 3
-# Kerja di aplikasi: model terkuat dengan mode berpikir di setiap langkah
+# Kerja di aplikasi: setiap langkah memakai mode berpikir
 BROWSER_THINKING = "medium"
-# Model terkuat yang sedang tidak tersedia diistirahatkan, agar tiap langkah tidak menunggunya lagi
-REST_SECONDS = 600
-_resting: dict[str, float] = {}
 MODEL_RETRY_SECONDS = 20
 # Putaran tanpa kabar selama ini dianggap ditinggalkan worker
 STALE_AFTER = datetime.timedelta(minutes=10)
@@ -345,15 +342,13 @@ class Usage:
 
 def _order(models: dict, strong: bool, browsing: bool = False) -> list[str]:
     """
-    Urutan model. Kerja di aplikasi (`browsing`) punya pengganti kuat, dan yang terkuat dilewati
-    selagi diistirahatkan.
+    Urutan model. Kerja di aplikasi (`browsing`) memakai model sendiri: model "teliti" terlalu
+    sering tidak tersedia dan terlalu lama menjawab untuk dipakai di setiap langkah.
     """
+    if browsing:
+        return [settings.BROWSER_MODEL, models["balanced"], models["fallback"]]
     chosen = [models["balanced"], models["fallback"]]
-    if browsing and settings.BROWSER_BACKUP_MODEL:
-        chosen = [settings.BROWSER_BACKUP_MODEL, *chosen]
-    if strong and not (browsing and _resting.get(models["thorough"], 0) > time.monotonic()):
-        chosen = [models["thorough"], *chosen]
-    return chosen
+    return [models["thorough"], *chosen] if strong else chosen
 
 
 def _asker(
@@ -361,7 +356,7 @@ def _asker(
 ):
     """
     Satu panggilan per tindakan; biayanya langsung masuk tugas dan langkahnya. Dengan `thinking`
-    (kerja di aplikasi) setiap panggilan memakai model terkuat dan mode berpikir; tanpa itu
+    (kerja di aplikasi) setiap panggilan memakai model peramban dan mode berpikir; tanpa itu
     pemanggil yang memilih lewat `strong`.
     """
 
@@ -394,8 +389,6 @@ def _asker(
                         images,
                         thinking,
                     )
-                    if thinking and order[0] == models["thorough"] and model != order[0]:
-                        _resting[order[0]] = time.monotonic() + REST_SECONDS
                 break
             except AppException as exc:
                 if exc.status_code != 503 or attempt == MODEL_RETRIES - 1:
