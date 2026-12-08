@@ -149,3 +149,33 @@ async def test_approval_follows_what_is_in_the_form_not_how_it_was_typed(app):  
         assert work._approved_for("k")
         work.form = [["uraian", "Lain"]]
         assert not work._approved_for("k")
+
+
+async def test_a_held_browser_presses_the_approved_button_on_the_same_page(app):  # noqa: F811
+    page = (
+        "<form onsubmit='return false'><input id=u name=uraian>"
+        "<button type=button onclick=\"fetch('/simpan',{method:'POST',body:u.value})\">Simpan"
+        f"</button></form><p>{'Keterangan halaman ini. ' * 12}</p>"
+    )
+    async with open_session(credentials(app), FakeHooks()) as session:
+        await session.goto()
+        await session.page.set_content(page)
+        memory = live.new_memory()
+        work = live.Work(session, None, "x", "", [], [], {}, memory)
+        session.agent = work
+        found = await session.observe()
+        await session.page.fill("#u", "Rapat")
+        work.typed["uraian"] = "Rapat"
+        button = next(e for e in found["elements"] if e["name"] == "Simpan")
+        waiting = await work.click(button, found, "ubah")
+        assert waiting.status == "waiting_approval"
+        # Yang ditahan tidak memindahkan halaman, jadi isiannya masih ada
+        assert await session.page.input_value("#u") == "Rapat"
+
+        approved = {k: waiting.pending[k] for k in ("key", "values", "target", "form")}
+        model = ScriptedModel(("done", "Sudah disimpan."))
+        outcome = await live.work(
+            session, model, "x", "", [], memory={**waiting.memory, "approved": approved}, held=True
+        )
+        assert outcome.status == "succeeded" and len(outcome.memory["sent"]) == 1
+        assert live.HELD in model.prompts[0]

@@ -289,6 +289,9 @@ class Settings(BaseSettings):
     BROWSER_LIVE_MAX_STEPS: int = 60
     # Lama menunggu kode OTP dari pemilik, dengan browser tetap terbuka
     BROWSER_OTP_WAIT_SECONDS: int = 300
+    # Peramban tetap terbuka selama ini (dihitung sejak putaran dimulai) selagi menunggu
+    # persetujuan atau jawaban; harus di bawah batas waktu tugas worker peramban (45 menit)
+    BROWSER_HOLD_SECONDS: int = 1800
 
     # ==========================
     # PEMBENTUKAN ROLE (E1a)

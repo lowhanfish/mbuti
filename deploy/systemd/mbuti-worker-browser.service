@@ -10,7 +10,7 @@ WorkingDirectory=/opt/mbuti/server
 # Chromium dipasang sekali dengan: playwright install --only-shell chromium
 Environment=PLAYWRIGHT_BROWSERS_PATH=/var/lib/mbuti/browsers
 # Satu putaran membuka satu Chromium (±150–400 MB); naikkan bila memori mencukupi
-ExecStart=/opt/mbuti/server/.venv/bin/celery -A app.workers.celery_app worker -Q browser --concurrency=1 -n browser@%%h --loglevel=info
+ExecStart=/opt/mbuti/server/.venv/bin/celery -A app.workers.celery_app worker -Q browser --concurrency=2 -n browser@%%h --loglevel=info
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

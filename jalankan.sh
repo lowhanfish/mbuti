@@ -121,7 +121,7 @@ muat_ulang() {  # muat_ulang <nama> <argumen worker...>
 }
 muat_ulang worker-umum -Q default,ingestion --concurrency=2 -n umum@%h --loglevel=info
 muat_ulang worker-eksekusi -Q execution --concurrency=1 -n eksekusi@%h --loglevel=info
-muat_ulang worker-browser -Q browser --concurrency=1 -n browser@%h --loglevel=info
+muat_ulang worker-browser -Q browser --concurrency=2 -n browser@%h --loglevel=info
 mulai penjadwal "$SERVER" "${CELERY[@]}" beat --loglevel=info
 mulai frontend "$ADMIN" npm run dev
 

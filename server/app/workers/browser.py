@@ -6,6 +6,7 @@ putaran membuka satu Chromium.
 import logging
 import uuid
 
+from app.core.config import settings
 from app.services.browser import runner
 from app.services.llm.generation import get_llm_provider
 from app.services.workspace import step as workspace_step
@@ -24,7 +25,14 @@ SOFT_LIMIT_SECONDS = 45 * 60
     time_limit=SOFT_LIMIT_SECONDS + 60,
 )
 def execute_browser_run(run_id: str) -> None:
-    _run(lambda sessions: runner.execute(sessions, uuid.UUID(run_id), get_llm_provider))
+    _run(
+        lambda sessions: runner.execute(
+            sessions,
+            uuid.UUID(run_id),
+            get_llm_provider,
+            hold_seconds=settings.BROWSER_HOLD_SECONDS,
+        )
+    )
 
 
 @celery_app.task(name="app.workers.browser.recover_browser_runs")

@@ -37,7 +37,7 @@ from app.services.browser.records import (
     lock_run_and_task,
     otp_context,
 )
-from app.services.browser.session import Cancelled, Outcome, Stop, open_session
+from app.services.browser.session import Cancelled, Outcome, Session, Stop, open_session
 from app.services.engine import app_work
 from app.services.engine import flow as engine
 from app.services.engine.dispatch import enqueue_task
@@ -63,6 +63,11 @@ _resting: dict[str, float] = {}
 MODEL_RETRY_SECONDS = 20
 # Putaran tanpa kabar selama ini dianggap ditinggalkan worker
 STALE_AFTER = datetime.timedelta(minutes=10)
+# Peramban yang ditahan memeriksa keputusan pemilik tiap sekian detik. Selama tanda tahannya
+# masih baru, putaran itu tidak diambil pekerja lain
+HOLD_POLL_SECONDS = 3.0
+HOLD_FRESH_SECONDS = 30
+WAITING = ("waiting_approval", "waiting_answer")
 # Menyimpan hasil putaran tidak boleh menunggu database tanpa batas
 SAVE_TIMEOUT_SECONDS = 120
 REQUEUE_AFTER = datetime.timedelta(minutes=5)
@@ -234,13 +239,22 @@ class Job:
     guidance: str = ""
 
 
-async def _claim(sessions: Sessions, run_id: uuid.UUID) -> Job | None:
-    """Ambil putaran yang antre. Yang tidak bisa dijalankan langsung ditutup."""
+def _held(run: BrowserRun) -> bool:
+    return time.time() - (run.memory or {}).get("held", 0) < HOLD_FRESH_SECONDS
+
+
+async def _claim(sessions: Sessions, run_id: uuid.UUID, holder: bool = False) -> Job | None:
+    """
+    Ambil putaran yang antre. Yang tidak bisa dijalankan langsung ditutup. Putaran yang
+    perambannya masih ditahan hanya diambil oleh penahannya (`holder`).
+    """
     email = None
     async with sessions() as session:
         task, run = await lock_run_and_task(session, run_id)
-        if run is None or run.status != "queued":
+        if run is None or run.status != "queued" or (_held(run) and not holder):
             return None
+        if run.memory and "held" in run.memory:
+            run.memory = {k: v for k, v in run.memory.items() if k != "held"}
         run.status = "running"
         run.pending = None
         run.claimed_at = utcnow()
@@ -443,53 +457,40 @@ class Result:
     over_budget: bool = False
 
 
-async def _drive(job: Job, hooks: DbHooks, ask, manual: list[str]) -> Result:
-    async with open_session(job.creds, hooks, job.state, captures=True) as browser:
-        try:
-            outcome = await live.work(
-                browser,
-                ask,
-                job.command,
-                job.material,
-                manual,
-                job.notes,
-                job.rules,
-                job.memory,
-                job.auto_change,
-                job.guidance,
-            )
-        except Stop as stop:
-            await hooks.event(stop.message, "failed", None, await browser.screenshot())
-            return Result(
-                Outcome(stop.status, stop.message, memory=stop.memory),
-                login_failed=stop.login_failed,
-                over_budget=isinstance(stop, OverBudget),
-            )
-        keep = browser.logged_in or job.state is not None
-        return Result(outcome, state=await browser.state() if keep else None)
+async def _work(browser: Session, job: Job, hooks: DbHooks, ask, manual, held: bool) -> Result:
+    try:
+        outcome = await live.work(
+            browser,
+            ask,
+            job.command,
+            job.material,
+            manual,
+            job.notes,
+            job.rules,
+            job.memory,
+            job.auto_change,
+            job.guidance,
+            held=held,
+        )
+    except Stop as stop:
+        await hooks.event(stop.message, "failed", None, await browser.screenshot())
+        return Result(
+            Outcome(stop.status, stop.message, memory=stop.memory),
+            login_failed=stop.login_failed,
+            over_budget=isinstance(stop, OverBudget),
+        )
+    keep = browser.logged_in or job.state is not None
+    return Result(outcome, state=await browser.state() if keep else None)
 
 
-async def execute(
+async def _save(
     sessions: Sessions,
     run_id: uuid.UUID,
-    llm_provider: Callable[[], LlmProvider],
-    embedding_provider: Callable[[], EmbeddingProvider] = get_embedding_provider,
+    job: Job,
+    result: Result,
+    usage: Usage,
+    citations: list[Hit],
 ) -> None:
-    job = await _claim(sessions, run_id)
-    if job is None:
-        return
-    hooks = DbHooks(sessions, run_id)
-    usage, citations = Usage(tokens=(job.memory or {}).get("tokens", 0)), []
-    try:
-        manual, citations = await _manual(sessions, job, embedding_provider())
-        ask = _asker(sessions, job, llm_provider(), usage, BROWSER_THINKING)
-        result = await _drive(job, hooks, ask, manual)
-    except Cancelled:
-        return
-    except Exception as exc:
-        # Pesan dan jejak galat peramban bisa memuat password: hanya jenisnya yang dicatat
-        logger.error("Putaran %s gagal: %s", run_id, type(exc).__name__)
-        result = Result(Outcome("failed", UNEXPECTED))
     answered = _answer(result.outcome, usage, citations)
     if result.outcome.memory is not None:
         result.outcome.memory["tokens"] = usage.tokens
@@ -503,6 +504,75 @@ async def execute(
         await asyncio.wait_for(
             _finish(sessions, run_id, job, result, answered), SAVE_TIMEOUT_SECONDS
         )
+
+
+async def _hold(sessions: Sessions, run_id: uuid.UUID, until: float) -> Job | None:
+    """
+    Tunggu keputusan pemilik dengan peramban tetap terbuka. Dilepas bila waktunya habis,
+    tugasnya dihentikan, atau ada pekerjaan aplikasi lain yang antre. `None` berarti dilepas;
+    keputusan yang datang sesudahnya dikerjakan seperti biasa (aplikasi dibuka ulang).
+    """
+    while True:
+        async with sessions() as session:
+            _, run = await lock_run_and_task(session, run_id)
+            if run is None or run.status not in (*WAITING, "queued"):
+                return None
+            if run.status == "queued":
+                await session.commit()
+                break
+            other = await session.scalar(
+                select(BrowserRun.id)
+                .where(BrowserRun.status == "queued", BrowserRun.id != run_id)
+                .limit(1)
+            )
+            memory = {k: v for k, v in (run.memory or {}).items() if k != "held"}
+            leave = other is not None or time.monotonic() >= until
+            run.memory = memory if leave else {**memory, "held": time.time()}
+            await session.commit()
+        if leave:
+            return None
+        await asyncio.sleep(HOLD_POLL_SECONDS)
+    return await _claim(sessions, run_id, holder=True)
+
+
+async def execute(
+    sessions: Sessions,
+    run_id: uuid.UUID,
+    llm_provider: Callable[[], LlmProvider],
+    embedding_provider: Callable[[], EmbeddingProvider] = get_embedding_provider,
+    hold_seconds: float = 0,
+) -> None:
+    """
+    Dengan `hold_seconds`, peramban tidak ditutup selagi menunggu persetujuan atau jawaban:
+    pekerjaan dilanjutkan di halaman dan isian yang sama.
+    """
+    job = await _claim(sessions, run_id)
+    if job is None:
+        return
+    hooks = DbHooks(sessions, run_id)
+    usage, citations = Usage(tokens=(job.memory or {}).get("tokens", 0)), []
+    until = time.monotonic() + hold_seconds
+    try:
+        manual, citations = await _manual(sessions, job, embedding_provider())
+        ask = _asker(sessions, job, llm_provider(), usage, BROWSER_THINKING)
+        async with open_session(job.creds, hooks, job.state, captures=True) as browser:
+            held = False
+            while True:
+                result = await _work(browser, job, hooks, ask, manual, held)
+                await _save(sessions, run_id, job, result, usage, citations)
+                if result.outcome.status not in WAITING or not hold_seconds:
+                    return
+                resumed = await _hold(sessions, run_id, until)
+                if resumed is None:
+                    return
+                job, held = resumed, True
+    except Cancelled:
+        return
+    except Exception as exc:
+        # Pesan dan jejak galat peramban bisa memuat password: hanya jenisnya yang dicatat
+        logger.error("Putaran %s gagal: %s", run_id, type(exc).__name__)
+        # Putaran yang sudah tersimpan menunggu tidak ikut ditimpa (lihat _finish)
+        await _save(sessions, run_id, job, Result(Outcome("failed", UNEXPECTED)), usage, citations)
 
 
 def _answer(outcome: Outcome, usage: Usage, citations: list[Hit]) -> RunResult:

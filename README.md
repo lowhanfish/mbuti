@@ -118,10 +118,10 @@ kuota model tidak cepat habis:
 celery -A app.workers.celery_app worker -Q execution --concurrency=1 -n eksekusi@%h --loglevel=info
 ```
 
-Worker ketiga membuka aplikasi luar dengan Chromium (Kerja di aplikasi), satu putaran pada satu waktu:
+Worker ketiga membuka aplikasi luar dengan Chromium (Kerja di aplikasi), dua putaran sekaligus karena peramban yang menunggu keputusan tetap terbuka (maksimal 30 menit):
 
 ```bash
-celery -A app.workers.celery_app worker -Q browser --concurrency=1 -n browser@%h --loglevel=info
+celery -A app.workers.celery_app worker -Q browser --concurrency=2 -n browser@%h --loglevel=info
 ```
 
 Isi brankas dan kunci authenticator dienkripsi. Di pengembangan kuncinya dibuat otomatis di `server/.vault-key`

@@ -1,6 +1,8 @@
 """Kerja di aplikasi dalam tugas dan tugas rutin (kontrak API bagian 22)."""
 
+import asyncio
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from playwright.async_api import Error as PlaywrightError
@@ -8,7 +10,7 @@ from playwright.async_api import async_playwright
 from sqlalchemy import select, update
 
 from app.models import Agent, BrowserRun, VaultAccount
-from app.services.browser import runner
+from app.services.browser import live, runner
 from app.services.engine import app_work
 from app.services.llm.embedding import MockEmbedding
 from app.services.llm.generation import Generation
@@ -425,3 +427,45 @@ async def test_account_list_is_for_choosing(world, sign_in, app):
     assert seen["can_manage"] is False
     outsider = await sign_in("b_owner")
     assert (await outsider.get(f"{ADMIN}/role/{agent}/akun-aplikasi")).status_code == 404
+
+
+async def test_the_browser_stays_open_while_waiting_for_the_owner(
+    world, sign_in, database, app, queued_runs, queued_tasks, monkeypatch
+):
+    owner, agent, account, task_id = await start(world, sign_in, database, app, queued_runs)
+    llm = BrowserLlm(
+        *LOGIN,
+        ("ask", "Pegawai yang mana?"),
+        *SEARCH,
+        ("read-first", "dl", "", "Profil"),
+        ("done", "Budi ada di Perencanaan."),
+    )
+    run_id = queued_runs.pop(0)
+    answers = []
+
+    async def answer_between_polls(_seconds):
+        # Database uji memakai satu sambungan: pemilik menjawab di sela peramban menunggu
+        assert not answers, "Jawaban tidak diambil oleh peramban yang ditahan."
+        answers.append(
+            await owner.post(
+                f"{ADMIN}/kerja-aplikasi/{run_id}/jawab", json={"text": "Budi Teladan."}
+            )
+        )
+        assert answers[0].status_code == 200, answers[0].text
+        # Pesan antrean dari jawaban itu tidak boleh merebut putaran yang masih ditahan
+        assert await runner._claim(world.sessions, run_id) is None
+
+    monkeypatch.setattr(
+        runner,
+        "asyncio",
+        SimpleNamespace(sleep=answer_between_polls, wait_for=asyncio.wait_for),
+    )
+    await runner.execute(world.sessions, run_id, lambda: llm, MockEmbedding, hold_seconds=180)
+    assert answers
+    await run(database, task_id, ScriptedLlm())
+    task = await detail(owner, task_id)
+    assert task["status"] == "completed", task["events"]
+    # Pekerjaan lanjut di halaman yang sama, tanpa membuka ulang aplikasi
+    assert any(live.HELD in prompt for prompt in llm.model.prompts)
+    assert not any(live.RESUMED in prompt for prompt in llm.model.prompts)
+    assert "Budi ada di Perencanaan." in task["steps"][0]["output"]

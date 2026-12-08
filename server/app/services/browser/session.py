@@ -241,6 +241,8 @@ class Session:
         self.scripted = False
         # Banyaknya kotak konfirmasi yang pernah muncul
         self.dialogs = 0
+        # Pelaku yang sedang bekerja di sesi ini, untuk melanjutkan tanpa membuka ulang
+        self.agent = None
         # Diisi hanya bila sesi ini menerima berkas (kerja di aplikasi)
         self.captures = False
         self.received: list[Received] = []

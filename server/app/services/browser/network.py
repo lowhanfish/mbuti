@@ -312,7 +312,8 @@ class RequestGate:
                 # Pengiriman ke pihak lain (mis. analitik) ditahan tanpa dihitung
                 if registered:
                     self.blocked_writes += 1
-                await route.abort()
+                # "aborted": halaman tetap di tempatnya, tidak berganti ke halaman galat
+                await route.abort("aborted")
                 return
             self.writes += 1
         await route.continue_()

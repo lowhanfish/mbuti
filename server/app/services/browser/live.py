@@ -110,6 +110,7 @@ READ_FIRST = (
 EXHAUSTED = "Arahan belum selesai setelah batas langkah."
 # Penanda baris riwayat yang dibaca lagi oleh program
 ANSWERED = "Jawaban pemilik:"
+HELD = "- (Sudah dijawab. Anda masih di halaman yang sama; lanjutkan.)"
 RECEIVED = "BERKAS DITERIMA"
 UNANCHORED = "Nama atau nomor yang diminta tidak disebut di permintaan, jadi belum bisa dipastikan."
 TOO_MANY_FILES = f"Berkas melebihi batas {files.MAX_FILES} per putaran, jadi tidak disimpan."
@@ -1209,7 +1210,7 @@ class Work:
             return
         wanted = {"action": "click", "target": approved["target"], "login": False}
         element, observation = await find_target(self.session, wanted)
-        if element is None:
+        if element is None or element.get("disabled"):
             return
         if button_key(observation["url"], element) != approved["key"]:
             return
@@ -1498,7 +1499,14 @@ class Work:
         await self.finish_step(step, found)
         return await self._count(mark)
 
-    async def run(self) -> Outcome:
+    async def carry_on(self) -> None:
+        """Peramban ditahan selagi menunggu: halaman dan isiannya masih ada."""
+        self.memory["history"].append(HELD)
+        self.session.gate.reset()
+        await self.press_approved()
+
+    async def reopen(self) -> None:
+        """Buka aplikasi; bila ini lanjutan, ulangi langkah yang bisa diulang."""
         session, hooks, memory = self.session, self.session.hooks, self.memory
         resumed = memory["calls"] > 0 or bool(memory["history"])
         await session.goto()
@@ -1513,6 +1521,13 @@ class Work:
                 memory["savable"] = False
             memory["history"].append(RESUMED)
             await self.press_approved()
+
+    async def run(self, held: bool = False) -> Outcome:
+        session, hooks, memory = self.session, self.session.hooks, self.memory
+        if held and request_origin(session.page.url) in session.creds.origins:
+            await self.carry_on()
+        else:
+            await self.reopen()
         waiting = await self.follow()
         if waiting is not None:
             return waiting
@@ -1581,6 +1596,7 @@ async def work(
     memory: dict | None = None,
     auto_change: bool = False,
     guidance: str = "",
+    held: bool = False,
 ) -> Outcome:
     """
     `Outcome.message` berisi jawaban role atau pertanyaannya, `Outcome.note` catatan tentang
@@ -1598,8 +1614,12 @@ async def work(
         auto_change,
         guidance,
     )
+    if held and session.agent is not None:
+        # Isian yang sudah diketik masih ada di halaman, jadi tetap dilaporkan
+        work.typed = session.agent.typed
+    session.agent = work
     try:
-        return await work.run()
+        return await work.run(held)
     except Stop as stop:
         # Riwayat role ikut disimpan agar sebab berhentinya bisa ditelusuri
         stop.memory = work.memory
