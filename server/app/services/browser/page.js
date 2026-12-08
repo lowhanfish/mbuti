@@ -142,9 +142,19 @@
     return info;
   };
 
+  // Selama jendela dialog terbuka, yang di belakangnya tidak ditawarkan; daftar pilihan yang muncul
+  // di atas dialog tetap ikut karena memang bisa ditekan
+  const modal = [...document.querySelectorAll("[aria-modal=true], dialog:modal, .modal.show")].filter(visible).pop();
+  const reachable = (el) => {
+    if (!modal || modal.contains(el)) return true;
+    const box = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return Boolean(hit) && el.contains(hit);
+  };
+
   const query =
     "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=checkbox], [role=menuitem], [role=tab], [onclick]";
-  const semantic = [...new Set(document.querySelectorAll(query))].filter(visible);
+  const semantic = [...new Set(document.querySelectorAll(query))].filter((el) => visible(el) && reachable(el));
   // Tombol buatan dari div/span (mis. menu yang muncul saat kursor di atasnya): kursornya
   // berbentuk tangan, tulisannya pendek, dan tidak berada di dalam tombol atau tautan lain
   const opaque = (el) => {
@@ -154,7 +164,7 @@
     return true;
   };
   const pointer = [...document.querySelectorAll("div, span, li, img, svg")].filter((el) => {
-    if (el.closest(query) || !visible(el) || getComputedStyle(el).cursor !== "pointer") return false;
+    if (el.closest(query) || !visible(el) || !reachable(el) || getComputedStyle(el).cursor !== "pointer") return false;
     const text = clean(el.innerText || el.getAttribute("aria-label") || el.getAttribute("alt"), 200);
     // Kotak berisi beberapa baris (mis. satu riwayat) juga bisa ditekan
     if (!text || text.length > 300) return false;
@@ -171,7 +181,7 @@
   const readables = [...document.querySelectorAll(
     "main, h1, h2, h3, table, dl, output, ul[id], ol[id], [role=main], [role=list], [role=table], [role=grid], [role=tabpanel], [role=status], [role=alert]"
   )]
-    .filter((el) => visible(el) && !el.hasAttribute("data-mbuti-ref"))
+    .filter((el) => visible(el) && reachable(el) && !el.hasAttribute("data-mbuti-ref"))
     .slice(0, 20)
     .map((el) => {
       ref += 1;

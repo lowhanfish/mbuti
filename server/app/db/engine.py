@@ -33,6 +33,11 @@ def build_async_engine(url: URL | None = None, **options: Any) -> AsyncEngine:
         connect_args={
             "connect_timeout": settings.DB_CONNECT_TIMEOUT,
             "options": "-c timezone=UTC",
+            # Sambungan mati ketahuan dalam sekitar satu menit, bukan menunggu tanpa batas
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
             # Pooler mode transaksi (mis. Neon) memindahkan koneksi antar-sesi server, sehingga
             # prepared statement otomatis psycopg dimatikan.
             "prepare_threshold": None,

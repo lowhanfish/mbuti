@@ -57,6 +57,8 @@ MODEL_RETRIES = 3
 MODEL_RETRY_SECONDS = 20
 # Putaran tanpa kabar selama ini dianggap ditinggalkan worker
 STALE_AFTER = datetime.timedelta(minutes=10)
+# Menyimpan hasil putaran tidak boleh menunggu database tanpa batas
+SAVE_TIMEOUT_SECONDS = 120
 REQUEUE_AFTER = datetime.timedelta(minutes=5)
 UNEXPECTED = "Terjadi kesalahan saat membuka aplikasi. Coba lagi."
 ABANDONED = "Putaran terputus sebelum selesai. Jalankan lagi."
@@ -462,7 +464,16 @@ async def execute(
     answered = _answer(result.outcome, usage, citations)
     if result.outcome.memory is not None:
         result.outcome.memory["tokens"] = usage.tokens
-    await _finish(sessions, run_id, job, result, answered)
+    try:
+        await asyncio.wait_for(
+            _finish(sessions, run_id, job, result, answered), SAVE_TIMEOUT_SECONDS
+        )
+    except TimeoutError:
+        # Sekali lagi dengan sambungan baru; aman karena putaran yang sudah tersimpan dilewati
+        logger.warning("Menyimpan hasil putaran %s macet, dicoba sekali lagi.", run_id)
+        await asyncio.wait_for(
+            _finish(sessions, run_id, job, result, answered), SAVE_TIMEOUT_SECONDS
+        )
 
 
 def _answer(outcome: Outcome, usage: Usage, citations: list[Hit]) -> RunResult:
