@@ -82,6 +82,8 @@ class ScriptedModel:
             return {"action": "ask", "question": name, "choices": picked, "topic": value or "data"}
         if action == "hover-text":
             return {"action": "hover", "text": name}
+        if action == "open":
+            return {"action": "open", "text": name}
         if action == "click-name":
             # Model kadang menyebut nama tombolnya tanpa nomor elemen
             return {"action": "click", "text": name}

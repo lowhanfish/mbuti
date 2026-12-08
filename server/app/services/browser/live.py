@@ -18,6 +18,7 @@ from playwright.async_api import Error as PlaywrightError
 from app.core.config import settings
 from app.services.browser import files
 from app.services.browser.actions import find_target, perform_risk
+from app.services.browser.network import request_origin
 from app.services.browser.risk import DELETE, PAYMENT, SEND
 from app.services.browser.session import (
     CAPTCHA,
@@ -58,7 +59,9 @@ NOTHING_APPEARED = (
     "tidak ada yang muncul; halaman mungkin masih memuat. Coba hover sekali lagi, atau pilih "
     "bagian lain."
 )
-ACTIONS = ("fill", "select", "check", "click", "hover", "read", "ask", "done", "fail")
+ACTIONS = ("fill", "select", "check", "click", "hover", "open", "read", "ask", "done", "fail")
+# Alamat lengkap yang tertulis di perintah, catatan, atau manual
+ADDRESS = re.compile(r"https?://[^\s\"'<>()\[\]]+")
 
 # Jawaban atas pertanyaan tentang fungsi tombol
 BUTTON_CHOICES = (
@@ -137,6 +140,8 @@ Tindakan:
 - hover: arahkan kursor tanpa menekan, untuk memunculkan menu atau tombol yang baru tampil saat
   kursor di atasnya. Pakai element, atau text = tulisan yang terlihat di layar bila bagian itu
   tidak bernomor. Tidak mengubah data.
+- open: buka alamat web (text = alamat lengkapnya). Hanya alamat yang tertulis di perintah,
+  <catatan>, atau <manual>, mis. jalur cadangan bila menu gagal menampilkan halamannya.
 - read: baca bagian halaman yang menjawab perintah (text = nama datanya). Tanpa element yang
   cocok, seluruh isi halaman yang dibaca; cara ini cocok untuk daftar yang tidak berbentuk
   tabel.
@@ -893,6 +898,20 @@ class Work:
             found = session.redact(_appeared(before, await session.observe()))
         return found
 
+    async def open_address(self, url: str) -> dict:
+        """
+        Hanya alamat dari orang (perintah, catatan, manual) pada alamat terdaftar akun; alamat
+        yang disebut halaman aplikasi tidak pernah diikuti.
+        """
+        trusted = " ".join([self.command, *self.notes, *self.manual])
+        known = {found.rstrip(".,;:/") for found in ADDRESS.findall(trusted)}
+        if url.rstrip(".,;:/") not in known:
+            raise Refused("Alamat itu tidak tertulis di perintah, catatan, atau manual.")
+        if request_origin(url) not in self.session.creds.origins:
+            raise Refused("Alamat itu belum terdaftar pada akun brankas.")
+        await self.session.visit(url)
+        return new_step("open", None, text=url, target=_text_target(url[:60]))
+
     # ---------- melanjutkan ----------
 
     async def _replay_step(self, step: dict, element: dict, observation: dict) -> bool:
@@ -929,6 +948,13 @@ class Work:
             observation = await session.observe()
             if observation["captcha"]:
                 raise Stop(CAPTCHA)
+            if step["action"] == "open":
+                try:
+                    await self.open_address(step["text"])
+                except Refused:
+                    break
+                done.append(step)
+                continue
             if _text_hover(step):
                 try:
                     await session.hover(None, step["text"])
@@ -1006,6 +1032,15 @@ class Work:
         while memory["path_pos"] < len(path):
             await session.hooks.checkpoint()
             step = path[memory["path_pos"]]
+            if step["action"] == "open":
+                try:
+                    done = await self.open_address(step["text"])
+                except Refused:
+                    await self.leave_path(step)
+                    return None
+                memory["path_pos"] += 1
+                await self.finish_step(done)
+                continue
             if _text_hover(step):
                 before = await session.observe()
                 try:
@@ -1212,7 +1247,10 @@ class Work:
                 if element is None and action in ("click", "read") and text:
                     # Nomornya terlewat atau keliru, tetapi tulisannya menunjuk sebuah elemen
                     element = by_name(current, text, reading=action == "read")
-                if element is None and action == "hover" and text:
+                if action == "open":
+                    url = str(answer.get("text") or "").strip()
+                    step, found = await self.open_address(url), ""
+                elif element is None and action == "hover" and text:
                     session.gate.reset()
                     await session.hover(None, text)
                     session.check_page()

@@ -53,6 +53,17 @@ async def command(app, script, hooks=None, *, memory=None, rules=None, text=COMM
     return outcome, model, hooks
 
 
+async def test_only_an_address_written_by_a_person_is_opened(app):
+    """Jalur cadangan di panduan boleh dibuka; alamat karangan model atau dari halaman tidak."""
+    written, other = f"{app.url}/laporan", f"{app.url}/pegawai"
+    script = (*LOGIN, ("open", other), ("open", written), *DONE)
+    outcome, model, hooks = await command(app, script, text=f"{COMMAND} Cadangan: {written}")
+    assert outcome.status == "succeeded", outcome
+    assert "DITOLAK: Alamat itu tidak tertulis" in "\n".join(model.prompts)
+    opened = [e[0] for e in hooks.events if e[0].startswith("Buka http")]
+    assert f"Buka {written}" in opened and f"Buka {other}" not in opened
+
+
 PROFILE = (*LOGIN, ("click", "Data Pegawai"), ("click", "Lihat profil Budi Teladan"))
 DONE = (("done", "Selesai."), ("done", "Selesai."))
 

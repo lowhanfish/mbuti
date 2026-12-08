@@ -419,6 +419,18 @@ class Session:
         await self._act(locator.hover(timeout=settings.BROWSER_TIMEOUT_MS))
         await self.pause()
 
+    async def visit(self, url: str) -> None:
+        """Buka alamat lain di aplikasi, mis. jalur cadangan yang tertulis di panduan."""
+        self.gate.reset()
+        try:
+            await self.page.goto(url, timeout=settings.BROWSER_TIMEOUT_MS)
+        except PlaywrightError:
+            if self.gate.blocked_pages:
+                raise Stop(outside(self.gate.blocked_pages[-1])) from None
+            raise Refused("Alamat itu tidak bisa dibuka.") from None
+        await self.settle()
+        self.check_page()
+
     async def click(self, element: dict) -> None:
         url, before = self.page.url, await self._body_text()
 
