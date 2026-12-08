@@ -108,3 +108,24 @@ def test_rules_from_the_owner_reach_the_model(app):  # noqa: F811
     seen = {"url": "u", "title": "t", "elements": [], "readables": [], "text": ""}
     prompt = live.user_prompt(Session(), seen, "x", "", [], [], [], guidance="Jangan mengarang.")
     assert "Aturan dari pemilik" in prompt and "Jangan mengarang." in prompt
+
+
+async def test_a_helper_button_needs_no_approval_but_a_sending_one_does(app):  # noqa: F811
+    filler = "Keterangan halaman ini. " * 12
+    page = (
+        "<form><button type=button onclick=\"this.textContent='Terisi'\">Saran</button>"
+        "<button type=button onclick=\"fetch('/simpan',{method:'POST',body:'x'})\">Simpan</button>"
+        f"</form><p>{filler}</p>"
+    )
+    async with open_session(credentials(app), FakeHooks()) as session:
+        await session.goto()
+        await session.page.set_content(page)
+        work = live.Work(session, None, "x", "", [], [], {}, live.new_memory())
+        found = await session.observe()
+        by_name = {e["name"]: e for e in found["elements"]}
+        step = await work.click(by_name["Saran"], found, "ubah")
+        assert step["action"] == "click"
+        found = await session.observe()
+        by_name = {e["name"]: e for e in found["elements"]}
+        outcome = await work.click(by_name["Simpan"], found, "ubah")
+        assert outcome.status == "waiting_approval" and not session.gate.writes

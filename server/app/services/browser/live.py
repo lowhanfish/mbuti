@@ -357,6 +357,16 @@ def _leaves(session: Session, item: dict) -> str:
     return origin if origin and origin not in session.creds.origins else ""
 
 
+def _cannot_submit(element: dict) -> bool:
+    """Bukan tautan dan bukan tombol yang mengirim formulir dengan sendirinya."""
+    tag = element.get("tag")
+    if tag == "a":
+        return False
+    if element.get("type") == "button" or tag not in ("button", "input"):
+        return True
+    return not element.get("form")
+
+
 def _digits_out(path: str) -> str:
     """Nomor data di alamat tidak membuat tombol yang sama dianggap lain."""
     return re.sub(r"\d+", "*", path)
@@ -847,8 +857,19 @@ class Work:
         rule = None if named else self.rules.get(key)
         if rule == "skip":
             raise Refused(SKIPPED)
+        allowed = self._approved_for(key) or self.auto_change
+        if risk == "submit" and not allowed and _cannot_submit(element):
+            # Dinilai mengubah data, tetapi bukan pengirim formulir: ditekan dengan penjaga
+            # tertutup. Izin baru diminta bila memang ada yang hendak terkirim.
+            asked = session.dialogs
+            session.gate.reset()
+            await session.click(element)
+            if not session.gate.blocked_writes and session.dialogs == asked:
+                session.check_page()
+                return new_step("click", element)
+            return await self.pause_approval(element, key, risk)
         if (risk != "none" and named) or rule == "change":
-            if self._approved_for(key) or self.auto_change:
+            if allowed:
                 await self.send(element, key, effect)
                 return None
             return await self.pause_approval(element, key, risk)

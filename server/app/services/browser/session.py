@@ -224,6 +224,8 @@ class Session:
         self._codes: set[str] = set()
         # Halaman ini sudah dijalankani skrip role, jadi dimuat ulang sebelum rahasia diisikan
         self.scripted = False
+        # Banyaknya kotak konfirmasi yang pernah muncul
+        self.dialogs = 0
         # Diisi hanya bila sesi ini menerima berkas (kerja di aplikasi)
         self.captures = False
         self.received: list[Received] = []
@@ -863,6 +865,7 @@ async def open_session(
                 page.on("download", lambda found: session.expect(session.download(found)))
 
             async def dialog(found) -> None:
+                session.dialogs += 1
                 with contextlib.suppress(PlaywrightError):
                     if session.accept_dialogs:
                         await found.accept()
