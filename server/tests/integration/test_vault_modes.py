@@ -7,6 +7,8 @@ from sqlalchemy import select
 
 from app.models import BrowserRun, VaultAccessLog, VaultAccount, WaMessage, WaRequest
 from app.services.browser import accounts, runner
+from app.services.llm.generation import Generation
+from app.services.wa import diskusi, pahami
 from tests.integration.tasks import ScriptedLlm, create_task, decide, detail, pending, run
 from tests.integration.test_app_work import prepare
 from tests.integration.test_vault import clock, enable, set_responsible  # noqa: F401
@@ -150,3 +152,51 @@ async def test_only_the_account_owner_turns_on_automatic(world, sign_in, clock):
         "ask",
         "ask",
     )
+
+
+class ChatLlm:
+    """Pembaca maksud menganggapnya revisi; role mengembalikan jawaban dan perubahannya."""
+
+    name = "gemini"
+
+    def __init__(self, change: str):
+        self.change = change
+
+    async def generate(self, model, system, user, schema):
+        if "answer" in schema["properties"]:
+            data = {"answer": "Baik.", "needed": "", "change": self.change}
+        else:
+            data = {"intent": "revise", "code": "", "note": "pakai tanggal 7", "command": ""}
+        return Generation(data, 10, 5)
+
+
+async def test_access_request_can_be_discussed_and_changed(
+    world, sign_in, database, queued_runs, queued_tasks, monkeypatch
+):
+    agent, account_id = await prepare(world, APP, access="ask")
+    owner = await sign_in("a_member")
+    await verified(owner, database)
+    task_id = await create_task(
+        owner, agent, title="Laporan harian", brief="Isi laporan harian.", app_account_id=account_id
+    )
+    await run(database, task_id, ScriptedLlm())
+    run_id = queued_runs.pop(0)
+    assert await runner._claim(world.sessions, uuid.UUID(run_id)) is None
+
+    llm = ChatLlm("Isi untuk tanggal 7 Desember 2026.")
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: llm)
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: llm)
+    reply = await say(database, "Bisakah untuk tanggal 7 dulu?")
+    assert 'Perubahan dicatat: "Isi untuk tanggal 7 Desember 2026."' in reply, reply
+    async with database() as session:
+        row = await session.get(BrowserRun, uuid.UUID(run_id))
+        assert row.status == "waiting_approval"
+        assert "tanggal 7 Desember 2026" in row.inputs["perintah"]
+    task = await detail(owner, task_id)
+    assert "tanggal 7 Desember 2026" in task["brief"] and len(pending(task)) == 1
+
+    # Pertanyaan biasa dijawab tanpa mengubah tugas
+    llm.change = ""
+    reply = await say(database, "ini untuk apa?")
+    assert reply.startswith("*Rani:* Baik.") and "Perubahan dicatat" not in reply, reply
+    assert len(pending(await detail(owner, task_id))) == 1

@@ -27,6 +27,7 @@ from app.models import (
     AgentRelation,
     AgentSkill,
     Approval,
+    BrowserRun,
     LlmCall,
     Membership,
     Task,
@@ -38,11 +39,12 @@ from app.models import (
     WaRequest,
 )
 from app.models.base import utcnow
+from app.services.engine import app_work, flow
 from app.services.formation import usulan
 from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
 from app.services.tools.catalog import CATALOG, map_tool
-from app.services.wa import kabar, pahami, tampilan
+from app.services.wa import kabar, pahami, permintaan, tampilan
 
 logger = logging.getLogger("mbuti.wa")
 
@@ -100,9 +102,25 @@ make_skill: bila pemilik MEMINTA atau MENYETUJUI agar Anda menyusun cara kerja a
 baru (mis. "buatkan cara kerja untuk ...", "ya, susunkan"), tulis apa yang harus disusun dalam satu
 kalimat; selain itu kosong. Jangan diisi bila pemilik hanya bertanya."""
 
+ACCESS_RULE = """
+
+PENTING, mengalahkan aturan revisi di atas: yang menunggu sekarang adalah IZIN membuka akun
+aplikasi; pekerjaannya belum dimulai. Bila pemilik meminta perubahan isi tugas (tanggal, jam,
+isian, batasan, dan sejenisnya), tulis di change satu kalimat lengkap yang bisa langsung dikerjakan
+(tanggal ditulis lengkap dengan bulan dan tahun), dan di answer sampaikan perubahan itu sudah
+dicatat. Bila pemilik hanya bertanya atau mengobrol, change kosong. Jangan berkata sudah masuk atau
+sudah mengerjakan: pekerjaan baru dimulai sesudah pemilik membalas ya."""
+
+PRESS_RULE = """
+
+PENTING, mengalahkan aturan revisi di atas: yang menunggu sekarang adalah izin menekan satu tombol
+di aplikasi. Isinya tidak bisa diubah dari sini; bila pemilik ingin lain, sarankan menolak, lalu
+memberi tugas lagi dengan permintaannya. change kosong."""
+
 SCHEMA = {
     "type": "OBJECT",
     "properties": {
+        "change": {"type": "STRING"},
         "answer": {"type": "STRING"},
         "needed": {"type": "STRING"},
         "make_skill": {"type": "STRING"},
@@ -244,8 +262,14 @@ async def answer(
         goal=agent.goal or "-",
         instructions=(agent.instructions or "-")[:1500],
     )
+    access = request.status == "open" and permintaan.is_access(approval)
+    if access:
+        system += ACCESS_RULE
+    elif request.status == "open" and permintaan.is_press(approval):
+        system += PRESS_RULE
     prompt = "\n".join(
         [
+            f"Hari ini: {datetime.datetime.now().astimezone():%Y-%m-%d}",
             f"Pekerjaan {request.code}: {task.title} (versi {request.version})",
             f"Arahan tugas: {(task.brief or '-')[:1000]}",
             f"Yang ditanyakan sistem kepada pemilik: {request.shown.get('question', '-')}",
@@ -277,15 +301,43 @@ async def answer(
     if needed:
         await _note_needed(session, agent, needed)
     lines = [f"*{agent.name}:* {reply}"]
+    change = " ".join(str(generation.data.get("change") or "").split())[:300]
+    if access and change and await _change_task(session, approval, task, change):
+        lines.append(
+            f'\n_Perubahan dicatat: "{change}". Balas *ya* untuk mengizinkan saya mengerjakannya, '
+            "atau *tolak*._"
+        )
+        return "\n".join(lines)
     topic = " ".join(str(generation.data.get("make_skill") or "").split())[:500]
     if topic:
         lines.append(await _start_skill(session, agent, request, topic))
-    if request.status == "open" and _needs_reminder(history, request.code):
+    if access and _needs_reminder(history, request.code):
+        lines.append(f"\n_{request.code} masih menunggu keputusan Anda. Balas *ya* atau *tolak*._")
+    elif request.status == "open" and _needs_reminder(history, request.code):
         lines.append(
             f"\n_{request.code} masih menunggu keputusan Anda. Balas saja, mis. oke lanjut atau "
             "tolong perbaiki ..._"
         )
     return "\n".join(lines)
+
+
+async def _change_task(session: AsyncSession, approval: Approval, task: Task, change: str) -> bool:
+    """Perubahan dari pemilik ditambahkan ke tugas dan ke perintah yang menunggu."""
+    await flow.lock_task(session, task.id)
+    await session.refresh(approval)
+    await session.refresh(task)
+    run = await session.scalar(
+        select(BrowserRun)
+        .where(BrowserRun.task_id == task.id, BrowserRun.status == "waiting_approval")
+        .execution_options(populate_existing=True)
+    )
+    if approval.status != "pending" or run is None:
+        return False
+    line = f"\nPerubahan dari pemilik (mengalahkan yang di atas): {change}"
+    command = run.inputs.get("perintah", "")
+    run.inputs = {**run.inputs, "perintah": command[: app_work.MAX_COMMAND - len(line)] + line}
+    task.brief = (task.brief or "")[: 4000 - len(line)] + line
+    return True
 
 
 async def _ask(

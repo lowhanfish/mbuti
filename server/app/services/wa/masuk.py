@@ -406,6 +406,37 @@ async def _proposal(
     return said, "decision"
 
 
+async def _permission_chat(
+    session: AsyncSession, number, member, inbound: Inbound, intent: parse.Intent
+) -> tuple[str, str] | None:
+    """
+    Pesan atas permintaan izin yang bukan setuju atau tolak (pertanyaan, atau minta ubah) dijawab
+    role sebagai obrolan; izinnya tetap menunggu. None bila bukan tentang permintaan izin.
+    """
+    if parse.TAG.search(inbound.text) or intent.kind in ("view", "delegate"):
+        return None
+    if intent.kind == "decision" and intent.decision != "revise":
+        return None
+    # Perintah baru yang bukan balasan atas permintaan izin tetap menjadi tugas baru
+    if intent.kind == "command" and not inbound.reply_to_ref:
+        return None
+    request, problem = await _target(session, member.id, inbound, intent)
+    if problem:
+        return None
+    if request is None:
+        waiting = await permintaan.open_for_member(session, member.id)
+        request = waiting[0] if len(waiting) == 1 else None
+    if request is None or request.status != "open" or not await _permission_only(session, request):
+        return None
+    said = await diskusi.answer(
+        session, request, inbound.text, number.phone, inbound.provider_ref or None
+    )
+    if not said:
+        return None
+    session.info["wa_request_id"] = request.id
+    return said, "discuss"
+
+
 async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:
     answered = await _otp(session, member, inbound)
     if answered:
@@ -422,6 +453,9 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     about_proposal = await _proposal(session, member, inbound, intent)
     if about_proposal:
         return about_proposal
+    chatted = await _permission_chat(session, number, member, inbound, intent)
+    if chatted:
+        return chatted
     if intent.kind == "command" and intent.command:
         return await perintah.propose(session, number, member, intent.command)
     member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
