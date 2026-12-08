@@ -413,7 +413,7 @@ async def test_simulator_and_permissions(world, sign_in, database, office, monke
         await member.post(f"{WA}/tiruan/masuk", json={"phone": PHONE, "text": "halo"})
     ).status_code == 403
     response = await owner.post(f"{WA}/tiruan/masuk", json={"phone": PHONE, "text": "halo"})
-    assert response.status_code == 200 and "Tidak ada pekerjaan" in response.json()["data"]["reply"]
+    assert response.status_code == 200 and "belum sempat" in response.json()["data"]["reply"]
     monkeypatch.setattr(settings, "WA_CHANNEL", "official")
     denied = await owner.post(f"{WA}/tiruan/masuk", json={"phone": PHONE, "text": "halo"})
     assert denied.status_code == 403

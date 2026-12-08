@@ -406,68 +406,150 @@ async def _proposal(
     return said, "decision"
 
 
+# "Ya" yang lebih panjang dari ini dianggap membawa permintaan dan dibaca role juga
 SHORT_YES = 5
+FINISHED = ("completed", "failed", "cancelled")
 
 
-async def _permission_chat(
-    session: AsyncSession, number, member, inbound: Inbound, intent: parse.Intent
+async def _follows_up(session: AsyncSession, number, member, command: dict) -> bool:
+    """
+    Perintah yang melanjutkan pekerjaan yang baru selesai disusun role (yang melihat hasilnya),
+    bukan dari kata-kata pesan itu saja.
+    """
+    request = await session.scalar(
+        select(WaRequest)
+        .where(
+            WaRequest.member_id == member.id,
+            WaRequest.number_id == number.id,
+            WaRequest.created_at >= utcnow() - RECENT,
+        )
+        .order_by(WaRequest.created_at.desc())
+        .limit(1)
+    )
+    task = await session.get(Task, request.task_id) if request else None
+    if task is None or task.status not in FINISHED or command.get("action", "task") != "task":
+        return False
+    agent = await session.get(Agent, request.agent_id) if request.agent_id else None
+    role = command.get("role", "").lower()
+    return not role or (agent is not None and agent.name.lower() == role)
+
+
+async def _is_chat(
+    session: AsyncSession,
+    inbound: Inbound,
+    intent: parse.Intent,
+    request: WaRequest | None,
+    waiting: list[WaRequest],
+) -> bool:
+    """
+    Apakah pesan ini obrolan dengan role, bukan keputusan. Tagar, setuju, tolak, dan kalimat yang
+    mungkin keputusan tetapi belum jelas tidak pernah diobrolkan: dibaca ketat.
+    """
+    if parse.TAG.search(inbound.text):
+        return False
+    if intent.kind in ("discuss", "command"):
+        return True
+    if intent.kind == "unknown":
+        unsure = intent.code or (intent.why == "model belum yakin" and waiting)
+        return not unsure
+    if request is None and not waiting:
+        # Terdengar seperti persetujuan ("iya benar") padahal tidak ada yang menunggu
+        return True
+    focus = request or (waiting[0] if len(waiting) == 1 else None)
+    if focus is None or intent.kind != "decision" or intent.decision == "rejected":
+        return False
+    if intent.decision == "revise":
+        if focus.status == "decided":
+            task = await session.get(Task, focus.task_id)
+            return task is not None and task.status in FINISHED
+        return await _permission_only(session, focus)
+    # Izin akses yang disertai permintaan ("ya, tapi lihat dulu")
+    approval = await session.get(Approval, focus.approval_id)
+    return (
+        focus.status == "open"
+        and approval is not None
+        and permintaan.is_access(approval)
+        and len(inbound.text.split()) > SHORT_YES
+    )
+
+
+async def _chat(
+    session: AsyncSession,
+    number,
+    member,
+    inbound: Inbound,
+    intent: parse.Intent,
+    request: WaRequest | None,
+    waiting: list[WaRequest],
 ) -> tuple[str, str] | None:
     """
-    Pesan atas permintaan izin yang bukan setuju atau tolak (pertanyaan, atau minta ubah) dijawab
-    role sebagai obrolan; izinnya tetap menunggu. Izin akses yang disertai permintaan ("ya,
-    silakan masuk, lihat dulu") dicatat sebagai persetujuan. None bila bukan permintaan izin.
+    Dijawab role; pekerjaan yang diminta dirangkum untuk di-ya-kan. None berarti pesannya tetap
+    persetujuan dan dilanjutkan sebagai keputusan.
     """
-    if parse.TAG.search(inbound.text) or intent.kind in ("view", "delegate"):
-        return None
-    # "Ya" yang disertai permintaan ("ya, tapi lihat dulu") juga dibaca role, agar permintaannya
-    # ikut dikerjakan; "ya" pendek langsung menjadi keputusan
-    approving = intent.kind == "decision" and intent.decision == "approved"
-    if intent.kind == "decision" and not approving and intent.decision != "revise":
-        return None
-    if approving and len(inbound.text.split()) <= SHORT_YES:
-        return None
-    # Perintah baru yang bukan balasan atas permintaan izin tetap menjadi tugas baru
-    if intent.kind == "command" and not inbound.reply_to_ref:
-        return None
-    request, problem = await _target(session, member.id, inbound, intent)
-    if problem:
-        return None
-    if request is None:
-        waiting = await permintaan.open_for_member(session, member.id)
-        request = waiting[0] if len(waiting) == 1 else None
-    if request is None or request.status != "open" or not await _permission_only(session, request):
-        return None
-    approval = await session.get(Approval, request.approval_id)
-    if approving and not permintaan.is_access(approval):
-        return None
-    said = await diskusi.answer(
-        session, request, inbound.text, number.phone, inbound.provider_ref or None
+    if request is None and len(waiting) == 1:
+        request = waiting[0]
+    elif request is None and not waiting:
+        request, _ = await _current(session, member.id, number.id)
+    # Hanya "ya" atas sesuatu yang benar-benar menunggu yang bisa menjadi keputusan
+    approving = (
+        intent.kind == "decision"
+        and intent.decision == "approved"
+        and request is not None
+        and request.status == "open"
     )
-    if not said:
-        return None
-    session.info["wa_request_id"] = request.id
+    if request is not None and request.status not in ("open", "decided"):
+        return await _explain_closed(session, request), "closed"
+    said = await diskusi.talk(
+        session,
+        member,
+        number,
+        inbound.text,
+        intent.standalone or inbound.text,
+        inbound.provider_ref or None,
+        request,
+    )
+    wanted = session.info.pop("wa_follow_up", None)
     permitted = session.info.pop("wa_permit", False)
-    if approving and not permitted:
+    if not said:
+        if approving:
+            return None
+        if request is None or request.status != "open":
+            return "Maaf, saya belum sempat menjawab itu; coba kirim lagi sebentar lagi ya.", (
+                "clarify"
+            )
+        session.info["wa_request_id"] = request.id
+        return (
+            "Maaf, saya belum sempat menjawab itu; coba kirim lagi sebentar lagi ya. "
+            f"Oh ya, {await _label(session, request)} masih menunggu keputusan Anda (tidak "
+            f"diteruskan sebelum Anda menjawab):\n{tampilan.choices(request.code)}",
+            "clarify",
+        )
+    if request is not None:
+        session.info["wa_request_id"] = request.id
+    if permitted:
+        try:
+            await approvals.apply_decision(
+                session,
+                member.organization_id,
+                member,
+                request.approval_id,
+                "approved",
+                "",
+                channel="whatsapp",
+                message=inbound.text,
+                phone=number.phone,
+            )
+        except AppException as exc:
+            await session.rollback()
+            return f"Belum bisa dicatat untuk {request.code}: {exc.message}", "refused"
+        return said, "decision"
+    if approving:
         # Tetap persetujuan menurut pembaca maksud; perubahan yang sempat dicatat ikut tersimpan
         return None
-    if not permitted:
-        return said, "discuss"
-    try:
-        await approvals.apply_decision(
-            session,
-            member.organization_id,
-            member,
-            request.approval_id,
-            "approved",
-            "",
-            channel="whatsapp",
-            message=inbound.text,
-            phone=number.phone,
-        )
-    except AppException as exc:
-        await session.rollback()
-        return f"Belum bisa dicatat untuk {request.code}: {exc.message}", "refused"
-    return said, "decision"
+    if wanted:
+        summary, outcome = await perintah.propose(session, number, member, wanted)
+        return f"{said}\n\n{summary}", outcome
+    return said, "discuss"
 
 
 async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:
@@ -486,13 +568,18 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     about_proposal = await _proposal(session, member, inbound, intent)
     if about_proposal:
         return about_proposal
-    chatted = await _permission_chat(session, number, member, inbound, intent)
-    if chatted:
-        return chatted
-    if intent.kind == "command" and intent.command:
-        return await perintah.propose(session, number, member, intent.command)
     member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
     request, problem = await _target(session, member_id, inbound, intent)
+    waiting = await permintaan.open_for_member(session, member_id)
+    if intent.kind == "command" and intent.command:
+        # Balasan atas permintaan izin adalah obrolan tentang izin itu
+        on_permission = (
+            inbound.reply_to_ref
+            and request is not None
+            and await _permission_only(session, request)
+        )
+        if not on_permission and not await _follows_up(session, number, member, intent.command):
+            return await perintah.propose(session, number, member, intent.command)
     if problem:
         return problem, "clarify"
     if request is not None and request.status == "open" and intent.kind != "view":
@@ -504,42 +591,10 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
                 f"pertanyaannya dengan jawaban Anda, atau tulis #JAWAB-{request.code} <jawaban>.",
                 "clarify",
             )
-    if (
-        intent.kind == "unknown"
-        and request is None
-        and not parse.TAG.search(inbound.text)
-        and not await permintaan.open_for_member(session, member_id)
-    ):
-        # Tidak ada yang menunggu keputusan, jadi pesan yang tidak jelas tidak mungkin keputusan:
-        # dijawab sebagai diskusi tentang pekerjaan terakhir ("kalau tugasnya selesai ada kabar?")
-        intent = parse.Intent("discuss")
-    if intent.kind == "discuss":
-        if request is None:
-            request, choices = await _current(session, member_id, number.id)
-            if request is None:
-                if not await permintaan.open_for_member(session, member_id):
-                    # Tidak ada yang menunggu keputusan: obrolan biasa dengan role
-                    chat = await diskusi.free(
-                        session, member, number_phone, inbound.text, inbound.provider_ref or None
-                    )
-                    if chat:
-                        return chat, "discuss"
-                return choices, "clarify"
-        if request.status not in ("open", "decided"):
-            return await _explain_closed(session, request), "closed"
-        session.info["wa_request_id"] = request.id
-        said = await diskusi.answer(
-            session, request, inbound.text, number_phone, inbound.provider_ref or None
-        )
-        if said:
-            return said, "discuss"
-        label = await _label(session, request)
-        return (
-            "Maaf, saya belum sempat menjawab itu; coba kirim lagi sebentar lagi ya. "
-            f"Oh ya, {label} masih menunggu keputusan Anda (tidak diteruskan sebelum Anda "
-            f"menjawab):\n{tampilan.choices(request.code)}",
-            "clarify",
-        )
+    if intent.kind != "view" and await _is_chat(session, inbound, intent, request, waiting):
+        chatted = await _chat(session, number, member, inbound, intent, request, waiting)
+        if chatted:
+            return chatted
     if intent.kind == "view":
         if request is None:
             request, choices = await _current(session, member_id, number.id, viewing=True)
@@ -552,15 +607,6 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
             session, number, member, request, await _label(session, request), intent.wanted
         )
     if request is None:
-        waiting = await permintaan.open_for_member(session, member_id)
-        if not waiting:
-            # Kalimat yang terdengar seperti persetujuan ("iya benar") tetapi tidak ada yang
-            # menunggu: itu obrolan, bukan keputusan
-            chat = await diskusi.free(
-                session, member, number_phone, inbound.text, inbound.provider_ref or None
-            )
-            if chat:
-                return chat, "discuss"
         return await _choices(session, waiting), "clarify"
     session.info["wa_request_id"] = request.id
     if request.status != "open":

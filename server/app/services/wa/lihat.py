@@ -32,7 +32,7 @@ from app.models import (
 )
 from app.services.knowledge import storage
 from app.services.letters import excel, report
-from app.services.wa import outbox, permintaan, tampilan
+from app.services.wa import diskusi, outbox, permintaan, tampilan
 from app.services.wa.channel import get_channel
 
 # Batas teks dalam satu pesan; selebihnya dibaca di aplikasi
@@ -250,7 +250,11 @@ async def send_result(
             )
             log(item.id, item.file_name)
     files = [*files, *((None, item.storage_path, "hasil") for item in made)]
-    tidy = tampilan.tidy(output)
+    # Potongan layar yang dibaca program tidak ikut ke WhatsApp bila role sudah menjawab
+    answer, mark, _ = output.partition(diskusi.READ_MARK)
+    tidy = tampilan.tidy(answer if answer.strip() else output)
+    if mark and answer.strip():
+        tidy += "\n\n_Rincian yang dibaca dari layar ada di aplikasi._"
     body = tidy[:MAX_TEXT] or "(Langkah ini tidak menghasilkan teks.)"
     lines = [
         f"*Hasil {request.code}*",

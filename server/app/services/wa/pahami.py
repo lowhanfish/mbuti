@@ -14,7 +14,7 @@ Pengaman:
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.core.config import settings
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
@@ -64,7 +64,9 @@ Aturan:
   disimpan" berarti approve untuk usulan itu; perbaikan langkahnya berarti revise.
 - confidence: 0 sampai 1, seberapa yakin Anda pada maksud DAN kodenya.
 - Pertanyaan tentang pekerjaan dalam daftar adalah question, bukan command.
-- Jangan pernah menebak persetujuan atau perintah."""
+- Jangan pernah menebak persetujuan atau perintah.
+- utuh: tulis ulang pesan sekarang menjadi satu kalimat lengkap yang bisa dipahami tanpa
+  percakapan ("yang itu" diisi dengan yang dimaksud), tanpa menambah maksud baru."""
 
 SCHEMA = {
     "type": "OBJECT",
@@ -89,6 +91,7 @@ SCHEMA = {
         "app": {"type": "STRING"},
         "code": {"type": "STRING"},
         "note": {"type": "STRING"},
+        "utuh": {"type": "STRING"},
         "format": {"type": "STRING", "enum": ["text", "pdf", "docx", "xlsx"]},
         "confidence": {"type": "NUMBER"},
     },
@@ -135,6 +138,11 @@ def model() -> str:
 
 
 def to_intent(data: dict, jobs: list[Job]) -> Intent:
+    meaning = " ".join(str(data.get("utuh") or "").split())[:1000]
+    return replace(_intent(data, jobs), standalone=meaning)
+
+
+def _intent(data: dict, jobs: list[Job]) -> Intent:
     codes = {j.code for j in jobs}
     code = str(data.get("code") or "").upper() or None
     if code not in codes:

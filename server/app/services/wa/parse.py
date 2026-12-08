@@ -125,6 +125,8 @@ class Intent:
     wanted: str | None = None
     # Untuk command (hanya dari model): {"action", "role", "title", "brief", "app"}
     command: dict | None = None
+    # Pesan yang ditulis ulang utuh oleh model (untuk obrolan dan pencarian dokumen)
+    standalone: str = ""
 
 
 def _tokens(text: str) -> list[str]:

@@ -218,3 +218,34 @@ async def test_skill_and_connection_requests(world, sign_in, database, queued_sk
         assert (
             await session.scalar(select(WaCommand).where(WaCommand.kind == "connect"))
         ).status == "done"
+
+
+async def test_general_question_goes_to_the_internet_with_sources(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    from app.core.config import settings
+    from app.services.search import free
+
+    (rani,) = await add_agents(world, "a", "Rani")
+    await set_agent(world, rani, web_search=True)
+    member = await sign_in("a_member")
+    await verified(member, database)
+    unclear = {"intent": "unclear", "code": "", "note": "", "confidence": 0.2}
+    llm = ScriptedLlm(
+        unclear,
+        {"answer": "Saya cek dulu.", "needed": "", "search": "libur nasional 2027"},
+        {"answer": "Ada beberapa hari libur."},
+    )
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: llm)
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: llm)
+    monkeypatch.setattr(settings, "WEB_SEARCH_FREE", True)
+
+    async def found(query):
+        assert "Rani" not in query.split()[:3]
+        source = {"title": "Libur", "url": "https://contoh.go.id/libur", "snippet": "17 hari"}
+        return "ddg", [source]
+
+    monkeypatch.setattr(free, "search", found)
+    reply = await say(database, "libur nasional 2027 berapa hari?")
+    assert reply.startswith("*Rani:* Ada beberapa hari libur."), reply
+    assert "_Dari internet:_\nhttps://contoh.go.id/libur" in reply

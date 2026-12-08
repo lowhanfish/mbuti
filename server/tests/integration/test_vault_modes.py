@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from sqlalchemy import select
 
-from app.models import BrowserRun, VaultAccessLog, VaultAccount, WaMessage, WaRequest
+from app.models import BrowserRun, Task, VaultAccessLog, VaultAccount, WaMessage, WaRequest
 from app.services.browser import accounts, runner
 from app.services.llm.generation import Generation
 from app.services.wa import diskusi, pahami
@@ -218,3 +218,51 @@ async def test_access_request_can_be_discussed_and_changed(
     async with database() as session:
         row = await session.get(BrowserRun, uuid.UUID(run_id))
         assert "jangan mengisi" in row.inputs["perintah"]
+
+
+class FollowLlm:
+    """Pembaca maksud menganggapnya revisi; role merangkum lanjutannya."""
+
+    name = "gemini"
+
+    async def generate(self, model, system, user, schema):
+        if "task_brief" in schema["properties"]:
+            assert "Pekerjaan yang dibicarakan" in user and "Laporan harian" in user
+            data = {
+                "answer": "Siap, rangkumannya di bawah.",
+                "task_title": "Isi laporan harian dengan tambahan",
+                "task_brief": "Isi laporan harian, tambahkan: verifikasi berkas perencanaan.",
+            }
+        else:
+            data = {"intent": "revise", "code": "", "note": "tambah", "command": ""}
+        return Generation(data, 10, 5)
+
+
+async def test_a_follow_up_after_the_task_ends_becomes_a_new_task_to_confirm(
+    world, sign_in, database, queued_runs, queued_tasks, monkeypatch
+):
+    agent, account_id = await prepare(world, APP, access="ask")
+    owner = await sign_in("a_member")
+    await verified(owner, database)
+    task_id = await create_task(
+        owner, agent, title="Laporan harian", brief="Isi laporan harian.", app_account_id=account_id
+    )
+    await run(database, task_id, ScriptedLlm())
+    assert await runner._claim(world.sessions, uuid.UUID(queued_runs.pop(0))) is None
+    await say(database, "tolak")
+    async with database() as session:
+        task = await session.get(Task, uuid.UUID(task_id))
+        task.status = "completed"
+        request = await session.scalar(select(WaRequest))
+        request.status = "decided"
+        await session.commit()
+
+    llm = FollowLlm()
+    monkeypatch.setattr(pahami, "get_llm_provider", lambda: llm)
+    monkeypatch.setattr(diskusi, "get_llm_provider", lambda: llm)
+    reply = await say(database, "bisakah kau tambahkan verifikasi berkas perencanaan")
+    assert "Tidak ada pekerjaan yang menunggu" not in reply
+    assert "Siap, rangkumannya di bawah." in reply and "*Tugas untuk Rani*" in reply, reply
+    assert "Balas *ya* untuk memulai" in reply
+    reply = await say(database, "ya")
+    assert reply.startswith("Tugas dibuat untuk Rani"), reply
