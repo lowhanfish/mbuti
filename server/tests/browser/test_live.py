@@ -110,6 +110,29 @@ async def test_a_delete_waits_for_approval_and_happens_once(app):
     assert app.deleted == ["3"] and live.ALREADY_SENT in model.prompts[-1]
 
 
+async def test_learning_mode_never_presses_a_sending_button(app):
+    memory = {"learn": True, "change_granted": True}
+    outcome, model, _ = await command(
+        app, (*PROFILE, ("click", "Hapus pegawai", "", "", "hapus"), *DONE), memory=memory
+    )
+    assert app.deleted == [] and live.LEARNING_NO_SEND in model.prompts[-1]
+    assert outcome.status == "succeeded"
+
+
+async def test_one_grant_covers_saving_but_not_deleting(app):
+    app.hidden_write = True
+    first, _, _ = await command(app, (*PROFILE, ("click", "Perbarui")), rules={})
+    key = first.pending["key"]
+    memory = {"change_granted": True, "rules": {key: "change"}}
+    outcome, _, hooks = await command(app, (*PROFILE, ("click", "Perbarui"), *DONE), memory=memory)
+    assert app.drafts == 1 and outcome.status == "succeeded", hooks.events
+
+    outcome, _, _ = await command(
+        app, (*PROFILE, ("click", "Hapus pegawai", "", "", "hapus")), memory={"change_granted": True}
+    )
+    assert outcome.status == "waiting_approval" and app.deleted == []
+
+
 async def test_an_unknown_writing_button_is_asked_once(app):
     app.hidden_write = True
     outcome, _, _ = await command(app, (*PROFILE, ("click", "Perbarui")))

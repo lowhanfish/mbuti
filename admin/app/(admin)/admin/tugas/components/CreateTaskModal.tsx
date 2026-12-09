@@ -119,6 +119,7 @@ export default function CreateTaskModal({
   const [webSearch, setWebSearch] = useState<WebSearchMode>("role");
   const [composeMode, setComposeMode] = useState<ComposeChoice>("role");
   const [appAccount, setAppAccount] = useState("");
+  const [appLearn, setAppLearn] = useState(false);
   const { Budget } = useResponseBudgetSettings();
   const budgetText = budgetInput ?? (Budget ? String(Budget.default_task_budget) : "");
   const budget = Number(budgetText);
@@ -149,6 +150,7 @@ export default function CreateTaskModal({
       web_search: webSearch,
       compose_mode: composeMode,
       ...(appAccount ? { app_account_id: appAccount } : {}),
+      ...(appAccount && appLearn ? { app_learn: true } : {}),
     });
   };
 
@@ -193,6 +195,7 @@ export default function CreateTaskModal({
                 setAgentId(r.id);
                 setInputs({});
                 setAppAccount("");
+                setAppLearn(false);
               }}
               className={`flex items-center gap-2 rounded-2xl border p-2 text-left transition-all cursor-pointer ${
                 agentId === r.id ? "border-brand bg-brand-soft/70 shadow-[0_0_0_3px_rgba(124,77,255,.15)]" : "border-line bg-surface hover:border-brand/40"
@@ -238,6 +241,15 @@ export default function CreateTaskModal({
             )}
             <ComposeSelect value={composeMode} roleMode={agent.compose_mode} onChange={setComposeMode} />
             <AppSelect roleId={agent.id} roleName={agent.name} value={appAccount} onChange={setAppAccount} />
+            {appAccount && (
+              <label className="flex items-start gap-2 text-xs text-muted cursor-pointer">
+                <input type="checkbox" className="mt-0.5 accent-[#7c4dff]" checked={appLearn} onChange={(e) => setAppLearn(e.target.checked)} />
+                <span>
+                  <span className="font-semibold text-ink">Mode belajar.</span> {agent.name} hanya menjelajah aplikasi tanpa menyimpan, mengirim, atau menghapus apa pun, lalu menulis
+                  panduannya sendiri untuk tugas berikutnya.
+                </span>
+              </label>
+            )}
             {agent.input_spec.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {agent.input_spec.map((f) => (

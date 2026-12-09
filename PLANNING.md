@@ -1295,7 +1295,14 @@ bisa dibatalkan.** Berlaku mula-mula untuk kerja di aplikasi; role lain dan vide
 kalender, tombol simpan tak standar) berhasil dengan model sungguhan, dan di e-Kinerja asli dua kegiatan (UJI COBA)
 tersimpan. Butir 6: peramban ditahan paling lama 30 menit sejak putaran mulai, dilepas lebih awal bila ada pekerjaan
 aplikasi lain yang antre; sesudah dilepas, aplikasi dibuka ulang seperti sebelumnya. Baru diuji di aplikasi tiruan.
-Belum: butir 3, 7, 8. Temuan: `gemini-3.8-flash` dan `3.6-flash` sering tidak tersedia.
+**Sesudahnya (9 Desember 2026):** butir 3 dibuat: satu persetujuan (izin akses atau persetujuan pertama) berlaku untuk
+seluruh tugas, sehingga tiap kegiatan tidak lagi dua kali ditanya; menghapus tetap selalu ditanyakan, pembayaran tetap
+tidak pernah (`change_granted` di memori putaran). Butir 7 dibuat: kotak "Mode belajar" di formulir tugas aplikasi;
+tombol yang menyimpan, mengirim, atau menghapus ditolak program apa pun izinnya, dan jawaban akhir role disimpan
+sebagai catatan aplikasi ("Panduan n") yang dibaca tugas berikutnya. Butir 8: dicari kode yatim di modul peramban,
+tidak ada. Dua kebiasaan lama dibereskan: tambahan pada "ya, ..." kini sampai ke role, dan langkah workspace kini
+membaca instruksi role (tidak dikirim ke model gratis). Belum diuji di aplikasi asli. Temuan: `gemini-3.8-flash`
+dan `3.6-flash` sering tidak tersedia.
 
 ---
 

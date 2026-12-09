@@ -31,7 +31,8 @@ def ask_access(run: BrowserRun, account: VaultAccount, task: Task) -> str:
     """Putaran menunggu izin akses; satu kali izin berlaku untuk seluruh putaran."""
     question = (
         f'Boleh saya akses {account.name} untuk mengerjakan tugas "{task.title}"? '
-        "Sesudah diizinkan, saya masuk sendiri."
+        "Sesudah diizinkan, saya masuk sendiri dan menyimpan isian untuk tugas ini tanpa bertanya "
+        "lagi. Menghapus tetap saya tanyakan."
     )
     run.status = "waiting_approval"
     run.pending = {"kind": "access", "question": question, "values": [], "choices": []}

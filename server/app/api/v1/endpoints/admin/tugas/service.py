@@ -223,7 +223,10 @@ async def _app_choice(
     found = await app_work.availability(session, actor.organization_id, agent, body.app_account_id)
     if isinstance(found, str):
         raise UnprocessableEntityException(found)
-    return {"account_id": str(found.id), "name": found.name}
+    choice = {"account_id": str(found.id), "name": found.name}
+    if body.app_learn:
+        choice["learn"] = True
+    return choice
 
 
 def _manages_app(actor: CurrentMember, agent: Agent) -> bool:

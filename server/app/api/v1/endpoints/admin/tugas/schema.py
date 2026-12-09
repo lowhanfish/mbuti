@@ -28,6 +28,8 @@ class TaskCreate(RequestModel):
     compose_mode: Literal["role", "data", "complete", "free"] = "role"
     # Akun brankas role pertama untuk kerja di aplikasi
     app_account_id: str | None = None
+    # Mode belajar: role menjelajah aplikasi tanpa mengirim data, lalu menulis panduannya
+    app_learn: bool = False
 
     @field_validator("title")
     @classmethod

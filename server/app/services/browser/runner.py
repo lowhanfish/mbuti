@@ -636,6 +636,8 @@ async def _finish(
                     f"{WORK_DONE} Bukti ada di halaman putaran.",
                     step.id,
                 )
+                if (run.memory or {}).get("learn") or (job.memory or {}).get("learn"):
+                    await app_work.save_guide(session, run, outcome.message)
                 saved = await paths.save(session, run, outcome.path) if outcome.path else None
                 if saved:
                     engine.log(session, task, "app_done", saved, step.id)

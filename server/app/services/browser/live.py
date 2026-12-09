@@ -95,6 +95,10 @@ BUTTON_CHOICES = (
     (3, "Jangan ditekan", "skip"),
 )
 NO_PAYMENT = "Pembayaran dan transfer tidak didukung, jadi tombol itu tidak ditekan."
+LEARNING_NO_SEND = (
+    "Mode belajar: tombol yang menyimpan, mengirim, atau menghapus tidak ditekan. Catat saja "
+    "fungsinya di panduan dan lanjut menjelajah."
+)
 AUTO_PERMIT = "otomatis (brankas: mengubah data otomatis)"
 SKIPPED = "Pemilik meminta tombol itu tidak ditekan. Cari jalan lain, atau jelaskan di jawaban."
 ALREADY_SENT = (
@@ -266,6 +270,9 @@ def new_memory() -> dict:
         "sent": [],
         # Satu persetujuan yang belum dipakai: {key, values, target}
         "approved": None,
+        # Izin sekali: sesudah persetujuan pertama, tombol yang mengirim data tidak ditanyakan
+        # lagi di tugas ini. Menghapus tetap selalu ditanyakan.
+        "change_granted": False,
         # Benar hanya selagi tombol yang disetujui sedang ditekan
         "pressing": False,
         "calls": 0,
@@ -560,7 +567,9 @@ class Work:
         self.seen: dict[tuple, int] = {}
         self.session = session
         # Pilihan brankas "mengubah data: otomatis" dari pemilik akun (PLANNING 0.17 butir 3)
-        self.auto_change = auto_change
+        # Mode belajar: tidak ada yang boleh terkirim, apa pun izin dan pilihan brankasnya
+        self.learning = bool(memory.get("learn"))
+        self.auto_change = auto_change and not self.learning
         self.ask = ask
         self.command = command
         self.material = material
@@ -725,7 +734,8 @@ class Work:
             f'Role akan menekan "{name}". Data yang dihapus mungkin tidak bisa dikembalikan. '
             "Setujui?"
             if risk == "delete"
-            else f'Role akan menekan "{name}" untuk mengirim ke aplikasi. Setujui?'
+            else f'Role akan menekan "{name}" untuk mengirim ke aplikasi. Setujui? '
+            "Persetujuan ini berlaku untuk seluruh tugas; menghapus tetap ditanyakan."
         )
         shot = await self.event("Menunggu persetujuan sebelum menekan tombol.", "waiting")
         target = {k: element.get(k, "") for k in ("role", "name", "selector", "tag")}
@@ -748,7 +758,13 @@ class Work:
         Tekan satu tombol yang sudah disetujui, atau yang boleh otomatis menurut brankas, dan
         catat agar tidak pernah diulang.
         """
-        permitted = "sesudah disetujui" if self._approved_for(key) else AUTO_PERMIT
+        permitted = (
+            "sesudah disetujui"
+            if self._approved_for(key)
+            else "dengan izin tugas ini"
+            if self.memory.get("change_granted") and not self.auto_change
+            else AUTO_PERMIT
+        )
         hooks = self.session.hooks
         name = self.session.redact(element.get("name") or "tanpa nama")
         # Bila worker mati sekarang, putaran tidak dilanjutkan
@@ -886,7 +902,10 @@ class Work:
         rule = None if named else self.rules.get(key)
         if rule == "skip":
             raise Refused(SKIPPED)
-        allowed = self._approved_for(key) or self.auto_change
+        if self.learning and (risk != "none" or self.rules.get(key) == "change"):
+            raise Refused(LEARNING_NO_SEND)
+        granted = bool(self.memory.get("change_granted")) and risk != "delete"
+        allowed = self._approved_for(key) or self.auto_change or granted
         if risk == "submit" and not allowed and _cannot_submit(element):
             # Dinilai mengubah data, tetapi bukan pengirim formulir: ditekan dengan penjaga
             # tertutup. Izin baru diminta bila memang ada yang hendak terkirim.
@@ -919,6 +938,8 @@ class Work:
             # Kirimannya sudah ditahan penjaga
             observation = await session.observe()
             element = match_element(observation, new_step("click", element)["target"]) or element
+        if self.learning:
+            raise Refused(LEARNING_NO_SEND)
         label = session.redact(name or "tanpa nama")
         return await self.pause_question(
             f'Tombol "{label}" mengirim data ke aplikasi. Apa fungsinya?',

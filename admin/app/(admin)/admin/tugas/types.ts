@@ -49,6 +49,8 @@ export interface CreateInterface {
   compose_mode?: ComposeChoice;
   /** Akun brankas role pertama: role mengerjakan perintahnya di aplikasi itu */
   app_account_id?: string | null;
+  /** Mode belajar: menjelajah tanpa mengirim data, lalu menulis panduan */
+  app_learn?: boolean;
 }
 
 /** Kerja di aplikasi pada satu tugas */

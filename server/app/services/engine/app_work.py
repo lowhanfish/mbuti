@@ -75,8 +75,39 @@ async def active_run(session: AsyncSession, step_id: uuid.UUID) -> uuid.UUID | N
     )
 
 
+LEARN_COMMAND = (
+    "MODE BELAJAR. Jelajahi aplikasi ini untuk memahami cara memakainya, tanpa mengubah atau "
+    "mengirim data apa pun (tombol simpan, kirim, hapus tidak ditekan). Sebagai jawaban akhir, "
+    "tulis panduan singkat berbahasa Indonesia untuk dirimu sendiri: menu dan halaman penting, "
+    "kolom wajib, urutan mengisi, dan tombol yang menyimpan. Hanya yang benar-benar kamu lihat."
+)
+MAX_GUIDE_NOTES = 5
+
+
+async def save_guide(session: AsyncSession, run: BrowserRun, text: str) -> None:
+    """Panduan hasil mode belajar disimpan sebagai catatan aplikasi, dibaca di tugas berikutnya."""
+    text = text.strip()
+    if run.account_id is None or not text:
+        return
+    for number, start in enumerate(range(0, len(text), 950)):
+        if number >= MAX_GUIDE_NOTES:
+            break
+        session.add(
+            AppNote(
+                organization_id=run.organization_id,
+                agent_id=run.agent_id,
+                account_id=run.account_id,
+                kind="how",
+                text=f"Panduan {number + 1}:\n{text[start : start + 950]}"[:1000],
+            )
+        )
+
+
 def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) -> BrowserRun:
     command = "\n".join(part for part in (task.title, task.brief) if part)
+    learn = bool((task.app or {}).get("learn"))
+    if learn:
+        command = f"{LEARN_COMMAND}\n{command}"
     return BrowserRun(
         id=uuid.uuid4(),
         organization_id=task.organization_id,
@@ -87,6 +118,7 @@ def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) ->
         status="queued",
         inputs={"perintah": command[:MAX_COMMAND], "bahan": material[:MAX_MATERIAL]},
         outputs=[],
+        memory={"learn": True} if learn else None,
         created_by_member_id=task.created_by_member_id,
     )
 
@@ -121,14 +153,19 @@ async def pending_approval(
 
 
 async def decide_run(
-    session: AsyncSession, task: Task, run_id: str, decision: str, member: Membership
+    session: AsyncSession,
+    task: Task,
+    run_id: str,
+    decision: str,
+    member: Membership,
+    comment: str = "",
 ) -> None:
     """Akibat keputusan manusia atas persetujuan kerja di aplikasi. Tugas sudah dikunci."""
     run = await records.lock_run(session, uuid.UUID(run_id))
     # Pertanyaan pun boleh ditolak, yang menghentikan tugas
     if run is None or run.status not in ("waiting_approval", "waiting_answer"):
         raise ConflictException(NOT_WAITING)
-    await decide(session, task, run, decision, member)
+    await decide(session, task, run, decision, member, comment)
 
 
 async def _close_approvals(session: AsyncSession, task: Task, run_id: uuid.UUID) -> None:
@@ -201,14 +238,33 @@ def _resume(task: Task, run: BrowserRun, memory: dict) -> None:
     task.updated_at = utcnow()
 
 
+def _with_extra(memory: dict, extra: str) -> dict:
+    """Tambahan dari pemilik pada persetujuan ("ya, tapi ...") sampai ke role."""
+    if not extra:
+        return memory
+    history = [
+        *memory.get("history", []),
+        f'- Pemilik menyetujui dengan tambahan: "{extra}". Ikuti tambahan itu.',
+    ]
+    return {**memory, "history": history}
+
+
 async def decide(
-    session: AsyncSession, task: Task, run: BrowserRun, decision: str, member: Membership
+    session: AsyncSession,
+    task: Task,
+    run: BrowserRun,
+    decision: str,
+    member: Membership,
+    comment: str = "",
 ) -> None:
     """Keputusan atas tombol yang akan ditekan. Tugas dan putaran sudah dikunci."""
     name = await engine.member_name(session, member.id)
     access = (run.pending or {}).get("kind") == "access"
+    extra = (comment or "").strip()[:1000]
     if decision != "approved":
         message = "Akses ke akun brankas ditolak." if access else "Ditolak. Tombol tidak ditekan."
+        if extra:
+            message = f"{message} Alasan: {extra}"
         await records.add_event(session, run, f"{message} ({name})", "blocked")
         records.close(run, "stopped", message)
         await engine.halt(session, task, "failed", "Tugas ditolak dan dihentikan.")
@@ -221,13 +277,17 @@ async def decide(
         # Satu izin untuk seluruh putaran; tombol yang mengubah data tetap mengikuti brankas
         accounts.allow_access(run, member.id)
         await records.add_event(session, run, f"Akses diizinkan {name}.", "done")
-        _resume(task, run, run.memory)
+        _resume(task, run, {**_with_extra(run.memory or {}, extra), "change_granted": True})
         return
     approved = {k: pending[k] for k in ("key", "values", "target")}
     approved["form"] = pending.get("form")
     await records.add_event(session, run, f"Disetujui {name}.", "done")
     run.approved_by_member_id = member.id
-    _resume(task, run, {**run.memory, "approved": approved})
+    _resume(
+        task,
+        run,
+        {**_with_extra(run.memory, extra), "approved": approved, "change_granted": True},
+    )
 
 
 async def _save_note(
