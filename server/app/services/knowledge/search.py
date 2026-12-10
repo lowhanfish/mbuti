@@ -139,6 +139,30 @@ async def _query_vector(query: str, provider: EmbeddingProvider) -> list[float]:
         return await provider.embed_query(query)
 
 
+# Versi pgvector per proses: tidak berubah selama server database berjalan
+_PGVECTOR: dict[str, bool] = {}
+
+
+async def _complete_scan(session: AsyncSession) -> None:
+    """
+    Hasil yang lolos saringan organisasi dan hak akses harus cukup. pgvector 0.8 ke atas:
+    indeks HNSW diteruskan sampai cukup (iterative scan). Versi lama (mis. 0.6 di server
+    bersama): pencarian penuh tanpa indeks, tepat walau lebih lambat untuk data besar.
+    """
+    if "iterative" not in _PGVECTOR:
+        version = await session.scalar(
+            text("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
+        )
+        major_minor = tuple(int(part) for part in (version or "0.0").split(".")[:2])
+        _PGVECTOR["iterative"] = major_minor >= (0, 8)
+        if not _PGVECTOR["iterative"]:
+            logger.info("pgvector %s: pencarian makna tanpa indeks HNSW", version)
+    if _PGVECTOR["iterative"]:
+        await session.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+    else:
+        await session.execute(text("SET LOCAL enable_indexscan = off"))
+
+
 async def rank_chunks(
     session: AsyncSession,
     organization_id: uuid.UUID,
@@ -195,8 +219,7 @@ async def rank_chunks(
         logger.warning("Pencarian makna dilewati: %s", type(exc).__name__)
     else:
         distance = DocumentChunk.embedding.cosine_distance(vector)
-        # Indeks HNSW diteruskan sampai cukup hasil yang lolos saringan organisasi
-        await session.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+        await _complete_scan(session)
         semantic = list(
             await session.scalars(
                 candidates()
@@ -205,6 +228,8 @@ async def rank_chunks(
                 .limit(CANDIDATES)
             )
         )
+        # Kueri berikutnya dalam transaksi ini boleh memakai indeks lagi
+        await session.execute(text("SET LOCAL enable_indexscan = on"))
 
     scores: dict[uuid.UUID, float] = {}
     for ranking in (keyword, semantic):
