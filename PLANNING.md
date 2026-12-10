@@ -1304,6 +1304,24 @@ tidak ada. Dua kebiasaan lama dibereskan: tambahan pada "ya, ..." kini sampai ke
 membaca instruksi role (tidak dikirim ke model gratis). Belum diuji di aplikasi asli. Temuan: `gemini-3.8-flash`
 dan `3.6-flash` sering tidak tersedia.
 
+### 0.22 Sumber data dari alamat luar (diskusi 10 Desember 2026, final)
+
+Sebab: banyak orang lebih mudah mengisi rencana di lembar kerja (mis. Google Sheets di Drive) daripada di aplikasi
+yang ribet; role memindahkannya ke aplikasi. Yang diuji: apakah role paham dan bisa bekerja bila sumber datanya
+publik dan berasal dari URL luar. Google Drive hanya tempat unggah sementara; sambungan Drive resmi menyusul di
+tahap MCP/API.
+
+1. **Dinamis, bukan aturan kaku:** satu alat baru `fetch` yang dipilih role sendiri kapan dan alamat mana yang
+   diambil (termasuk bentuk lain alamat yang sama, mis. tautan ekspor). Cara tiap aplikasi ditulis pemilik di
+   instruksi role, catatan, atau keterampilan, bukan di kode; e-Kinerja hanya contoh (nanti Geodeon atau lainnya).
+2. **Baca saja:** program yang mengambil (GET tanpa cookie dan tanpa login); host-nya harus tertulis oleh orang
+   (perintah, instruksi role, catatan, manual); alamat jaringan internal ditolak, juga lewat pengalihan.
+3. **Jujur:** sumber privat atau gagal dibuka dilaporkan apa adanya; role tidak mengarang isinya.
+4. Role lain yang boleh menulis ke sumber (mis. role video mencatat hasilnya di lembar kerja) adalah kasus
+   terpisah, belum dibahas.
+
+**Status (10 Desember 2026):** dibuat dan diuji dengan aplikasi tiruan; belum diuji di e-Kinerja asli.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)

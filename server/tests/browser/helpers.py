@@ -85,7 +85,7 @@ class ScriptedModel:
         if action == "mouse":
             # `name` = [x, y] skala 0-1000, `source` = efek
             return {"action": "mouse", "x": name[0], "y": name[1], "effect": source or "baca"}
-        if action in ("type", "script"):
+        if action in ("type", "script", "fetch"):
             return {"action": action, "text": name}
         if action == "hover-text":
             return {"action": "hover", "text": name}

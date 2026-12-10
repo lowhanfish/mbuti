@@ -574,3 +574,24 @@ async def test_text_that_appears_after_a_click_is_remembered_for_reading(app):
         assert browser.appeared == (
             "Detail Pendidikan - S-1\nNomor Ijazah 0045/ABC/2010\nTahun Lulus 2010"
         )
+
+
+async def test_a_source_written_by_the_owner_is_read_but_others_are_not(app, monkeypatch):
+    sheet = "https://docs.google.com/spreadsheets/d/abc/edit"
+
+    async def fetch(url, hosts):
+        if "docs.google.com" not in hosts:
+            raise live.sources.SourceError("tidak tertulis")
+        return "Kegiatan: Rapat koordinasi"
+
+    monkeypatch.setattr(live.sources, "fetch", fetch)
+    outcome, model, _ = await command(
+        app,
+        (("fetch", sheet.replace("edit", "export?format=csv")), ("done", "Rapat koordinasi")),
+        text=f"Isi kegiatan dari {sheet}",
+    )
+    assert outcome.status == "succeeded" and "Rapat koordinasi" in model.prompts[-1]
+    assert any("Rapat koordinasi" in o["value"] for o in outcome.memory["outputs"])
+
+    outcome, model, _ = await command(app, (("fetch", sheet), ("done", "-")))
+    assert "tidak tertulis" in model.prompts[-1]
