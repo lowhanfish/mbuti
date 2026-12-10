@@ -555,6 +555,16 @@ async def _chat(
     if approving:
         # Tetap persetujuan menurut pembaca maksud; perubahan yang sempat dicatat ikut tersimpan
         return None
+    if (
+        not wanted
+        and intent.kind == "command"
+        and intent.command
+        and intent.command.get("action", "task") == "task"
+        and await diskusi.working_run(session, member) is None
+    ):
+        # Pembaca pesan sudah memahaminya sebagai tugas; bila role hanya menjawab tanpa
+        # menyusun tugasnya, perintah dari pembaca yang dirangkum, agar "saya siapkan" benar
+        wanted = intent.command
     if wanted:
         summary, outcome = await perintah.propose(session, number, member, wanted)
         return f"{said}\n\n{summary}", outcome
