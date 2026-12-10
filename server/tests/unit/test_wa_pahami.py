@@ -98,3 +98,19 @@ async def test_command_needs_confidence_and_roles_are_listed():
 def test_prompt_lists_role_titles_so_the_model_can_pick_a_fitting_role():
     text = pahami._prompt("yang cocok saja", [], [], None, ["Kyo", "Piongnan"], {"Kyo": "Penulis"})
     assert "Jabatan tiap role: Kyo = Penulis" in text
+
+
+async def test_a_full_model_hands_over_to_the_next_one(monkeypatch):
+    monkeypatch.setattr(pahami.settings, "LLM_PROVIDER", "gemini")
+
+    class FirstFull(Scripted):
+        async def generate(self, model, system, user, schema, images=()):
+            self.prompts.append(model)
+            if model == pahami.settings.LLM_MODEL_FAST:
+                raise ModelUnavailable("503")
+            return Generation(self.data, 10, 10)
+
+    llm = FirstFull({"intent": "question", "code": "", "note": "", "confidence": 0.9})
+    intent = await pahami.understand("mantaap", JOBS, [], None, llm)
+    assert intent is not None and intent.kind != "unknown"
+    assert llm.prompts == [pahami.settings.LLM_MODEL_FAST, pahami.settings.LLM_MODEL_BALANCED]

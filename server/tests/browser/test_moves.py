@@ -166,7 +166,8 @@ async def test_a_held_browser_presses_the_approved_button_on_the_same_page(app):
         assert await session.page.input_value("#u") == "Rapat"
 
         approved = {k: waiting.pending[k] for k in ("key", "values", "target", "form")}
-        model = ScriptedModel(("done", "Sudah disimpan."))
+        # Tanpa pesan dari aplikasi, "disimpan" perlu bagian halaman yang dibaca sesudahnya
+        model = ScriptedModel(("read-page", "Keterangan"), ("done", "Sudah disimpan."))
         outcome = await live.work(
             session, model, "x", "", [], memory={**waiting.memory, "approved": approved}, held=True
         )

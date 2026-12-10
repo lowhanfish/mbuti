@@ -13,7 +13,6 @@ Aturan yang dipegang:
   `budget`), tetapi tetap dicatat di `llm_calls`. Dibatasi `DAILY_LIMIT` balasan per nomor per hari.
 """
 
-import asyncio
 import datetime
 import logging
 import re
@@ -691,12 +690,9 @@ async def _ask(
 ):
     """Satu panggilan model untuk obrolan, dicatat di `llm_calls`; None bila tidak bisa."""
     llm = llm or get_llm_provider()
-    model = pahami.model()
     started = time.monotonic()
     try:
-        generation = await asyncio.wait_for(
-            llm.generate(model, system, prompt, schema), TIMEOUT_SECONDS
-        )
+        generation, model = await pahami.generate(llm, system, prompt, schema, TIMEOUT_SECONDS)
     except (ModelUnavailable, ModelFailed, TimeoutError) as exc:
         logger.warning("Role tidak bisa menjawab diskusi WhatsApp: %s", exc)
         return None

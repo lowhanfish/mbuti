@@ -28,12 +28,21 @@ async def find_target(session: Session, step: dict) -> tuple[dict | None, dict]:
         await asyncio.sleep(0.4)
 
 
+NO_NOTICE = "Aplikasi tidak menampilkan pesan."
+
+
 async def _message(session: Session) -> str:
-    """Pesan yang ditampilkan aplikasi sesudah pengiriman."""
+    """
+    Pesan yang ditampilkan aplikasi sesudah pengiriman. Judul atau kepala halaman bukan pesan:
+    itu dicatat terus terang agar tidak terbaca sebagai tanda berhasil.
+    """
     observation = await session.observe()
     by_role = [r["name"] for r in observation["readables"] if r["role"] in ("status", "alert")]
+    if by_role:
+        return session.redact(" · ".join(by_role))[:300]
     headings = [r["name"] for r in observation["readables"] if r["tag"] in ("h1", "h2")]
-    return session.redact(" · ".join(by_role or headings[:1]) or observation["title"])[:300]
+    place = (headings[:1] or [observation["title"]])[0]
+    return session.redact(f"{NO_NOTICE} Halaman: {place}")[:300]
 
 
 async def perform_risk(session: Session, element: dict) -> str:

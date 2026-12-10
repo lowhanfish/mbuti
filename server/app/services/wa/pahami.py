@@ -135,8 +135,26 @@ def _prompt(
     return "\n".join(lines)
 
 
-def model() -> str:
-    return settings.LOCAL_LLM_MODEL if settings.LLM_PROVIDER == "local" else settings.LLM_MODEL_FAST
+def models() -> list[str]:
+    """Urutan model untuk WhatsApp: yang cepat dulu, lalu cadangan bila penuh."""
+    if settings.LLM_PROVIDER == "local":
+        return [settings.LOCAL_LLM_MODEL]
+    return list(dict.fromkeys([settings.LLM_MODEL_FAST, settings.LLM_MODEL_BALANCED]))
+
+
+async def generate(llm: LlmProvider, system: str, prompt: str, schema: dict, timeout: float):
+    """
+    Satu jawaban model beserta nama modelnya. Bila satu model penuh, gagal, atau lambat, model
+    berikutnya dicoba; galat terakhir diteruskan bila semuanya tidak bisa.
+    """
+    failure: Exception | None = None
+    for name in models():
+        try:
+            return await asyncio.wait_for(llm.generate(name, system, prompt, schema), timeout), name
+        except (ModelUnavailable, ModelFailed, TimeoutError) as exc:
+            logger.warning("Model %s tidak bisa dipakai untuk WhatsApp: %s", name, exc)
+            failure = exc
+    raise failure
 
 
 def to_intent(data: dict, jobs: list[Job]) -> Intent:
@@ -195,10 +213,11 @@ async def understand(
     """Maksud pesan menurut model, atau None bila model tidak bisa dipakai."""
     llm = llm or get_llm_provider()
     try:
-        generation = await asyncio.wait_for(
-            llm.generate(
-                model(), SYSTEM, _prompt(text, jobs, history, replied, roles or [], titles), SCHEMA
-            ),
+        generation, _ = await generate(
+            llm,
+            SYSTEM,
+            _prompt(text, jobs, history, replied, roles or [], titles),
+            SCHEMA,
             TIMEOUT_SECONDS,
         )
     except (ModelUnavailable, ModelFailed, TimeoutError) as exc:

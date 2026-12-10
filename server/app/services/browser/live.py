@@ -18,8 +18,8 @@ from playwright.async_api import Error as PlaywrightError
 
 from app.core.config import settings
 from app.services.browser import files, sources
+from app.services.browser.actions import NO_NOTICE, find_target, perform_risk
 from app.services.browser.actions import NOTHING_SENT as UNSENT
-from app.services.browser.actions import find_target, perform_risk
 from app.services.browser.network import request_origin
 from app.services.browser.risk import DELETE, PAYMENT, SEND
 from app.services.browser.session import (
@@ -322,6 +322,12 @@ CLAIMS_SAVED = re.compile(
     rf"(?<!tidak )(?<!belum )\bberhasil\s+({_ME}|{_DI})|\bsaya\s+(sudah|telah)\s+({_ME})|"
     r"\b(sudah|telah)\s+(berhasil\s+)?(ditambahkan|disimpan|dikirim)",
     re.IGNORECASE,
+)
+UNCONFIRMED = (
+    "Sesudah tombol terakhir ditekan, aplikasi tidak menampilkan pesan berhasil dan belum ada "
+    "bagian halaman yang dibaca. Baca (read) bagian yang menunjukkan isian itu tersimpan, mis. "
+    "daftarnya, lalu done. Bila tidak terlihat, jawab apa adanya: tombol sudah ditekan tetapi "
+    "tersimpannya belum terlihat."
 )
 NOTHING_SENT = (
     "Belum ada tombol simpan atau kirim yang ditekan, jadi belum ada data yang berubah. Isi "
@@ -817,6 +823,9 @@ class Work:
         # Tindakan sesudah kiriman tidak bisa diulang tanpa mengirim lagi
         self.memory.update(pressing=False, trail=[], replayable=False)
         self.memory["outputs"].append({"label": "Pesan aplikasi", "value": message})
+        # Bukti tersimpan: pesan aplikasi ini, atau bagian halaman yang dibaca sesudahnya
+        confirmed = NO_NOTICE not in message
+        self.memory["proof_from"] = len(self.memory["outputs"]) - int(confirmed)
         self.memory["history"].append(
             f'- Tombol "{_clean(name)}" SUDAH DITEKAN {permitted}. Pesan aplikasi: '
             f'"{_clean(message)}". Jangan menekannya lagi untuk isian yang sama.'
@@ -1423,6 +1432,11 @@ class Work:
         )
         del memory["decisions"][:-MAX_DECISIONS]
 
+    def saved_seen(self) -> bool:
+        """Ada tulisan dari layar sesudah kiriman terakhir (sumber luar tidak dihitung)."""
+        later = self.memory["outputs"][self.memory.get("proof_from", 0) :]
+        return any(not item["label"].startswith("Sumber ") for item in later)
+
     async def _count(self, mark: tuple) -> Outcome | bool:
         """Pengulangan diberitahukan kepada role; dihentikan hanya sebagai rem darurat."""
         self.seen[mark] = self.seen.get(mark, 0) + 1
@@ -1456,6 +1470,8 @@ class Work:
                     raise Refused("Jawaban masih kosong; isi answer.")
                 if not memory["sent"] and CLAIMS_SAVED.search(reply):
                     raise Refused(NOTHING_SENT)
+                if memory["sent"] and CLAIMS_SAVED.search(reply) and not self.saved_seen():
+                    raise Refused(UNCONFIRMED)
                 if left := await self.left_unsent():
                     raise Refused(NOT_SENT_YET.format(values="; ".join(left)))
                 if missing := ungrounded(reply, [o["value"] for o in memory["outputs"]]):

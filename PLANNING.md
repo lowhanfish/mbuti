@@ -1333,8 +1333,15 @@ Sesudah uji 10 Desember sore: database dipindah dari Neon ke PostgreSQL 16 di se
 yang sudah dibaca selalu ikut dibaca role walau riwayat dipotong (sebelumnya jawaban tergeser keluar sesudah login
 ulang dan role bertanya lagi); catatan database diulang di tempat bila sambungan putus sesaat (2, 5, 15, 30 detik)
 sehingga peramban tidak dibuka ulang; log mencatat letak galat (berkas, baris, perintah SQL tanpa nilai).
-Temuan: pgvector di server baru 0.6.0, sedangkan pencarian manual memakai `hnsw.iterative_scan` (0.8 ke atas);
-perlu dinaikkan di server.
+Temuan: pgvector di server baru 0.6.0 (dipakai bersama Toto-L), sedangkan pencarian manual memakai
+`hnsw.iterative_scan` (0.8 ke atas); di bawah 0.8 pencarian makna kini memakai pencarian penuh tanpa indeks.
+
+Uji ulang 10 Desember 16:03-16:18 berhasil: sumber dibaca (CSV untuk tabel, xlsx untuk tautan), satu izin di depan,
+satu pertanyaan realisasi, dua isian tersimpan, tidak ada login ulang atau database putus. Dua perbaikan sesudahnya:
+klaim "tersimpan" perlu tulisan dari layar sesudah tombol terakhir (pesan aplikasi atau bagian yang dibaca; judul
+halaman dicatat sebagai "Aplikasi tidak menampilkan pesan", bukan tanda berhasil); WhatsApp memakai model cadangan
+(`LLM_MODEL_BALANCED`) bila model cepat penuh, karena "mantaap" sempat dijawab "belum sempat menjawab" saat
+ketujuh kunci ditolak 503. Membedakan obrolan dan tugas tetap urusan model, bukan daftar kata.
 
 ---
 

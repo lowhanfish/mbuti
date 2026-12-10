@@ -595,3 +595,16 @@ async def test_a_source_written_by_the_owner_is_read_but_others_are_not(app, mon
 
     outcome, model, _ = await command(app, (("fetch", sheet), ("done", "-")))
     assert "tidak tertulis" in model.prompts[-1]
+
+
+async def test_saved_needs_writing_from_the_screen_after_the_press(app):
+    app.hidden_write = True
+    first, _, _ = await command(app, (*PROFILE, ("click", "Perbarui")), rules={})
+    memory = {"change_granted": True, "rules": {first.pending["key"]: "change"}}
+    claim = ("done", "Data pegawai sudah disimpan.")
+    script = (*PROFILE, ("click", "Perbarui"), claim, ("read-page", "Profil"), claim)
+    outcome, model, hooks = await command(app, script, memory=memory)
+    assert app.drafts == 1 and outcome.status == "succeeded", hooks.events
+    prompts = "\n".join(model.prompts)
+    # Aplikasi tiruan tidak menampilkan pesan: klaim pertama ditolak sampai ada yang dibaca
+    assert live.NO_NOTICE in prompts and live.UNCONFIRMED in prompts
