@@ -115,6 +115,9 @@ READ_FIRST = (
 EXHAUSTED = "Arahan belum selesai setelah batas langkah."
 # Penanda baris riwayat yang dibaca lagi oleh program
 ANSWERED = "Jawaban pemilik:"
+# Tambahan pemilik pada persetujuan (engine/app_work.py) dan sumber yang sudah diambil
+OWNER_EXTRA = "Pemilik menyetujui dengan tambahan:"
+SOURCE_MARK = "- Sumber "
 HELD = "- (Sudah dijawab. Anda masih di halaman yang sama; lanjutkan.)"
 RECEIVED = "BERKAS DITERIMA"
 UNANCHORED = "Nama atau nomor yang diminta tidak disebut di permintaan, jadi belum bisa dipastikan."
@@ -478,6 +481,23 @@ def _question(answer: dict) -> str:
     return "Yang mana yang dimaksud?" if answer.get("choices") else ""
 
 
+def pinned(history: list[str]) -> list[str]:
+    """
+    Jawaban pemilik dan sumber yang sudah dibaca tidak boleh hilang saat riwayat dipotong
+    (mis. sesudah aplikasi dibuka ulang dan login lagi). Sumber yang diambil ulang: yang terakhir.
+    """
+    older = history[:-MAX_HISTORY]
+    owner = [line for line in older if ANSWERED in line or OWNER_EXTRA in line]
+    sources: dict[str, str] = {}
+    for line in older:
+        if line.startswith(SOURCE_MARK):
+            sources[line.split(" ", 3)[2]] = line
+    kept = [*owner, *sources.values()]
+    if not kept:
+        return []
+    return ["Jawaban pemilik dan sumber yang sudah dibaca (tetap berlaku):", *kept]
+
+
 def user_prompt(
     session: Session,
     observation: dict,
@@ -504,6 +524,7 @@ def user_prompt(
         "<catatan>",
         *([session.redact(_clean(part)) for part in notes] or ["(belum ada catatan)"]),
         "</catatan>",
+        *pinned(history),
         "Tindakan sejauh ini:",
         *(history[-MAX_HISTORY:] or ["(belum ada)"]),
         "Catatan kerja Anda dari langkah sebelumnya:",

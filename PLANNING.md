@@ -1328,6 +1328,14 @@ jarak jauh putus sesaat; kini putaran seperti itu diantre ulang otomatis (paling
 memorinya. Peramban kini ditahan 60 menit sejak role bertanya (sebelumnya 30 menit sejak putaran mulai); batas
 pekerjaan worker peramban 2 jam dan batas kirim ulang antrean Redis 3 jam.
 
+Sesudah uji 10 Desember sore: database dipindah dari Neon ke PostgreSQL 16 di server sendiri yang lebih dekat
+(isi dipindah utuh dan dicocokkan: 58 tabel, 4.223 baris, 189 indeks). Tiga perbaikan: jawaban pemilik dan sumber
+yang sudah dibaca selalu ikut dibaca role walau riwayat dipotong (sebelumnya jawaban tergeser keluar sesudah login
+ulang dan role bertanya lagi); catatan database diulang di tempat bila sambungan putus sesaat (2, 5, 15, 30 detik)
+sehingga peramban tidak dibuka ulang; log mencatat letak galat (berkas, baris, perintah SQL tanpa nilai).
+Temuan: pgvector di server baru 0.6.0, sedangkan pencarian manual memakai `hnsw.iterative_scan` (0.8 ke atas);
+perlu dinaikkan di server.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)

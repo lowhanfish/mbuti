@@ -244,7 +244,7 @@ def _with_extra(memory: dict, extra: str) -> dict:
         return memory
     history = [
         *memory.get("history", []),
-        f'- Pemilik menyetujui dengan tambahan: "{extra}". Ikuti tambahan itu.',
+        f'- {live.OWNER_EXTRA} "{extra}". Ikuti tambahan itu.',
     ]
     return {**memory, "history": history}
 

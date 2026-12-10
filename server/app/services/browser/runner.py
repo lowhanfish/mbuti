@@ -2,11 +2,14 @@
 
 import asyncio
 import datetime
+import functools
 import logging
 import time
+import traceback
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from sqlalchemy import literal, select
 from sqlalchemy.dialects.postgresql import UUID
@@ -102,6 +105,55 @@ async def notice(session: AsyncSession, run: BrowserRun, message: str) -> mailer
     return mailer.browser_notice(row.email, row.full_name, row.title, message, str(run.id))
 
 
+DB_RETRY_PAUSES = (2, 5, 15, 30)
+APP_ROOT = Path(__file__).resolve().parents[3]
+
+
+def where(exc: BaseException) -> str:
+    """
+    Letak galat di kode MBUTI (berkas:baris fungsi) dan, untuk galat database, perintah SQL-nya
+    tanpa nilai. Pesan galat sendiri tidak dicatat karena bisa memuat password.
+    """
+    frames = [
+        frame
+        for frame in traceback.extract_tb(exc.__traceback__)
+        if frame.filename.startswith(str(APP_ROOT / "app"))
+    ]
+    place = "-"
+    if frames:
+        last = frames[-1]
+        place = f"{Path(last.filename).relative_to(APP_ROOT)}:{last.lineno} {last.name}"
+    statement = getattr(exc, "statement", None)
+    if statement:
+        place += f" [SQL: {' '.join(statement.split())[:80]}]"
+    return place
+
+
+def retry_db(work):
+    """
+    Satu transaksi pendek diulang di tempat bila sambungan database putus sesaat, sehingga
+    peramban tidak perlu dibuka ulang. Hanya untuk transaksi yang aman diulang.
+    """
+
+    @functools.wraps(work)
+    async def wrapper(*args, **kwargs):
+        for pause in (*DB_RETRY_PAUSES, None):
+            try:
+                return await work(*args, **kwargs)
+            except OperationalError as exc:
+                if pause is None:
+                    raise
+                logger.warning(
+                    "Sambungan database putus di %s (%s); dicoba lagi dalam %s detik",
+                    work.__qualname__,
+                    where(exc),
+                    pause,
+                )
+                await asyncio.sleep(pause)
+
+    return wrapper
+
+
 class DbHooks:
     """Setiap tindakan memakai transaksi pendek dan memeriksa apakah putaran dihentikan."""
 
@@ -116,6 +168,7 @@ class DbHooks:
         run.claimed_at = utcnow()
         return run
 
+    @retry_db
     async def event(
         self, message: str, status: str = "done", step_no: int | None = None, shot=None
     ) -> int:
@@ -125,17 +178,20 @@ class DbHooks:
             await session.commit()
         return number
 
+    @retry_db
     async def checkpoint(self) -> None:
         async with self.sessions() as session:
             await self._alive(session)
             await session.commit()
 
+    @retry_db
     async def before_risk(self) -> None:
         async with self.sessions() as session:
             run = await self._alive(session)
             run.submitted_at = utcnow()
             await session.commit()
 
+    @retry_db
     async def remember(self, memory: dict) -> str | None:
         async with self.sessions() as session:
             run = await self._alive(session)
@@ -166,6 +222,7 @@ class DbHooks:
             await session.commit()
         return str(found.id)
 
+    @retry_db
     async def check_file(self, file_id: str, check: str, detail: str) -> None:
         async with self.sessions() as session:
             await self._alive(session)
@@ -365,20 +422,25 @@ def _asker(
     pemanggil yang memilih lewat `strong`.
     """
 
+    @retry_db
+    async def settings_of():
+        async with sessions() as session:
+            try:
+                await budget.require_budget(session, job.organization_id)
+            except AppException as exc:
+                raise OverBudget(exc.message) from None
+            models = (await budget.read_settings(session, job.organization_id)).models
+            await session.commit()
+        return models
+
     async def ask(
         system: str, user: str, schema: dict, strong: bool = False, images: list | None = None
     ) -> dict:
         for attempt in range(MODEL_RETRIES):
             try:
+                models = await settings_of()
+                # Model bisa butuh beberapa menit; sambungan database dibuka lagi sesudahnya
                 async with sessions() as session:
-                    try:
-                        await budget.require_budget(session, job.organization_id)
-                    except AppException as exc:
-                        raise OverBudget(exc.message) from None
-                    models = (await budget.read_settings(session, job.organization_id)).models
-                    # Model bisa butuh beberapa menit; sambungan database dilepas selama menunggu
-                    # agar tidak diputus server database sebagai transaksi yang menganggur
-                    await session.commit()
                     order = _order(models, strong or bool(thinking), bool(thinking))
                     generation, model, cost = await generate_with_fallback(
                         session,
@@ -401,15 +463,20 @@ def _asker(
                 await asyncio.sleep(MODEL_RETRY_SECONDS)
         tokens = generation.input_tokens + generation.output_tokens
         usage.model, usage.tokens = model, usage.tokens + tokens
-        async with sessions() as session:
-            task = await engine.lock_task(session, job.task_id)
-            step = await session.get(TaskStep, job.step_id)
-            task.cost_used += cost
-            step.cost += cost
-            task.updated_at = utcnow()
-            over = task.cost_used > task.budget_limit
-            await session.commit()
-        if over:
+
+        @retry_db
+        async def charge() -> bool:
+            async with sessions() as session:
+                task = await engine.lock_task(session, job.task_id)
+                step = await session.get(TaskStep, job.step_id)
+                task.cost_used += cost
+                step.cost += cost
+                task.updated_at = utcnow()
+                over = task.cost_used > task.budget_limit
+                await session.commit()
+            return over
+
+        if await charge():
             raise OverBudget(OVER_BUDGET)
         return generation.data
 
@@ -570,9 +637,11 @@ async def execute(
                 job, held = resumed, True
     except Cancelled:
         return
-    except OperationalError:
+    except OperationalError as exc:
         # Sambungan database putus sesaat: putaran dilanjutkan dari memorinya, bukan digagalkan
-        logger.warning("Putaran %s: sambungan database putus, diantre ulang", run_id)
+        logger.warning(
+            "Putaran %s: sambungan database putus di %s, diantre ulang", run_id, where(exc)
+        )
         try:
             if await _requeue_after_db_error(sessions, run_id):
                 await app_work.enqueue_run(run_id)
@@ -582,7 +651,7 @@ async def execute(
         await _save(sessions, run_id, job, Result(Outcome("failed", UNEXPECTED)), usage, citations)
     except Exception as exc:
         # Pesan dan jejak galat peramban bisa memuat password: hanya jenisnya yang dicatat
-        logger.error("Putaran %s gagal: %s", run_id, type(exc).__name__)
+        logger.error("Putaran %s gagal: %s di %s", run_id, type(exc).__name__, where(exc))
         # Putaran yang sudah tersimpan menunggu tidak ikut ditimpa (lihat _finish)
         await _save(sessions, run_id, job, Result(Outcome("failed", UNEXPECTED)), usage, citations)
 
