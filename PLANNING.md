@@ -1320,7 +1320,13 @@ tahap MCP/API.
 4. Role lain yang boleh menulis ke sumber (mis. role video mencatat hasilnya di lembar kerja) adalah kasus
    terpisah, belum dibahas.
 
-**Status (10 Desember 2026):** dibuat dan diuji dengan aplikasi tiruan; belum diuji di e-Kinerja asli.
+**Status (10 Desember 2026):** dibuat dan diuji dengan aplikasi tiruan. Uji pertama di e-Kinerja asli: role
+sendiri memilih bentuk ekspor CSV dari tautan Sheets, masuk dengan OTP, membuka formulir, lalu bertanya tautan bukti
+karena CSV tidak membawa alamat di balik tulisan "Drive Bukti". Menyusul: `fetch` kini juga membaca berkas Excel (xlsx)
+beserta tautan sel (rumus HYPERLINK), dan role yang memilih bentuk itu. Dua kali putaran mati karena sambungan database
+jarak jauh putus sesaat; kini putaran seperti itu diantre ulang otomatis (paling banyak 2 kali) dan melanjutkan dari
+memorinya. Peramban kini ditahan 60 menit sejak role bertanya (sebelumnya 30 menit sejak putaran mulai); batas
+pekerjaan worker peramban 2 jam dan batas kirim ulang antrean Redis 3 jam.
 
 ---
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import literal, select
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import encryption
@@ -64,6 +65,10 @@ STALE_AFTER = datetime.timedelta(minutes=10)
 # masih baru, putaran itu tidak diambil pekerja lain
 HOLD_POLL_SECONDS = 3.0
 HOLD_FRESH_SECONDS = 30
+# Sisa waktu pekerjaan worker yang disisakan untuk melanjutkan sesudah peramban ditahan
+HOLD_WORK_RESERVE = 30 * 60
+# Berapa kali putaran diantre ulang karena sambungan database putus
+MAX_DB_RETRIES = 2
 WAITING = ("waiting_approval", "waiting_answer")
 # Menyimpan hasil putaran tidak boleh menunggu database tanpa batas
 SAVE_TIMEOUT_SECONDS = 120
@@ -534,17 +539,20 @@ async def execute(
     llm_provider: Callable[[], LlmProvider],
     embedding_provider: Callable[[], EmbeddingProvider] = get_embedding_provider,
     hold_seconds: float = 0,
+    run_seconds: float = 0,
 ) -> None:
     """
     Dengan `hold_seconds`, peramban tidak ditutup selagi menunggu persetujuan atau jawaban:
-    pekerjaan dilanjutkan di halaman dan isian yang sama.
+    pekerjaan dilanjutkan di halaman dan isian yang sama. Waktunya dihitung sejak role bertanya,
+    tetapi tidak melewati batas pekerjaan worker (`run_seconds`) dikurangi waktu untuk lanjut.
     """
     job = await _claim(sessions, run_id)
     if job is None:
         return
     hooks = DbHooks(sessions, run_id)
     usage, citations = Usage(tokens=(job.memory or {}).get("tokens", 0)), []
-    until = time.monotonic() + hold_seconds
+    started = time.monotonic()
+    last_hold = started + run_seconds - HOLD_WORK_RESERVE if run_seconds else float("inf")
     try:
         manual, citations = await _manual(sessions, job, embedding_provider())
         ask = _asker(sessions, job, llm_provider(), usage, BROWSER_THINKING)
@@ -555,17 +563,48 @@ async def execute(
                 await _save(sessions, run_id, job, result, usage, citations)
                 if result.outcome.status not in WAITING or not hold_seconds:
                     return
+                until = min(time.monotonic() + hold_seconds, last_hold)
                 resumed = await _hold(sessions, run_id, until)
                 if resumed is None:
                     return
                 job, held = resumed, True
     except Cancelled:
         return
+    except OperationalError:
+        # Sambungan database putus sesaat: putaran dilanjutkan dari memorinya, bukan digagalkan
+        logger.warning("Putaran %s: sambungan database putus, diantre ulang", run_id)
+        try:
+            if await _requeue_after_db_error(sessions, run_id):
+                await app_work.enqueue_run(run_id)
+                return
+        except OperationalError:
+            return  # Masih putus: penjadwal pemulih yang mengambilnya nanti
+        await _save(sessions, run_id, job, Result(Outcome("failed", UNEXPECTED)), usage, citations)
     except Exception as exc:
         # Pesan dan jejak galat peramban bisa memuat password: hanya jenisnya yang dicatat
         logger.error("Putaran %s gagal: %s", run_id, type(exc).__name__)
         # Putaran yang sudah tersimpan menunggu tidak ikut ditimpa (lihat _finish)
         await _save(sessions, run_id, job, Result(Outcome("failed", UNEXPECTED)), usage, citations)
+
+
+async def _requeue_after_db_error(sessions: Sessions, run_id: uuid.UUID) -> bool:
+    """Antre ulang putaran yang sedang berjalan; False bila sudah terlalu sering."""
+    async with sessions() as session:
+        run = await lock_run(session, run_id)
+        if run is None or run.status not in ("running", "waiting_otp"):
+            await session.commit()
+            return False
+        memory = dict(run.memory or {})
+        tries = memory.get("db_retries", 0)
+        if tries >= MAX_DB_RETRIES:
+            await session.commit()
+            return False
+        memory["db_retries"] = tries + 1
+        run.memory = memory
+        run.status, run.pending, run.claimed_at = "queued", None, None
+        await add_event(session, run, "Sambungan database putus sesaat; dilanjutkan.", "done")
+        await session.commit()
+    return True
 
 
 def _answer(outcome: Outcome, usage: Usage, citations: list[Hit]) -> RunResult:

@@ -47,6 +47,10 @@ celery_app.conf.update(
     # Pekerjaan baru dianggap selesai setelah dikerjakan, dan diambil satu per satu.
     task_acks_late=True,
     worker_prefetch_multiplier=1,
+    # Redis mengirim ulang pekerjaan yang belum selesai sesudah waktu ini. Harus lebih lama dari
+    # pekerjaan terpanjang (putaran peramban yang menunggu jawaban, 2 jam) agar tidak berjalan dua
+    # kali; pekerjaan worker yang mati dipulihkan penjadwal masing-masing.
+    broker_transport_options={"visibility_timeout": 3 * 60 * 60},
     broker_connection_retry_on_startup=True,
     result_expires=3600,
     # Dijalankan `celery beat`

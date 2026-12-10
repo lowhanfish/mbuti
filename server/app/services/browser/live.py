@@ -200,8 +200,8 @@ Tindakan bebas, untuk apa pun yang tidak tertangkap daftar elemen:
   password, dan tidak bisa mengirim data.
 - fetch: ambil isi sebuah alamat di luar aplikasi ini (text = alamat lengkap), mis. sumber data
   yang ditulis pemilik. Hanya membaca, tanpa login. Anda boleh memakai bentuk lain alamat yang
-  sama (mis. tautan ekspor atau unduhan) bila lebih mudah dibaca. Bila gagal, jangan mengarang
-  isinya: katakan kepada pemilik.
+  sama (mis. tautan ekspor atau unduhan) bila lebih mudah dibaca. Berkas Excel (xlsx) dibaca
+  beserta tautan di balik tulisan sel. Bila gagal, jangan mengarang isinya: katakan kepada pemilik.
 
 Mengakhiri atau bertanya:
 - done: perintah terpenuhi. answer = jawaban untuk pemberi perintah, hanya berisi yang Anda

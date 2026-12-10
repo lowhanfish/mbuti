@@ -6,18 +6,22 @@ tautan); program hanya menjaga host-nya tertulis oleh orang dan alamatnya publik
 """
 
 import html
+import io
 import re
 from urllib.parse import urljoin, urlsplit
 
 import httpx
+from openpyxl import load_workbook
 
 from app.services.browser import network
 
 MAX_BYTES = 2_000_000
 # Isi yang diberikan kepada role
-MAX_CHARS = 12_000
+MAX_CHARS = 20_000
 MAX_REDIRECTS = 5
 TIMEOUT_SECONDS = 20
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+HYPERLINK = re.compile(r'^=\s*HYPERLINK\(\s*"([^"]+)"', re.IGNORECASE)
 TEXTUAL = ("text/", "application/json", "application/xml", "application/csv")
 
 
@@ -56,6 +60,42 @@ def _as_text(body: str, kind: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def sheet_text(data: bytes) -> str:
+    """
+    Lembar kerja Excel sebagai teks: satu baris per baris, sel dipisah " | ". Tautan di balik
+    tulisan (rumus HYPERLINK atau tautan sel) ikut ditulis: "tulisan <alamat>".
+    """
+    try:
+        values = load_workbook(io.BytesIO(data), data_only=True, read_only=False)
+        formulas = load_workbook(io.BytesIO(data), data_only=False, read_only=False)
+    except Exception as exc:
+        raise SourceError("Berkas lembar kerja tidak bisa dibuka.") from exc
+    parts: list[str] = []
+    for name in values.sheetnames:
+        shown, raw = values[name], formulas[name]
+        lines = []
+        for row in shown.iter_rows():
+            cells = []
+            for cell in row:
+                value = cell.value
+                if isinstance(value, float) and value.is_integer():
+                    value = int(value)
+                text = "" if value is None else " ".join(str(value).split())
+                formula = raw[cell.coordinate].value
+                found = HYPERLINK.match(formula) if isinstance(formula, str) else None
+                link = found.group(1) if found else (cell.hyperlink and cell.hyperlink.target)
+                if link:
+                    text = f"{text} <{link}>".strip()
+                cells.append(text)
+            while cells and not cells[-1]:
+                cells.pop()
+            if any(cells):
+                lines.append(" | ".join(cells))
+        if lines:
+            parts.append(f"# Lembar {name}\n" + "\n".join(lines))
+    return "\n\n".join(parts)
+
+
 async def fetch(url: str, hosts: set[str]) -> str:
     """Teks sumber, atau `SourceError`. Pengalihan diikuti selama tujuannya publik."""
     if host_of(url) not in hosts:
@@ -79,13 +119,16 @@ async def fetch(url: str, hosts: set[str]) -> str:
                 if response.status_code >= 400:
                     raise SourceError(f"Sumber menjawab dengan kode {response.status_code}.")
                 kind = response.headers.get("content-type", "").lower()
-                if not kind.startswith(TEXTUAL):
+                sheet = kind.startswith(XLSX)
+                if not sheet and not kind.startswith(TEXTUAL):
                     raise SourceError(f"Jenis isi {kind or 'tidak dikenal'} tidak bisa dibaca.")
                 data = b""
                 async for chunk in response.aiter_bytes():
                     data += chunk
                     if len(data) > MAX_BYTES:
                         raise SourceError("Sumber terlalu besar.")
+                if sheet:
+                    return sheet_text(data)[:MAX_CHARS]
                 text = _as_text(data.decode(response.encoding or "utf-8", "replace"), kind)
                 # Halaman masuk akun yang dijawab 200
                 if "html" in kind and re.search(r"(?i)\b(sign in|log in|login)\b", text[:2000]):

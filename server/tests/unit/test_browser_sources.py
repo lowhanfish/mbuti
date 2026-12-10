@@ -1,5 +1,7 @@
 """Sumber data dari alamat luar: baca saja, host tertulis orang, alamat publik."""
 
+import io
+
 import httpx
 import pytest
 
@@ -66,3 +68,31 @@ async def test_html_becomes_plain_text(web):
     )
     text = await sources.fetch(SHEET.split("#")[0], HOSTS)
     assert "A | B" in text and "x=1" not in text
+
+
+def test_a_workbook_keeps_the_links_behind_cell_text():
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["No", "Kegiatan", "Bukti"])
+    sheet.append([8.0, "Verifikasi BMD", '=HYPERLINK("https://contoh.id/bukti", "Drive Bukti")'])
+    sheet["C2"].value = '=HYPERLINK("https://contoh.id/bukti", "Drive Bukti")'
+    buffer = io.BytesIO()
+    book.save(buffer)
+    text = sources.sheet_text(buffer.getvalue())
+    assert "8 | Verifikasi BMD |" in text and "<https://contoh.id/bukti>" in text
+
+
+async def test_an_xlsx_source_is_read_as_a_table(web):
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.active.append(["Tanggal", "Kegiatan"])
+    book.active.append(["10/12/2026", "Rapat"])
+    buffer = io.BytesIO()
+    book.save(buffer)
+    web[EXPORT] = httpx.Response(
+        200, content=buffer.getvalue(), headers={"content-type": sources.XLSX}
+    )
+    assert "10/12/2026 | Rapat" in await sources.fetch(EXPORT, HOSTS)

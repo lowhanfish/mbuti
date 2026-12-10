@@ -15,8 +15,8 @@ from app.workers.execution import _run
 
 logger = logging.getLogger("mbuti.worker.browser")
 
-# Termasuk menunggu kode OTP; langkah memakan ~30 detik, jadi 60 langkah bisa mendekati 40 menit
-SOFT_LIMIT_SECONDS = 45 * 60
+# Termasuk menunggu kode OTP dan menahan peramban selagi menunggu jawaban pemilik
+SOFT_LIMIT_SECONDS = 2 * 60 * 60
 
 
 @celery_app.task(
@@ -31,6 +31,7 @@ def execute_browser_run(run_id: str) -> None:
             uuid.UUID(run_id),
             get_llm_provider,
             hold_seconds=settings.BROWSER_HOLD_SECONDS,
+            run_seconds=SOFT_LIMIT_SECONDS,
         )
     )
 
