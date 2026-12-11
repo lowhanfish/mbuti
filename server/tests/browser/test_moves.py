@@ -197,3 +197,22 @@ async def test_done_is_refused_while_a_new_entry_is_still_unsent(app):  # noqa: 
         await session.page.fill("#u", "")
         outcome = await work.act(done, await session.observe())
         assert outcome.status == "succeeded"
+
+
+async def test_an_unsent_press_names_the_fields_the_form_rejects(app):  # noqa: F811
+    page = (
+        "<form method=post action='/simpan'><label>Uraian <input name=uraian required></label>"
+        "<button>Simpan</button></form>"
+    )
+    async with open_session(credentials(app), FakeHooks()) as session:
+        await session.goto()
+        await session.page.set_content(page)
+        memory = {**live.new_memory(), "change_granted": True}
+        work = live.Work(session, None, "x", "", [], [], {}, memory)
+        session.agent = work
+        found = await session.observe()
+        field = next(e for e in found["elements"] if e["role"] == "textbox")
+        assert "(galat:" in live.element_line(session, field)
+        button = next(e for e in found["elements"] if e["name"] == "Simpan")
+        await work.click(button, found, "ubah")
+        assert memory["sent"] == [] and '"Uraian"' in memory["history"][-1], memory["history"]

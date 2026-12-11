@@ -1,5 +1,6 @@
 """Satu kali kerja sebuah role: cari dasar di dokumen, minta model, periksa rujukan, catat biaya."""
 
+import asyncio
 import logging
 import time
 import uuid
@@ -7,6 +8,7 @@ from dataclasses import dataclass, field, replace
 
 from sqlalchemy import literal, select
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -106,6 +108,9 @@ class Caller:
     step_id: uuid.UUID | None = None
 
 
+RECORD_RETRY_PAUSES = (2, 5, 15)
+
+
 async def _record(
     session: AsyncSession,
     caller: Caller,
@@ -117,24 +122,35 @@ async def _record(
     status: str,
 ) -> int:
     cost = cost_in_rupiah(model, *tokens)
-    session.add(
-        LlmCall(
-            organization_id=caller.organization_id,
-            agent_id=agent_id,
-            kind=caller.kind,
-            task_id=caller.task_id,
-            step_id=caller.step_id,
-            provider=provider,
-            model=model,
-            input_tokens=tokens[0],
-            output_tokens=tokens[1],
-            cost=cost,
-            latency_ms=int((time.monotonic() - started) * 1000),
-            status=status,
-            created_by=caller.user_id,
-        )
+    # Sesi yang hanya berisi catatan ini boleh diulang bila sambungan database putus sesaat;
+    # model sudah dibayar, jadi jawabannya tidak boleh hilang karena pencatatan
+    alone = not (session.new or session.dirty or session.deleted)
+    call = LlmCall(
+        organization_id=caller.organization_id,
+        agent_id=agent_id,
+        kind=caller.kind,
+        task_id=caller.task_id,
+        step_id=caller.step_id,
+        provider=provider,
+        model=model,
+        input_tokens=tokens[0],
+        output_tokens=tokens[1],
+        cost=cost,
+        latency_ms=int((time.monotonic() - started) * 1000),
+        status=status,
+        created_by=caller.user_id,
     )
-    await session.commit()
+    for pause in (*RECORD_RETRY_PAUSES, None):
+        session.add(call)
+        try:
+            await session.commit()
+            return cost
+        except OperationalError:
+            if pause is None or not alone:
+                raise
+            await session.rollback()
+            logger.warning("Catatan biaya model gagal disimpan; dicoba lagi dalam %s detik", pause)
+            await asyncio.sleep(pause)
     return cost
 
 

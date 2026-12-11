@@ -1350,6 +1350,14 @@ itu menjadi bagian perintah dan role bekerja sampai selesai tanpa berhenti berta
 dicabut (versi 3): ini cara kerja aplikasi, bukan larangan di instruksi role. Sesudahnya: audit semua yang
 membatasi gerak role (penjaga, penolakan, batas ulang) dan longgarkan yang tidak perlu.
 
+Audit pembatas gerak (11 Desember): (1) nomor elemen yang bergeser sesudah halaman berubah dicari lewat namanya,
+bukan ditolak; (2) tombol simpan yang tidak mengirim menyebut kolom yang ditolak formulir (galat validasi atau wajib
+kosong), dan daftar elemen menandai "(wajib)" serta galatnya; (3) catatan biaya model diulang di tempat bila
+database putus sesaat, karena itu sebab login ulang berulang; (4) prompt: kolom wajib yang tidak disebut di mana pun
+(mis. jumlah, satuan) diisi sendiri dengan nilai wajar dan disebut di jawaban; bertanya hanya bila salah tebak
+merugikan atau sudah bingung. Tetap: hapus dan bayar selalu ditahan, rahasia hanya untuk masuk, alamat yang dibuka
+harus tertulis atau terdaftar, skrip tidak menimpa nilai, klaim tersimpan perlu bukti, rem darurat 12 penolakan.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)

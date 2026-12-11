@@ -210,17 +210,18 @@ Mengakhiri atau bertanya:
 - done: perintah terpenuhi. answer = jawaban untuk pemberi perintah, hanya berisi yang Anda
   lihat atau baca; yang tidak terbaca tulis "-". Sesudah menyimpan, pastikan dulu datanya
   benar-benar muncul di aplikasi. Belum menyimpan berarti katakan belum.
-- ask: bertanya kepada pemilik (question) bila hanya pemilik yang tahu jawabannya (data mana,
-  isian yang tidak ada di perintah), atau Anda sendiri sudah bingung sesudah mencoba beberapa
-  cara. Sebutkan apa yang sudah dicoba. topic "how" untuk cara memakai aplikasi (tanpa menyebut
-  data), "data" untuk data. choices = nomor elemen pilihan, bila ada.
+- ask: bertanya kepada pemilik (question) bila hanya pemilik yang tahu jawabannya dan salah
+  tebak akan merugikan (mis. data orang yang mana), atau Anda sendiri sudah bingung sesudah
+  mencoba beberapa cara. Sebutkan apa yang sudah dicoba. topic "how" untuk cara memakai
+  aplikasi (tanpa menyebut data), "data" untuk data. choices = nomor elemen pilihan, bila ada.
 - fail: datanya atau jalannya memang tidak ada (reason).
 
 Nilai isian:
 - source "secret": key "username", "password", "totp" (kode aplikasi authenticator), atau "otp"
   (SMS atau email). Hanya untuk masuk; program yang mengisi, Anda tidak melihat nilainya.
-- source "text": dari perintah, jawaban pemilik, aturan, atau bahan. Jangan mengarang fakta
-  atas nama pemilik.
+- source "text": dari perintah, rencana yang disetujui, jawaban pemilik, aturan, sumber data,
+  atau bahan. Kolom yang tidak disebut di mana pun tetapi wajib diisi formulir (mis. jumlah,
+  satuan) isi sendiri dengan nilai yang wajar, lalu sebutkan nilainya di jawaban akhir.
 
 effect, pada click dan mouse, menurut MAKNA tombolnya: baca (membuka, melihat, menutup, masuk,
 menyaring), ubah (menyimpan, mengirim, mengubah data), hapus, bayar. Tombol yang menyimpan atau
@@ -371,6 +372,10 @@ def element_line(session: Session, item: dict, opened: frozenset[str] = frozense
         parts.append("(tercentang)")
     if item.get("disabled"):
         parts.append("(nonaktif)")
+    if item.get("problem"):
+        parts.append(f'(galat: "{item["problem"]}")')
+    elif item.get("required") and not item.get("value") and not item.get("checked"):
+        parts.append("(wajib)")
     if _leaves(session, item):
         parts.append("(situs lain, tidak dibuka)")
     if item.get("options"):
@@ -809,9 +814,16 @@ class Work:
             # Tidak dihitung sebagai kiriman: klaim "tersimpan" tetap ditolak, tombol boleh
             # ditekan lagi sesudah isiannya dibetulkan
             self.memory["pressing"] = False
+            flagged = await self.flagged_fields()
             self.memory["history"].append(
                 f'- Tombol "{_clean(name)}" ditekan {permitted}, tetapi TIDAK ADA data yang '
-                "terkirim. Periksa kolom wajib atau pesan galat, betulkan, lalu tekan lagi."
+                "terkirim. "
+                + (
+                    f"Kolom yang ditandai formulir: {flagged}. "
+                    if flagged
+                    else "Cari pesan galat atau kolom yang masih kosong di layar. "
+                )
+                + "Betulkan, lalu tekan lagi."
             )
             await hooks.remember(self.memory)
             await self.event(f'Tombol "{name}" ditekan {permitted}. {message}')
@@ -1432,6 +1444,17 @@ class Work:
         )
         del memory["decisions"][:-MAX_DECISIONS]
 
+    async def flagged_fields(self) -> str:
+        """Kolom yang ditolak formulir (galat validasi) atau wajib tetapi masih kosong."""
+        observation = await self.session.observe()
+        found = []
+        for item in observation["elements"]:
+            if item.get("problem"):
+                found.append(f'"{item["name"]}" ({item["problem"]})')
+            elif item.get("required") and not item.get("value") and not item.get("checked"):
+                found.append(f'"{item["name"]}" (wajib, kosong)')
+        return self.session.redact(_clean("; ".join(found[:8])))
+
     def saved_seen(self) -> bool:
         """Ada tulisan dari layar sesudah kiriman terakhir (sumber luar tidak dihitung)."""
         later = self.memory["outputs"][self.memory.get("proof_from", 0) :]
@@ -1522,9 +1545,13 @@ class Work:
                 ]
                 topic = "how" if answer.get("topic") == "how" else "data"
                 return await self.pause_question(question, [p for p in picked if p], topic=topic)
-            element = known.get(answer.get("element"))
-            if element is not None:
-                element = match_element(current, element, reading=action == "read")
+            original = known.get(answer.get("element"))
+            element = None
+            if original is not None:
+                element = match_element(current, original, reading=action == "read")
+            if element is None and original is not None and action != "read":
+                # Halaman berubah dan nomornya bergeser: elemen yang sama dicari lewat namanya
+                element = by_name(current, original.get("name") or "")
             text = " ".join(str(answer.get("text") or "").split())[:80]
             if element is None and action in ("click", "read") and text:
                 # Nomornya terlewat atau keliru, tetapi tulisannya menunjuk sebuah elemen
@@ -1570,7 +1597,10 @@ class Work:
                 step = new_step("click", None, text=shown, target=_text_target(shown))
                 found = ""
             elif element is None:
-                raise Refused("Nomor elemen tidak ada di halaman; pilih nomor dari daftar Elemen.")
+                raise Refused(
+                    "Elemen itu sudah tidak ada di halaman (halaman berubah). Lihat daftar Elemen "
+                    "terbaru dan pilih lagi, atau pakai mouse pada gambar layar."
+                )
             else:
                 step, found = await self.execute(answer, element, current)
             if step is not None and not isinstance(step, Outcome) and step["action"] == "hover":

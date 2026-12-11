@@ -128,6 +128,10 @@
     if ((role === "textbox" || role === "combobox") && type !== "password" && !secret) info.value = clean(el.value, 200);
     if (role === "checkbox" || role === "radio") info.checked = Boolean(el.checked);
     if (el.disabled) info.disabled = true;
+    if (el.required || el.getAttribute("aria-required") === "true") info.required = true;
+    // Galat yang ditandai formulir sendiri (validasi bawaan peramban atau aria-invalid)
+    if (el.willValidate && el.validationMessage) info.problem = clean(el.validationMessage, 100);
+    else if (el.getAttribute("aria-invalid") === "true") info.problem = "ditandai salah";
     if (tag === "select") info.options = [...el.options].slice(0, 30).map((o) => clean(o.text, 80));
     if (tag === "a") {
       info.href = (el.getAttribute("href") || "").split("?")[0].slice(0, 200);
