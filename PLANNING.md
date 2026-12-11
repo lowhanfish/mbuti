@@ -1343,6 +1343,13 @@ halaman dicatat sebagai "Aplikasi tidak menampilkan pesan", bukan tanda berhasil
 (`LLM_MODEL_BALANCED`) bila model cepat penuh, karena "mantaap" sempat dijawab "belum sempat menjawab" saat
 ketujuh kunci ditolak 503. Membedakan obrolan dan tugas tetap urusan model, bukan daftar kata.
 
+Rencana isian di awal (final 11 Desember): sebelum meminta izin akses, role membaca sumber data di perintah
+(alamat dipilih model, boleh bentuk ekspor) dan menyusun rencana isian 8 baris; yang belum tertulis diusulkan dan
+ditandai (usulan). Rencana tampil bersama pertanyaan izin, pemilik membalas ya atau koreksi sekali, lalu rencana
+itu menjadi bagian perintah dan role bekerja sampai selesai tanpa berhenti bertanya. Aturan 9 di instruksi Kiken
+dicabut (versi 3): ini cara kerja aplikasi, bukan larangan di instruksi role. Sesudahnya: audit semua yang
+membatasi gerak role (penjaga, penolakan, batas ulang) dan longgarkan yang tidak perlu.
+
 ---
 
 ### 0.16 Daftar lengkap: yang sudah dan yang belum (4 Desember 2026)

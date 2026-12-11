@@ -20,6 +20,8 @@ BLOCKED = (
 
 # Kunci di `BrowserRun.inputs`: anggota yang mengizinkan akses untuk putaran ini
 ACCESS_OK = "izin_akses"
+# Rencana kerja yang disusun sebelum masuk, ditampilkan bersama permintaan izin
+PLAN = "rencana"
 
 
 def needs_access(account: VaultAccount, run: BrowserRun) -> bool:
@@ -29,10 +31,13 @@ def needs_access(account: VaultAccount, run: BrowserRun) -> bool:
 
 def ask_access(run: BrowserRun, account: VaultAccount, task: Task) -> str:
     """Putaran menunggu izin akses; satu kali izin berlaku untuk seluruh putaran."""
+    plan = ((run.inputs or {}).get(PLAN) or "").strip()
     question = (
         f'Boleh saya akses {account.name} untuk mengerjakan tugas "{task.title}"? '
-        "Sesudah diizinkan, saya masuk sendiri dan menyimpan isian untuk tugas ini tanpa bertanya "
-        "lagi. Menghapus tetap saya tanyakan."
+        + (f"Rencana saya:\n{plan}\n" if plan else "")
+        + "Sesudah diizinkan, saya masuk sendiri dan menyimpan isian untuk tugas ini tanpa "
+        "bertanya lagi. Menghapus tetap saya tanyakan."
+        + (" Balas ya, atau tulis koreksi Anda." if plan else "")
     )
     run.status = "waiting_approval"
     run.pending = {"kind": "access", "question": question, "values": [], "choices": []}
