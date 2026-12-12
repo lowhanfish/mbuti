@@ -1542,6 +1542,41 @@ persetujuan berulang; "dinas luar sampai Jumat" lewat WhatsApp menyalakan setela
 laporan. **Pembayaran tidak pernah otomatis**; menghapus bawaannya bertanya dan hanya otomatis bila dinyalakan sendiri
 dengan sadar (memperbarui 0.21 butir 3; hari ini brankas otomatis masih ikut menghapus tanpa setelan terpisah).
 
+#### 0.23g Gagasan pembeda lanjutan (13 Desember 2026, masih diskusi kecuali disebut)
+
+Belum dicek apakah produk lain sudah punya.
+
+1. **Manajer juga mengurus manusia:** menagih bahan lewat WhatsApp, menerima kiriman, meneruskannya ke role AI.
+2. **Dari surat masuk sampai selesai:** baca, usulkan disposisi dan tenggat, kawal sampai balasan terkirim.
+3. **Kalender kewajiban kantor:** manajer memulai sendiri laporan berkala sebelum tenggat.
+4. **Laporan kinerja dari pekerjaan nyata** (tambahan, **tidak mengikat**, disetujui pengguna): sumbernya boleh catatan
+   dan bukti di MBUTI, spreadsheet di Google Drive atau alamat lain, pesan pengguna, atau gabungannya. Sumber yang
+   ditunjuk pengguna yang diikuti; bila bertentangan, bertanya.
+5. **Role bertambah pintar dari pengalaman** (keinginan pengguna): tiap role punya ingatan sendiri dari pekerjaan yang
+   sudah selesai, yang menambah skillnya, seperti manusia.
+
+**Usulan Claude untuk butir 5, belum ditegaskan:** belajar dari hasil yang disetujui dan dari koreksi, bukan dari yang
+ditolak; ingatan bisa dibaca, diubah, dan dihapus pemiliknya; cara kerja milik jabatan, selera dan data pribadi milik
+pemegangnya (0.23f); ingatan bukan izin dan tidak mengalahkan SOP. Dasarnya sudah ada di kerja aplikasi (catatan
+aplikasi, "Panduan n", jalan pintas tersimpan).
+
+#### 0.23h Penilaian hasil dan pesan suara WhatsApp (13 Desember 2026, final)
+
+**Penilaian hasil** (melengkapi 0.23g butir 5):
+
+1. Sesudah pekerjaan selesai, manajer bertanya apakah hasilnya bagus, cukup, atau jelek; dijawab dengan bahasa bebas.
+2. Bila jelek, manajer bertanya apanya yang kurang. Dijawab: dicatat sebagai pengalaman. Tidak dijawab: tidak
+   dicatat, tidak ditanyakan terus.
+3. Dipakai belum tentu bagus (mis. "jelek, tetapi karena buru-buru, pakai saja"): keputusan dan mutu dicatat terpisah.
+
+**Pesan suara:** voice note WhatsApp diubah menjadi teks lalu dipahami seperti pesan ketikan.
+
+**Catatan Claude:** pilihan model diserahkan pengguna: Gemini biasa gratis (bukan Live), bisa diganti Whisper di
+komputer sendiri, terutama untuk urusan dinas. Gateway tidak resmi (`whatsapp-gateway/index.mjs`) sekarang membuang
+pesan tanpa teks; Baileys diperkirakan bisa mengunduh suaranya, belum dicoba. Usulan, belum ditegaskan: manajer
+mengulang yang ditangkap sebelum menjalankan perintah baru atau persetujuan; suara tidak jelas diminta ulang; tidak
+perlu bertanya penilaian untuk tugas rutin yang sudah berkali-kali bagus.
+
 ### 0.24 Daftar kerja berikutnya (13 Desember 2026)
 
 **Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
@@ -1563,6 +1598,8 @@ dengan sadar (memperbarui 0.21 butir 3; hari ini brankas otomatis masih ikut men
 
 **Menyertai nomor 3 dan 4:** jabatan bersama, pembagian ke pemegang yang kosong, setelan saat sibuk atau pergi, pengganti, dan
 aturan otomatis (0.23f).
+
+**Sudah final, urutannya belum ditentukan:** manajer meminta penilaian hasil dan pesan suara WhatsApp (0.23h).
 
 **Perlu dibereskan atau dicek:**
 
