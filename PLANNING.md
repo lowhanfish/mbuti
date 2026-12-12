@@ -18,6 +18,8 @@ terbaru dan didahulukan bila bertentangan dengan label status di fase D dan E.**
 
 ---
 
+> **Apa yang belum atau akan dikerjakan:** baca bagian 0.24 (Daftar kerja berikutnya).
+
 ## 0. Arah dan strategi (disusun ulang 2 Desember 2026)
 
 Hasil diskusi panjang tentang apakah MBUTI diteruskan, setelah GPT menyarankan membatalkannya. Bagian ini
@@ -1222,6 +1224,22 @@ pembersihan folder otomatis, dan pengiriman hasil lewat WhatsApp.
    (`config.py`), dan `facts.describe()` melaporkan ada/tidaknya trek audio MP4 agar pemeriksa independen
    menolak video bisu bila audio diminta.
 
+#### 0.18c Alur studio multi-role, penerusan konteks rantai, transkrip audio, dan review visual video (8 Desember 2026)
+
+1. **Unit "Multimedia" (`MMD`, `scripts/setup_video_studio.py`):** 6 role berantai di Beevora Labs — `Ryan`
+   (Konseptor & Penulis Naskah) --review--> `Rifdah` (Penilai Naskah) --handoff--> `Yoshi` (Perencana Grafik
+   dinamis) --handoff--> `Faisal` (Perencana Animasi, Gerak & Cue SFX) --handoff--> `Baim` (Produser workspace)
+   --review--> `Pian` (Penilai Aksi & Visual QA).
+2. **Transkrip audio & review visual otomatis (`engine/audio.py`, `workspace/facts.py`, `workspace/step.py`,
+   `engine/execution.py`):**
+   - Lampiran audio ditranskrip otomatis dengan Whisper lokal menjadi segmen ber-cap waktu (di-cache di
+     `attachment.exif["transcript"]`) agar konseptor, reviewer naskah, dan pengarah gerak bekerja dari detik nyata.
+   - Berkas video `hasil/*.mp4` otomatis dibuatkan 1–2 lembar contact sheet WebP berlabel detik
+     (`facts.contact_sheets`) dan dilampirkan ke langkah `review` (`_attachment_ids` mendahulukan `source='hasil'`)
+     agar `Pian` dapat menilai visual tiap adegan secara langsung.
+   - `_prior_work_outputs()` meneruskan hasil langkah `work` selesai sebelumnya sepanjang rantai (`Ryan` → `Yoshi` →
+     `Faisal` → `Baim` → `Pian`), dan `step._instruction()` memisahkan materi rantai wajib dari catatan konsultasi.
+
 ### 0.19 Skill unggahan untuk organisasi dan role (diskusi 8 Desember 2026, final)
 
 Cara memakai aplikasi sekarang hanya terkumpul sebagai catatan dari jawaban pemilik (pendek, tumpang tindih, tidak
@@ -1357,6 +1375,169 @@ database putus sesaat, karena itu sebab login ulang berulang; (4) prompt: kolom 
 (mis. jumlah, satuan) diisi sendiri dengan nilai wajar dan disebut di jawaban; bertanya hanya bila salah tebak
 merugikan atau sudah bingung. Tetap: hapus dan bayar selalu ditahan, rahasia hanya untuk masuk, alamat yang dibuka
 harus tertulis atau terdaftar, skrip tidak menimpa nilai, klaim tersimpan perlu bukti, rem darurat 12 penolakan.
+
+### 0.23 Manajer sebagai satu pintu, dan izin tugas rutin (diskusi 13 Desember 2026)
+
+Keluhan pengguna: untuk memberi pekerjaan ia harus mencari sendiri role yang tepat lalu memberi tugas satu per satu,
+pengisian e-Kinerja terasa terlalu banyak bertanya, dan hasil (misalnya video) kadang kurang memuaskan.
+
+**Keadaan kode saat diperiksa:** relasi serahkan dan periksa serta tugas rutin sudah ada; WhatsApp bisa memilih **satu**
+role dari nama dan jabatannya. Belum ada yang menyusun beberapa role, urutan, dan jadwal dari satu permintaan.
+
+**Disampaikan pengguna:**
+
+1. Cukup bicara ke manajer; manajer yang mencari siapa yang bertugas, lalu pekerjaan berjalan sesuai SOP.
+2. Pintunya boleh dari web, WhatsApp, dan lainnya.
+3. Role tidak perlu bertanya soal masuk, menyimpan, dan sejenisnya bila perintahnya sudah jelas; bertanya hanya bila
+   memang tidak paham.
+
+**Usulan Claude, belum ditegaskan pengguna:**
+
+1. Manajer bukan role tambahan yang ikut mengerjakan: ia membagi, mengawal, dan melapor. Satu manajer untuk semua
+   pintu.
+2. Dari satu permintaan ia mengusulkan role (dipilih dari kemampuan dan SOP, bukan hanya jabatan), urutan, jadwal, dan
+   titik persetujuan. Yang belum jelas ditanyakan sekaligus.
+3. Disetujui sekali, lalu menjadi alur tetap (memakai relasi dan tugas rutin yang sudah ada); tidak disusun ulang tiap
+   hari. Diubah cukup dengan bicara.
+4. Tidak ada role yang sanggup: dikatakan terus terang, disertai usulan role atau SOP baru. Macet: dikabarkan di siapa
+   dan kenapa.
+5. Pengguna dipanggil hanya sebelum hasil keluar atau berdampak (unggah, kirim, kehadiran); pemeriksaan antar-role
+   jalan sendiri. Alur berisiko rendah yang terbukti beres boleh dilepas. Kehadiran dan SPJ tetap lewat pengguna.
+6. Keluhan atas hasil diteruskan ke role yang tepat, hanya bagian itu yang diperbaiki; yang merupakan selera tetap
+   disimpan sebagai standar kerja role dan pemeriksanya.
+7. Bahan uji pertama: konten harian dengan unit Multimedia (0.18c).
+
+**Izin (lanjutan 0.20 dan 0.21):**
+
+- Catatan 11 Desember: dua tugas e-Kinerja masing-masing bertanya sekali (izin akses beserta rencana). Yang tersisa:
+  izin diminta **lagi di setiap tugas** selama akun *tanya dulu*, sehingga tugas harian ditanya tiap hari; tugas dari
+  WhatsApp masih ditambah konfirmasi "ya".
+- **Usulan:** izin tetap diberikan sekali saat tugas rutin dibuat (oleh pemilik akun), berlaku untuk putaran
+  berikutnya; konfirmasi WhatsApp dan izin akses digabung. Ini mengubah 0.20 butir 3, jadi perlu keputusan pengguna.
+- **Perlu dibereskan:** bila brankas *mengubah data: otomatis*, tombol hapus juga ditekan tanpa bertanya
+  (`services/browser/live.py`), bertentangan dengan 0.21 butir 3.
+- **Perlu dicek:** pada kedua tugas itu tombol Simpan ditekan empat kali (dua tidak mengirim apa pun, dua tanpa pesan
+  dari aplikasi). Periksa di e-Kinerja apakah ada isian (UJI COBA) ganda.
+
+**Keputusan pengguna (13 Desember, sesudah membaca daftar; bila berbeda dengan usulan di atas atau bagian lama,
+yang ini berlaku):**
+
+1. **Manajer satu pintu harus ada.**
+2. **Izin cukup sekali**, sesudah itu tugas rutin dikerjakan seperti biasa; ditanya lagi bila ada perubahan data yang
+   harus diisi. Tugas rutin bisa dihentikan, diubah, atau dibatalkan dengan memerintah manajer, termasuk lewat
+   WhatsApp.
+3. **Konfirmasi atau otomatis adalah pilihan per role**, sifatnya opsional (mengganti pilihan per tugas di 0.20).
+4. **Unggah SOP sebagai skill harus ada, dan alur kerja menjadi skill manajer** (melengkapi 0.19). Manajer boleh
+   kreatif: bila ada hal di luar SOP, ia menghubungi pengguna dulu, menawarkan pilihan, dan menunggu persetujuan.
+   Dokumen seperti SOP dan format persuratan menjadi skill umum; tetap ada skill spesifik per role.
+5. **Tugas rutin dari penjadwal wajib diuji.**
+6. **Video dan rantai tim Multimedia belum memuaskan**, masih harus dibenahi.
+7. **Sambungan ke aplikasi lain (MCP/API) harus dikerjakan.**
+8. **WhatsApp resmi belakangan.**
+9. **Model gratis dulu** selama pengembangan.
+10. **Remotion ditambahkan sebagai skill.**
+
+**Catatan Claude:**
+
+- Menghapus tetap selalu ditanyakan (aturan 0.21 butir 3, tidak diubah pengguna); tombol hapus pada brankas otomatis
+  masih perlu dibereskan.
+- Skill umum (organisasi), skill alur (manajer), dan skill teknis (role) dibedakan; menurut 0.19 butir 2, skill role
+  menang atas skill organisasi.
+- Selama model gratis dipakai, hanya dokumen contoh atau yang disamarkan.
+- Remotion: menurut catatan 0.17 butir 5, instansi pemerintah tidak termasuk lisensi gratis. Menambah skill tidak
+  mengubah lisensinya; sebelum dipakai untuk pekerjaan instansi perlu izin tertulis atau lisensi.
+- MCP/API: urutan 5 Desember mensyaratkan uji OTP authenticator sungguhan dinyatakan tuntas lebih dulu. e-Kinerja
+  asli sudah diuji 10 Desember; pernyataan tuntas dari pengguna belum ada.
+
+**Status:** belum dikerjakan.
+
+#### 0.23b Pasang skill lewat manajer dan slot role (13 Desember 2026, final)
+
+Melengkapi 0.19 dan butir 4 keputusan di atas.
+
+1. Skill bisa ditambahkan dari berkas, zip, atau GitHub, termasuk dengan memerintah lewat WhatsApp ("tolong pasang
+   skill ini").
+2. Manajer membaca isinya dan mengusulkan role yang paling tepat. Skill besar tetap satu kesatuan (berkasnya tidak
+   dipecah), diberikan ke beberapa role, dan alur mencatat siapa mengerjakan bagian mana.
+3. Bila ada bagian yang tidak cocok dengan role mana pun, manajer **bertanya dulu** dengan satu rekomendasi beserta
+   alasannya: tambahkan ke role yang ada, buat role baru, atau lewati (akibatnya disebut; tidak ditawarkan bila bagian
+   itu wajib). Semua ditanyakan sekaligus. Berlaku juga untuk pekerjaan biasa, bukan hanya pasang skill.
+4. **Slot role mengikuti paket.** Bila masih ada slot kosong, manajer menawarkan role baru ("masih ada 1 slot").
+   Bila penuh, manajer merekomendasikan role yang ada yang paling relevan untuk ditambahi.
+5. Role baru tidak dibuat tanpa persetujuan dan harus punya penanggung jawab manusia.
+
+**Catatan Claude:** bedakan "tidak ada orangnya" dengan "tidak ada alatnya" (menambah role tidak menambah alat). Batas
+role per paket belum dibangun; selama belum ada, slot dianggap tidak terbatas. Pengaman 0.19 tetap berlaku (ditinjau
+dulu, skrip hanya di ruang kerja, skill bukan izin). Usulan Claude, belum ditegaskan: skill dicoba sekali pada contoh
+sebelum aktif; program baru disetujui pengelola.
+
+#### 0.23c Model manajer dan membedakan maksud (13 Desember 2026, final)
+
+1. Manajer harus membedakan **ngobrol, bertanya, memberi tugas, dan menjawab pertanyaan manajer**. Obrolan dan
+   pertanyaan tidak dijadikan tugas; yang belum jelas ditanyakan. Dibedakan oleh model, bukan daftar kata.
+2. Manajer memakai model yang paling cerdas yang tersedia dan **bisa diganti**. Sekarang Gemini gratis (3.5 atau
+   3.8); ke depan kemungkinan Claude.
+
+3. **Manajer mengorkestrasi modelnya sendiri.** Menyapa, ngobrol, dan bertanya hal ringan cukup model ringan (mis.
+   3.1); menganalisis, menerima tugas, dan mengerjakannya memakai model cerdas.
+
+**Usulan Claude untuk butir 3, belum ditegaskan:** model ringan membaca pesan lebih dulu; naik ke model cerdas bila
+tugas, menyangkut persetujuan atau tindakan berdampak, atau ia ragu. Model penuh: turun ke cadangan, tetapi
+persetujuan tidak ditebak.
+
+**Catatan Claude:** konfigurasi sekarang: `gemini-3.5-flash-lite` (seimbang) dan `gemini-3.8-flash` (teliti);
+3.8 pernah sering tidak tersedia (0.21), jadi perlu cadangan. Usulan, belum ditegaskan: tugas baru dirangkum sekali
+sebelum jalan (tugas rutin yang sudah disetujui tidak); uji sekitar 30 kalimat asli pengguna untuk memilih model.
+
+#### 0.23d Rangkuman diskusi 13 Desember 2026 yang lain (belum final kecuali disebut)
+
+1. **Pembeda dari Claude.** Paralel, jadwal, manajer, dan isi aplikasi mudah ditiru atau sudah ada di Claude. MBUTI
+   sendiri belum benar-benar paralel (antrean `execution` `--concurrency=1`), dan pembagian kerja ke tim yang sedang
+   kosong belum ada. Usulan tema (belum ditegaskan): **"jabatan tetap, orang boleh berganti, semua ada penanggung
+   jawabnya"**: pemilik jabatan dan persetujuan mengikat (sudah ada), serah terima jabatan, pejabat pengganti, naik ke
+   atasan bila lama tidak dijawab, lembar pertanggungjawaban per pekerjaan yang bisa dicetak.
+2. **Data yang perlu dicatat MBUTI:** pemilik, pengganti, dan riwayat pergantian jabatan; versi SOP per pekerjaan;
+   koreksi yang menjadi standar; peminta, sumber data, penyetuju, versi hasil, dan bukti.
+3. **Bahan dari kantor:** uraian jabatan dan SOP asli, contoh surat dan SPJ yang disamarkan, satu atau dua pejabat
+   yang mau mencoba.
+4. **Uji nyata pertama (usulan Claude):** alur surat dengan dua pejabat (susun, periksa, setujui).
+5. **Hasil kurang memuaskan:** keluhan diteruskan ke role yang tepat, hanya bagian itu diperbaiki, selera tetap
+   disimpan sebagai standar.
+6. **Pencarian 13 Desember (sumber sekunder, periksa ulang):** Claude sudah punya tugas terjadwal di cloud, agen
+   berjadwal dengan vault, dan alat tulis Microsoft 365; tidak ditemukan WhatsApp bawaan; Indonesia tidak ditemukan
+   di daftar wilayah datanya. Menurut vendor pihak ketiga, Meta melarang asisten AI serbaguna di WhatsApp Business
+   sejak 15 Januari 2026: baca ketentuan resminya sebelum mengandalkan jalur resmi.
+
+### 0.24 Daftar kerja berikutnya (13 Desember 2026)
+
+**Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
+0.16 bertanggal 4 Desember dan sudah sebagian usang. Keputusan di balik daftar ini ada di 0.23.
+
+**Akan dikerjakan, urutan usulan Claude (belum ditegaskan pengguna):**
+
+- [ ] 1. Uji tugas rutin yang dipicu penjadwal sungguhan (wajib, keputusan pengguna).
+- [ ] 2. Unggah SOP sebagai skill (0.19): skill alur untuk manajer, skill umum organisasi, skill spesifik role.
+      Termasuk pasang skill lewat WhatsApp dan penempatan oleh manajer (0.23b).
+- [ ] 3. Manajer satu pintu (0.23), dicoba dengan alur surat (susun, periksa, setujui): dari web dan WhatsApp,
+      termasuk menghentikan, mengubah, dan membatalkan tugas rutin; di luar SOP menawarkan pilihan dulu.
+      Manajer membedakan ngobrol, bertanya, dan tugas; model bisa diganti, dan dipilih menurut berat pekerjaan (0.23c).
+- [ ] 4. Izin cukup sekali untuk tugas rutin; pilihan konfirmasi atau otomatis per role.
+- [ ] 5. Video dan rantai tim Multimedia dibenahi; skill Remotion ditambahkan (lisensi: lihat 0.23).
+- [ ] 6. Sambungan ke aplikasi lain (MCP/API). Syarat: uji OTP authenticator dinyatakan tuntas oleh pengguna.
+
+**Menyusul bersama paket:** batas slot role per paket; manajer menawarkan slot kosong (0.23b).
+
+**Perlu dibereskan atau dicek:**
+
+- [ ] Brankas *mengubah data: otomatis* juga menekan tombol hapus tanpa bertanya.
+- [ ] Periksa isian (UJI COBA) ganda di e-Kinerja dari dua tugas 11 Desember.
+- [ ] Perubahan kode dan dokumen (termasuk rantai Multimedia) belum di-commit dan belum di-push.
+
+**Gagasan pembeda, masih diskusi:** "jabatan tetap, orang boleh berganti, semua ada penanggung jawabnya": lembar
+pertanggungjawaban per pekerjaan, pejabat pengganti, serah terima jabatan, naik ke atasan bila lama tidak dijawab.
+
+**Menunggu belakangan:** WhatsApp resmi (cek juga aturan Meta tentang asisten AI), model berbayar atau lokal (selama
+gratis hanya dokumen contoh atau disamarkan), pemasangan di server.
 
 ---
 
