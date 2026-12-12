@@ -1577,26 +1577,60 @@ pesan tanpa teks; Baileys diperkirakan bisa mengunduh suaranya, belum dicoba. Us
 mengulang yang ditangkap sebelum menjalankan perintah baru atau persetujuan; suara tidak jelas diminta ulang; tidak
 perlu bertanya penilaian untuk tugas rutin yang sudah berkali-kali bagus.
 
+#### 0.23i Tabel pembeda dan nilai jual (13 Desember 2026)
+
+Penilaian Claude, berdasarkan pencarian terbatas; "tidak ditemukan" atau "belum dicek" bukan bukti Claude tidak punya.
+
+| Pembeda | Di Claude | Kekuatan | Status |
+|---|---|---|---|
+| Jabatan punya pemilik, persetujuannya mengikat | Bawaan tidak ditemukan | Kuat | Sudah |
+| Persetujuan dan perintah lewat WhatsApp | Tidak bawaan, bisa pihak ketiga | Kuat | Sudah, tidak resmi |
+| Satu jabatan beberapa orang, pengganti, serah terima | Tidak ditemukan | Kuat | Belum (serah terima usulan) |
+| Manajer mengurus manusia juga | Belum dicek | Kuat | Belum (gagasan) |
+| Surat masuk, disposisi, sampai balasan terkirim | Belum dicek, dirakit | Kuat | Belum (gagasan) |
+| Pengalaman kerja melekat pada jabatan | Memori mengikuti pemakai atau proyek | Kuat | Sebagian bibit |
+| Lembar pertanggungjawaban per pekerjaan | Log audit di Enterprise | Kuat | Belum (gagasan) |
+| Alur SOP antarjabatan dipegang manajer | Skill ada, alur dirakit | Sedang sampai kuat | Belum (final) |
+| Alur antarperan: serahkan, periksa, naikkan | Dirakit sendiri | Sedang | Sudah |
+| Aturan otomatis dengan penanggung jawab | Pengaturan izin | Sedang | Belum (final) |
+| Kalender kewajiban, mulai sebelum tenggat | Tugas terjadwal | Sedang | Belum (gagasan) |
+| Kop, nomor surat, shift, cuti | Diatur sendiri | Sedang | Sebagian besar sudah |
+| Manajer satu pintu | Pembagian tugas ke agen ada | Lemah sampai sedang | Belum (final) |
+| Pasang skill, ditempatkan manajer | Pasang skill ada | Lemah sampai sedang | Belum (final) |
+| Penilaian hasil | Masukan bisa diberikan | Lemah sampai sedang | Belum (final) |
+| Voice note WhatsApp | Suara ada, bukan lewat WhatsApp | Lemah sampai sedang | Belum (final) |
+| Akun per role dengan catatan akses | Penyimpanan kredensial ada | Lemah sampai sedang | Sudah |
+| Laporan kinerja dari pekerjaan nyata | Disiapkan sendiri | Lemah sampai sedang | Belum (tidak mengikat) |
+| Batas biaya per tugas, rupiah | Batas pengeluaran ada | Lemah | Sudah |
+| Isi aplikasi, jadwal, paralel | Ada | Lemah | Sebagian sudah |
+
+**Nilai jual (pendapat Claude, belum diuji):** belum diketahui. Yang mungkin dijual bukan kemampuan AI, melainkan
+kantor yang tanggung jawabnya jelas. Sebelum membangun semua rencana demi SaaS: satu alur nyata dipakai orang kedua,
+lalu wawancara dan peragaan ke beberapa calon pemakai (bahan di `eksperimen/`), dengan batas gagal yang ditetapkan
+lebih dulu. Bila tidak ada bukti, MBUTI tetap alat kantor Diskominfo (0.3 butir 3). Posisi pelengkap, bukan pesaing
+platform besar (0.3 butir 14), tetap berlaku.
+
 ### 0.24 Daftar kerja berikutnya (13 Desember 2026)
 
 **Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
 0.16 bertanggal 4 Desember dan sudah sebagian usang. Keputusan di balik daftar ini ada di 0.23.
 
-**Akan dikerjakan, urutan usulan Claude (belum ditegaskan pengguna):**
+**Akan dikerjakan.** Keputusan pengguna (13 Desember): **mulai dari manajer**, karena ia gerbangnya. Urutan sesudahnya
+masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
 
-- [ ] 1. Uji tugas rutin yang dipicu penjadwal sungguhan (wajib, keputusan pengguna).
-- [ ] 2. Unggah SOP sebagai skill (0.19): skill alur untuk manajer, skill umum organisasi, skill spesifik role.
-      Termasuk pasang skill lewat WhatsApp dan penempatan oleh manajer (0.23b).
-- [ ] 3. Manajer satu pintu (0.23), dicoba dengan alur surat (susun, periksa, setujui): dari web dan WhatsApp,
-      termasuk menghentikan, mengubah, dan membatalkan tugas rutin; di luar SOP menawarkan pilihan dulu.
-      Manajer membedakan ngobrol, bertanya, dan tugas; model bisa diganti, dan dipilih menurut berat pekerjaan (0.23c).
-- [ ] 4. Izin cukup sekali untuk tugas rutin; pilihan konfirmasi atau otomatis per role.
+- [ ] 1. **Manajer satu pintu** (0.23, 0.23c): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
+      bisa diganti dan dipilih menurut berat pekerjaan; mengusulkan role, urutan, dan jadwal; disetujui sekali; bisa
+      menghentikan, mengubah, dan membatalkan tugas rutin; di luar SOP menawarkan pilihan dulu. Dicoba dengan alur
+      surat (susun, periksa, setujui), memakai role, relasi, dan dokumen yang sudah ada.
+- [ ] 2. Uji tugas rutin yang dipicu penjadwal sungguhan (wajib).
+- [ ] 3. Unggah SOP sebagai skill (0.19) dan pasang skill lewat manajer (0.23b).
+- [ ] 4. Izin cukup sekali; pilihan konfirmasi atau otomatis per role (0.23f).
 - [ ] 5. Video dan rantai tim Multimedia dibenahi; skill Remotion ditambahkan (lisensi: lihat 0.23).
 - [ ] 6. Sambungan ke aplikasi lain (MCP/API). Syarat: uji OTP authenticator dinyatakan tuntas oleh pengguna.
 
 **Menyusul bersama paket:** batas slot role per paket; manajer menawarkan slot kosong (0.23b).
 
-**Menyertai nomor 3 dan 4:** jabatan bersama, pembagian ke pemegang yang kosong, setelan saat sibuk atau pergi, pengganti, dan
+**Menyertai nomor 1 dan 4:** jabatan bersama, pembagian ke pemegang yang kosong, setelan saat sibuk atau pergi, pengganti, dan
 aturan otomatis (0.23f).
 
 **Sudah final, urutannya belum ditentukan:** manajer meminta penilaian hasil dan pesan suara WhatsApp (0.23h).
