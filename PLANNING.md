@@ -1508,6 +1508,19 @@ sebelum jalan (tugas rutin yang sudah disetujui tidak); uji sekitar 30 kalimat a
    di daftar wilayah datanya. Menurut vendor pihak ketiga, Meta melarang asisten AI serbaguna di WhatsApp Business
    sejak 15 Januari 2026: baca ketentuan resminya sebelum mengandalkan jalur resmi.
 
+#### 0.23e Engine bersama untuk MBUTI dan Toto-L (13 Desember 2026, final, **paling akhir**)
+
+**Syarat: tidak dikerjakan sebelum tahapan lain selesai dan semuanya berjalan normal.** Ini bagian penutup.
+
+1. Harapan: satu engine agent sendiri (mirip Hermes) dari gabungan yang dimiliki MBUTI dan Toto-L, dipakai keduanya.
+2. Isi engine: urusan model (pemanggilan, pemilihan, cadangan, biaya), RAG, pembacaan SOP dan alur kerja, serta
+   hal sejenis. MBUTI dan Toto-L menjadi aplikasi yang memakainya.
+
+**Usulan Claude, belum ditegaskan:** skill, alat, peramban, ruang kerja, dan pembedaan ngobrol atau tugas masuk
+engine; organisasi, hak akses, data, pemilik jabatan, tampilan, dan akun tetap di aplikasi. Engine boleh meminta
+persetujuan, tetapi aplikasi yang menentukan siapa boleh menyetujui. Bahasa Python (bukan Rust), dipisahkan bertahap
+dari kode yang ada, mulai dari model dan RAG. Kode Toto-L belum diperiksa untuk hal ini.
+
 ### 0.24 Daftar kerja berikutnya (13 Desember 2026)
 
 **Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
@@ -1537,6 +1550,8 @@ sebelum jalan (tugas rutin yang sudah disetujui tidak); uji sekitar 30 kalimat a
 
 **Gagasan pembeda, masih diskusi:** "jabatan tetap, orang boleh berganti, semua ada penanggung jawabnya": lembar
 pertanggungjawaban per pekerjaan, pejabat pengganti, serah terima jabatan, naik ke atasan bila lama tidak dijawab.
+
+**Paling akhir, hanya sesudah semua di atas beres dan berjalan normal:** engine bersama MBUTI dan Toto-L (0.23e).
 
 **Menunggu belakangan:** WhatsApp resmi (cek juga aturan Meta tentang asisten AI), model berbayar atau lokal (selama
 gratis hanya dokumen contoh atau disamarkan), pemasangan di server.
