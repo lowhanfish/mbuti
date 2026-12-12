@@ -1674,7 +1674,8 @@ masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
 
 **Persiapan sebelum membangun nomor 1 (disepakati 13 Desember):** akun uji `lowhanfish` di MBUTI dikosongkan lalu
 dipakai sebagai contoh. Akun utama pengguna tidak disentuh. Sebelum menghapus, tampilkan dulu isinya dan minta
-persetujuan.
+persetujuan. **Selesai 13 Desember:** unit, role, relasi, versi role, dokumen, dan permintaan alat akun itu dihapus permanen;
+akun, organisasi, catatan audit, dan catatan biaya dipertahankan. Cadangan: `~/mbuti-cadangan/mbuti-20261213-045447.tar.gz`.
 
 **Menyusul bersama paket:** batas slot role per paket; manajer menawarkan slot kosong (0.23b).
 
