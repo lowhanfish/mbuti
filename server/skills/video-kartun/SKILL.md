@@ -14,6 +14,43 @@ Pakai **bersama** `video-html` (perender, `cek.js`), `animasi-dasar` (prinsip ge
 
 ## Langkah kerja
 
+### Cara Cepat & Stabil (Disarankan): Rakit dari JSON (`rakit.js`)
+Untuk video panjang (>= 4 adegan) agar konsisten, bebas salah ketik API, kaya variasi tata letak, dan otomatis sinkron SFX:
+
+1. Transkrip narasi (bila ada audio):
+   `./tools/whisper-venv/bin/python skill/suara-subtitle/transkrip.py masukan/narasi.mp3 video/transkrip.json`
+2. Tulis `video/skrip.json` berisi seluruh adegan dari storyboard/shotlist:
+   ```json
+   {
+     "judul": "Judul Video",
+     "durasi": 86.99,
+     "bingkai": "papercut",
+     "watermark": { "src": "masukan/logo-beevoralabs.jpg", "posisi": "kanan-atas", "opasitas": 0.78 },
+     "audio": { "narasi": "masukan/narasi.mp3", "backsound": "ceria", "volume_backsound": 0.14 },
+     "adegan": [
+       {
+         "mulai": 0, "sampai": 8, "judul": "Hook Pembuka",
+         "palet": "mint", "layout": "hero-kanan",
+         "logo": ["facebook"], "aksi": "lambai",
+         "properti": [{ "jenis": "aplikasi", "judul": "IKLAN", "tombol": "KLIK" }, { "jenis": "grafik" }]
+       }
+     ],
+     "penutup": { "mulai": 81, "judul": "Ringkas & Cepat", "domain": "beevoralabs.com" }
+   }
+   ```
+   Palet: `mint | senja | biru | krem | ungu | hutan | koral | malam`.
+   Layout: `hero-kanan | hero-kiri | duo-kantor | sorotan-logo | perbandingan | panggung-tengah` (otomatis berganti tiap adegan).
+   Aksi `rig.js`: `lambai | bicara | tunjuk | jalan | lompat`.
+3. Rakit HTML & konfigurasi SFX otomatis:
+   `node skill/video-kartun/rakit.js video/skrip.json video/index.html video/audio-cfg.json`
+4. Campur audio (narasi + backsound + cue SFX tiap transisi & logo):
+   `python3 skill/suara-subtitle/audio.py video/audio-cfg.json`
+5. Render video & periksa visual:
+   `node skill/video-html/render.js video video/index.html hasil/final.mp4 video/audio-mix.m4a`
+   Lalu `node skill/video-html/cek.js hasil/final.mp4`, `node skill/video-html/render.js stills video/index.html stills 2 20 45 70 84`, dan `lihat` beberapa stills!
+
+### Cara Manual (Kustom Penuh)
+
 1. Salin contoh: `cp skill/video-kartun/contoh-panggung.html video/index.html`. Contoh itu sudah
    memuat `rig.js`, `properti.js`, `peralihan.js`, dua panggung berlatar & berproperti, tiga tokoh,
    dan `Peralihan.rangkai`. Langsung ubah isinya sesuai tugas.

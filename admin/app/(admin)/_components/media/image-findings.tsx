@@ -156,48 +156,92 @@ export function ImageFindings({
   );
 }
 
-/** Deretan gambar kecil lampiran. */
+const isVideo = (a: TaskAttachment) =>
+  a.mime_type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(a.file_name);
+
+const isAudio = (a: TaskAttachment) =>
+  a.mime_type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg)$/i.test(a.file_name);
+
+const formatBytes = (bytes: number) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Deretan gambar kecil lampiran, plus pemutar langsung untuk berkas video dan audio. */
 export function AttachmentStrip({ attachments, onRemove }: { attachments: TaskAttachment[]; onRemove?: (id: string) => void }) {
   const apiBase = useUrlStore((state) => state.URL.APP);
   if (!attachments.length) return null;
+  const mediaItems = !onRemove ? attachments.filter((a) => (isVideo(a) || isAudio(a)) && a.download) : [];
+  const tileItems = !onRemove ? attachments.filter((a) => !((isVideo(a) || isAudio(a)) && a.download)) : attachments;
+
   return (
-    <ul className="flex flex-wrap gap-2">
-      {attachments.map((a) => (
-        <li key={a.id} className="relative w-24 rounded-xl border border-line bg-surface overflow-hidden">
-          {a.pages.length === 0 ? (
-            <a
-              href={mediaSrc(a.download ?? "", apiBase)}
-              download={a.file_name}
-              className="w-24 h-24 flex flex-col items-center justify-center gap-1 bg-sky-500/15 text-sky-700"
-              title={`Unduh ${a.file_name}`}
-            >
-              <span className="text-xs font-extrabold">{(a.file_name.split(".").pop() ?? "BERKAS").toUpperCase()}</span>
-              <span className="text-[10px]">Unduh · {Math.max(1, Math.round(a.size_bytes / 1024))} KB</span>
-            </a>
-          ) : a.table ? (
-            <div className="w-24 h-24 flex flex-col items-center justify-center gap-1 bg-emerald-500/15 text-emerald-700" title={a.table.map((t) => `${t.name}: ${t.columns.join(", ")}`).join(" · ")}>
-              <span className="text-xs font-extrabold">{a.file_name.toLowerCase().endsWith(".csv") ? "CSV" : "XLSX"}</span>
-              <span className="text-[10px]">{a.table.reduce((s, t) => s + t.row_count, 0)} baris</span>
+    <div className="space-y-3">
+      {mediaItems.map((a) => {
+        const src = mediaSrc(a.download ?? "", apiBase);
+        return (
+          <div key={a.id} className="rounded-xl border border-line bg-surface overflow-hidden">
+            {isVideo(a) ? (
+              <video controls playsInline preload="metadata" src={src} className="w-full max-h-[460px] bg-black object-contain" />
+            ) : (
+              <div className="p-2.5 pb-1">
+                <audio controls preload="metadata" src={src} className="w-full h-9" />
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-line/70 text-xs">
+              <span className="text-ink font-medium truncate" title={a.file_name}>
+                {a.file_name} <span className="text-faint font-normal">· {formatBytes(a.size_bytes)}</span>
+              </span>
+              <a
+                href={src}
+                download={a.file_name}
+                className="shrink-0 font-semibold text-accent hover:underline"
+              >
+                Unduh
+              </a>
             </div>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- gambar lampiran dari API berizin atau data URL
-            <img src={mediaSrc(a.pages[0], apiBase)} alt={a.file_name} className="w-24 h-24 object-cover bg-white" />
-          )}
-          <p className="px-1.5 py-1 text-[10px] text-muted truncate" title={a.file_name}>
-            {a.mime_type === "application/pdf" ? `PDF · ${a.page_count} hlm.` : a.file_name}
-          </p>
-          {onRemove && (
-            <button
-              type="button"
-              aria-label={`Hapus lampiran ${a.file_name}`}
-              onClick={() => onRemove(a.id)}
-              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-night/70 text-white text-xs flex items-center justify-center cursor-pointer"
-            >
-              ×
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
+          </div>
+        );
+      })}
+      {tileItems.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {tileItems.map((a) => (
+            <li key={a.id} className="relative w-24 rounded-xl border border-line bg-surface overflow-hidden">
+              {a.pages.length === 0 || isVideo(a) || isAudio(a) ? (
+                <a
+                  href={mediaSrc(a.download ?? "", apiBase)}
+                  download={a.file_name}
+                  className="w-24 h-24 flex flex-col items-center justify-center gap-1 bg-sky-500/15 text-sky-700"
+                  title={`Unduh ${a.file_name}`}
+                >
+                  <span className="text-xs font-extrabold">{(a.file_name.split(".").pop() ?? "BERKAS").toUpperCase()}</span>
+                  <span className="text-[10px]">Unduh · {Math.max(1, Math.round(a.size_bytes / 1024))} KB</span>
+                </a>
+              ) : a.table ? (
+                <div className="w-24 h-24 flex flex-col items-center justify-center gap-1 bg-emerald-500/15 text-emerald-700" title={a.table.map((t) => `${t.name}: ${t.columns.join(", ")}`).join(" · ")}>
+                  <span className="text-xs font-extrabold">{a.file_name.toLowerCase().endsWith(".csv") ? "CSV" : "XLSX"}</span>
+                  <span className="text-[10px]">{a.table.reduce((s, t) => s + t.row_count, 0)} baris</span>
+                </div>
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element -- gambar lampiran dari API berizin atau data URL
+                <img src={mediaSrc(a.pages[0], apiBase)} alt={a.file_name} className="w-24 h-24 object-cover bg-white" />
+              )}
+              <p className="px-1.5 py-1 text-[10px] text-muted truncate" title={a.file_name}>
+                {a.mime_type === "application/pdf" ? `PDF · ${a.page_count} hlm.` : a.file_name}
+              </p>
+              {onRemove && (
+                <button
+                  type="button"
+                  aria-label={`Hapus lampiran ${a.file_name}`}
+                  onClick={() => onRemove(a.id)}
+                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-night/70 text-white text-xs flex items-center justify-center cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

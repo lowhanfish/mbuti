@@ -293,7 +293,5 @@ async def step_excel(
     tables = excel.tables_from_text(step.output or "")
     if not tables:
         raise NotFoundException("Hasil ini tidak memuat tabel.")
-    name = " ".join(
-        "".join(c if c.isalnum() or c in " -_" else " " for c in task.title).split()
-    )
+    name = " ".join("".join(c if c.isalnum() or c in " -_" else " " for c in task.title).split())
     return excel.workbook(task.title, tables), MEDIA["xlsx"], f"{name or 'hasil'}.xlsx"

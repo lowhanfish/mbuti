@@ -24,8 +24,8 @@ function Values({ title, values }: { title: string; values: NamedValue[] }) {
     <div className="space-y-1.5">
       <p className="text-[11px] font-semibold text-muted">{title}</p>
       <dl className="rounded-2xl border border-line bg-canvas divide-y divide-line/70">
-        {values.map((v) => (
-          <div key={v.label} className="px-3 py-2">
+        {values.map((v, i) => (
+          <div key={`${i}-${v.label}`} className="px-3 py-2">
             <dt className="text-[11px] text-faint">{v.label}</dt>
             <dd className="text-sm text-ink whitespace-pre-line break-words">{v.value}</dd>
           </div>

@@ -63,7 +63,16 @@ async def attachment_file(
     attachment, path = await attachments.original_file(
         session, member.organization_id, attachment_id
     )
-    return FileResponse(path, media_type=attachment.mime_type, filename=attachment.file_name)
+    return FileResponse(
+        path,
+        media_type=attachment.mime_type,
+        filename=attachment.file_name,
+        # Hanya video dan audio yang diputar di halaman; HTML atau SVG hasil role tidak boleh
+        # dibuka sebagai halaman dari alamat API
+        content_disposition_type=(
+            "inline" if attachment.mime_type.startswith(("video/", "audio/")) else "attachment"
+        ),
+    )
 
 
 @router.get("/lampiran/{attachment_id}/pages/{page_no}", response_class=Response)

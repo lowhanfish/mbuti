@@ -290,6 +290,10 @@ const Properti = (() => {
       };
     }
 
+    if (jenis === 'watermark') {
+      return watermark(induk, opsi.src || opsi.gambar || '', opsi);
+    }
+
     // default: 'lencana'
     const svg = wrap(340, 110);
     const g = el('g', { transform: 'translate(170,55)' }, svg);
@@ -382,7 +386,7 @@ const Properti = (() => {
       (c.bulat ? `border-radius:${c.ukuran / 2}px;border:3px solid rgba(255,255,255,0.6);` : 'border-radius:18px;') +
       'box-shadow:0 8px 18px rgba(0,0,0,0.22)';
     induk.appendChild(img);
-    return { el: img };
+    return { el: img, gerak() {} };
   }
 
   function bingkai(induk, jenis = 'papercut', opsi = {}) {

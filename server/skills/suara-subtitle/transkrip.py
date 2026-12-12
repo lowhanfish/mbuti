@@ -33,7 +33,21 @@ def _find_ffmpeg(root: Path) -> str:
 def _to_wav16k(ffmpeg: str, src: Path, dst: Path) -> float:
     dst.parent.mkdir(parents=True, exist_ok=True)
     proc = subprocess.run(
-        [ffmpeg, "-y", "-i", str(src), "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(dst)],
+        [
+            ffmpeg,
+            "-nostdin",
+            "-y",
+            "-i",
+            str(src),
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-c:a",
+            "pcm_s16le",
+            str(dst),
+        ],
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         check=False,

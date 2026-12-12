@@ -28,7 +28,7 @@ from app.models.tugas.task import OPEN_STATUSES
 from app.services import budget
 from app.services.checks.lampiran import TITLE as PRECHECK_TITLE
 from app.services.checks.lampiran import attachment_precheck
-from app.services.engine import app_work, compose, flow, routing
+from app.services.engine import app_work, audio, compose, flow, routing
 from app.services.engine.images import (
     attachment_images,
     attachment_page_total,
@@ -311,13 +311,66 @@ async def _attachment_ids(session: AsyncSession, task: Task, step: TaskStep) -> 
         relation = await session.get(AgentRelation, step.via_relation_id)
         if relation is None or relation.payload_spec != "result_context":
             return []
-    return list(
+    rows = list(
         await session.scalars(
-            select(TaskAttachment.id)
+            select(TaskAttachment)
             .where(TaskAttachment.task_id == task.id)
             .order_by(TaskAttachment.created_at)
         )
     )
+    if step.kind == "review":
+        hasil_sorted = sorted(
+            (r for r in rows if r.source == "hasil"),
+            key=lambda r: r.created_at,
+            reverse=True,
+        )
+        hasil: list[TaskAttachment] = []
+        seen_names: set[str] = set()
+        for r in hasil_sorted:
+            if r.file_name in seen_names:
+                continue
+            seen_names.add(r.file_name)
+            hasil.append(r)
+        lain = [r for r in rows if r.source != "hasil"]
+        return [r.id for r in (*hasil, *lain)]
+    return [r.id for r in rows]
+
+
+async def _prior_work_outputs(
+    session: AsyncSession, step: TaskStep, skip_ids: set[uuid.UUID]
+) -> list[tuple[str, str]]:
+    """Kumpulkan hasil kerja tahap sebelumnya pada rantai tugas (output terbaru per role)."""
+    rows = list(
+        await session.scalars(
+            select(TaskStep)
+            .where(
+                TaskStep.task_id == step.task_id,
+                TaskStep.kind == "work",
+                TaskStep.status == "done",
+                TaskStep.output != "",
+                TaskStep.seq < step.seq,
+            )
+            .order_by(TaskStep.seq.asc())
+        )
+    )
+    latest_by_agent: dict[uuid.UUID, TaskStep] = {}
+    order: list[uuid.UUID] = []
+    for row in rows:
+        if row.agent_id == step.agent_id or row.id in skip_ids:
+            continue
+        if row.agent_id not in latest_by_agent:
+            order.append(row.agent_id)
+        latest_by_agent[row.agent_id] = row
+    if not order:
+        return []
+    agents = {a.id: a for a in await session.scalars(select(Agent).where(Agent.id.in_(order)))}
+    collected: list[tuple[str, str]] = []
+    for agent_id in order:
+        item = latest_by_agent[agent_id]
+        agent = agents.get(agent_id)
+        who = f"{agent.name} — {agent.title}" if agent else "role sebelumnya"
+        collected.append((f"Hasil tahap sebelumnya ({who})", item.output[:8000]))
+    return collected
 
 
 async def _materials(session: AsyncSession, step: TaskStep) -> list[tuple[str, str]]:
@@ -341,6 +394,8 @@ async def _materials(session: AsyncSession, step: TaskStep) -> list[tuple[str, s
             materials.append(("Rujukan yang dipakai pembuat", "\n".join(lines)))
 
     if step.kind == "review" and parent is not None:
+        if payload == "result_context":
+            materials.extend(await _prior_work_outputs(session, step, {parent.id}))
         maker = await session.get(Agent, parent.agent_id)
         materials.append((f"Hasil {maker.name} yang diperiksa", parent.output))
         if maker.acceptance_criteria:
@@ -401,11 +456,16 @@ async def _materials(session: AsyncSession, step: TaskStep) -> list[tuple[str, s
             .order_by(TaskStep.seq.desc())
             .limit(1)
         )
+        if payload == "result_context":
+            skip = {p.id for p in (parent, previous) if p is not None}
+            materials.extend(await _prior_work_outputs(session, step, skip))
         if previous is not None:
             materials.append(("Hasil Anda sebelumnya yang harus diperbaiki", previous.output))
         if parent is not None and parent.kind == "review":
             materials.append(("Catatan pemeriksaan", parent.output))
     elif parent is not None and parent.output:
+        if payload == "result_context" and step.kind == "work":
+            materials.extend(await _prior_work_outputs(session, step, {parent.id}))
         source = await flow.agent_name(session, parent.agent_id)
         materials.append((f"Hasil dari {source}", parent.output))
         if payload == "references":
@@ -691,7 +751,7 @@ async def _work(sessions: Sessions, task: Task, step: TaskStep, providers: Provi
             if current.kind == "review" and current.parent_step_id:
                 parent = await session.get(TaskStep, current.parent_step_id)
                 maker_mode = (parent and parent.compose_mode) or compose.DATA
-            if current.kind == "work":
+            if current.kind in ("work", "review"):
                 ids = await _attachment_ids(session, task, current)
                 images = await attachment_images(session, task.organization_id, ids)
                 total_pages = await attachment_page_total(session, task.organization_id, ids)
@@ -707,6 +767,10 @@ async def _work(sessions: Sessions, task: Task, step: TaskStep, providers: Provi
                             "tidak dilampirkan; sebutkan bahwa bagian itu tidak bisa diperiksa.",
                         ),
                     ]
+                audio_notes = await audio.transcript_materials(session, task.organization_id, ids)
+                if audio_notes:
+                    materials = [*materials, *audio_notes]
+            if current.kind == "work":
                 tables = await sheets.data_tables(session, task.organization_id, ids)
                 if settings.PRECHECK_NUMBERS:
                     checked = await attachment_precheck(session, task.organization_id, ids)

@@ -40,7 +40,7 @@ def workbook(title: str, tables: list[list[list[str]]]) -> bytes:
     book = Workbook()
     book.remove(book.active)
     for number, rows in enumerate(tables, start=1):
-        name = (title if len(tables) == 1 else f"{title} {number}")
+        name = title if len(tables) == 1 else f"{title} {number}"
         name = re.sub(r"[\[\]:*?/\\]", " ", name).strip()[:MAX_SHEET_NAME] or f"Tabel {number}"
         sheet = book.create_sheet(name)
         for row in rows:

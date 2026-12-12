@@ -9,6 +9,7 @@ perintah ditolak, bukan dijalankan tanpa pembatas. Variabel lingkungan worker ti
 import asyncio
 import contextlib
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -97,6 +98,23 @@ def _argv(root: Path, command: str) -> list[str]:
             "/bin/bash", "-c", command,
         ]  # fmt: skip
     raise SandboxUnavailable(NO_SANDBOX)
+
+
+def run_program(root: Path, argv: list[str], timeout: int) -> subprocess.CompletedProcess:
+    """
+    Satu program di dalam pembatas, keluarannya mentah (bytes). Untuk program yang dipanggil
+    server tetapi berkasnya bisa ditulis role (mis. ffmpeg atau skrip di folder kerja).
+    """
+    return subprocess.run(
+        _argv(root, shlex.join(argv)),
+        cwd=root,
+        env=_environment(root),
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=timeout,
+        start_new_session=True,
+        check=False,
+    )
 
 
 def _kill_all(pid: int) -> None:

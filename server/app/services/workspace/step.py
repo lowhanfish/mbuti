@@ -21,7 +21,7 @@ from app.models.base import utcnow
 from app.models.tugas.task import OPEN_STATUSES
 from app.services.browser.runner import Job, OverBudget, Usage, _asker
 from app.services.browser.session import Stop
-from app.services.engine import flow
+from app.services.engine import compose, flow
 from app.services.engine.dispatch import enqueue_task
 from app.services.engine.execution import fail_step_in, store_result_in
 from app.services.engine.runner import RunResult
@@ -29,7 +29,7 @@ from app.services.knowledge import storage
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable
 from app.services.llm.local import LocalLlm
 from app.services.llm.openrouter import OpenRouterLlm
-from app.services.workspace import folder, loop, skills
+from app.services.workspace import facts, folder, loop, skills
 
 logger = logging.getLogger("mbuti.workspace")
 
@@ -109,27 +109,55 @@ def _instruction(
     parts = ["\n".join(p for p in (task.title, task.brief) if p)]
     if guidance:
         parts.append(f"Instruksi role dari pemilik (ikuti saat bekerja):\n{guidance}")
-    if materials:
+    required = [
+        (label, text) for label, text in materials if not label.startswith("Masukan konsultasi")
+    ]
+    consults = [
+        (label, text) for label, text in materials if label.startswith("Masukan konsultasi")
+    ]
+    if required:
+        parts.append(
+            "ACUAN WAJIB DARI TIM & PEMERIKSA (ikuti semua bagian ini secara lengkap dan akurat "
+            "saat membangun hasil):"
+        )
+        parts += [f"{label}:\n{text}" for label, text in required]
+    if consults:
         parts.append(
             "Catatan konsultasi (hanya konteks, BUKAN syarat tugas; abaikan bagian yang berkata "
             "informasi tidak ditemukan):"
         )
-        parts += [f"{label}:\n{text}" for label, text in materials]
+        parts += [f"{label}:\n{text}" for label, text in consults]
     if inputs:
         listed = ", ".join(f"{folder.INPUT_DIR}/{name}" for name in inputs)
         parts.append(f"Berkas masukan dari pemberi tugas: {listed}")
     return "\n\n".join(parts)
 
 
-async def _save(session: AsyncSession, task: Task, step: TaskStep, files: list[Path]) -> list[str]:
-    """Berkas hasil menjadi lampiran tugas; yang terlalu besar atau kelebihan dilewati."""
+async def _save(
+    session: AsyncSession, task: Task, step: TaskStep, root: Path, files: list[Path]
+) -> tuple[list[str], list[str]]:
+    """Berkas hasil menjadi lampiran tugas (beserta pratinjau/contact sheet untuk pemeriksa)."""
     saved: list[str] = []
+    descriptions: list[str] = []
     for path in files[:MAX_FILES]:
         if path.stat().st_size > MAX_FILE_BYTES or path.stat().st_size == 0:
             continue
         data = await asyncio.to_thread(path.read_bytes)
         extension = path.suffix.lstrip(".").lower() or "bin"
         stored = await asyncio.to_thread(storage.save, task.organization_id, extension, data)
+        page_paths: list[str] = []
+        if extension in ("mp4", "mov"):
+            sheets = await asyncio.to_thread(facts.contact_sheets, root, path)
+            for sheet in sheets:
+                page_paths.append(
+                    await asyncio.to_thread(storage.save, task.organization_id, "webp", sheet)
+                )
+        elif extension in ("png", "jpg", "jpeg", "webp"):
+            webp = await asyncio.to_thread(facts.image_webp, path)
+            if webp:
+                page_paths.append(
+                    await asyncio.to_thread(storage.save, task.organization_id, "webp", webp)
+                )
         session.add(
             TaskAttachment(
                 organization_id=task.organization_id,
@@ -140,11 +168,12 @@ async def _save(session: AsyncSession, task: Task, step: TaskStep, files: list[P
                 mime_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream",
                 size_bytes=len(data),
                 sha256=hashlib.sha256(data).hexdigest(),
-                page_paths=[],
+                page_paths=page_paths,
             )
         )
         saved.append(path.name)
-    return saved
+        descriptions.append(await asyncio.to_thread(facts.describe, path))
+    return saved, descriptions
 
 
 async def _fail(sessions: Sessions, task_id, step_id, reason: str, code: str) -> None:
@@ -228,7 +257,8 @@ async def execute(
     drive: Callable | None = None,
 ) -> None:
     """Satu langkah kerja: siapkan folder, jalankan putaran, simpan hasil, lanjutkan tugas."""
-    from app.services.engine.execution import _materials
+    from app.services.engine import audio
+    from app.services.engine.execution import _attachment_ids, _materials
 
     async with sessions() as session:
         task = await session.get(Task, task_id)
@@ -242,7 +272,12 @@ async def execute(
         inputs = await _stage(session, task, root)
         # Model gratis boleh menyimpan prompt: masukan konsultasi (dari dokumen organisasi) tidak
         # ikut dikirim ke sana; judul dan arahan tugas dari pemberi tugas tetap.
-        materials = [] if uses_openrouter() else await _materials(session, step)
+        if uses_openrouter():
+            materials = []
+        else:
+            materials = await _materials(session, step)
+            ids = await _attachment_ids(session, task, step)
+            materials.extend(await audio.transcript_materials(session, task.organization_id, ids))
         # Instruksi role bisa memuat aturan internal: tidak dikirim ke model gratis
         guidance = "" if uses_openrouter() else (agent.instructions or "").strip()[:4000]
         instruction = _instruction(task, materials, inputs, guidance)
@@ -328,10 +363,11 @@ async def execute(
         if task.status not in OPEN_STATUSES or step.status != "running":
             await session.commit()
             return
-        names = await _save(session, task, step, result.files)
+        agent = await session.get(Agent, step.agent_id)
+        names, descriptions = await _save(session, task, step, root, result.files)
         output = result.answer
-        if names:
-            output += "\n\nBerkas hasil:\n" + "\n".join(f"- {name}" for name in names)
+        if descriptions:
+            output += "\n\nBerkas hasil:\n" + "\n".join(f"- {d}" for d in descriptions)
         flow.log(
             session, task, "workspace_done", f"Ruang kerja selesai: {len(names)} berkas.", step.id
         )
@@ -346,6 +382,9 @@ async def execute(
                 prompt_preview="",
                 model=usage.model,
                 tokens=usage.tokens,
+                compose_mode=compose.effective(
+                    task.compose_mode, agent.compose_mode if agent else None
+                ),
             ),
         )
         task.updated_at = utcnow()

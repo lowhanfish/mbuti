@@ -1531,7 +1531,9 @@ sebelum jalan (tugas rutin yang sudah disetujui tidak); uji sekitar 30 kalimat a
 
 - [ ] Brankas *mengubah data: otomatis* juga menekan tombol hapus tanpa bertanya.
 - [ ] Periksa isian (UJI COBA) ganda di e-Kinerja dari dua tugas 11 Desember.
-- [ ] Perubahan kode dan dokumen (termasuk rantai Multimedia) belum di-commit dan belum di-push.
+- [x] Rantai Multimedia di-commit dan di-push (13 Desember). Sebelum itu ditutup: program dari ruang kerja
+      (transkrip, ffmpeg) dijalankan di luar pembatas, transkrip bisa memakai ruang kerja organisasi lain, dan lampiran
+      apa pun (termasuk HTML) dibuka di peramban. Video dan suara saja yang kini diputar langsung.
 
 **Gagasan pembeda, masih diskusi:** "jabatan tetap, orang boleh berganti, semua ada penanggung jawabnya": lembar
 pertanggungjawaban per pekerjaan, pejabat pengganti, serah terima jabatan, naik ke atasan bila lama tidak dijawab.

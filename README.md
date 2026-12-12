@@ -8,13 +8,13 @@ Rencana lengkap: [PLANNING.md](PLANNING.md). Kontrak API (disetujui): [admin/API
 
 ## Struktur
 
-| Folder | Isi | Status |
-|---|---|---|
-| [`admin/`](admin/) | Frontend Next.js | Tahap A0–A8 selesai: kerangka, login, organisasi, unit, pengguna, role, pengetahuan, peta relasi, tugas, persetujuan, kantor 3D, dashboard, pengaturan model AI dan batas biaya. Tersambung ke backend (B6) |
-| [`deploy/`](deploy/) | Berkas pemasangan di server | `systemd`, Nginx, dan panduan; belum diuji di server |
-| [`whatsapp-gateway/`](whatsapp-gateway/) | Layanan kecil WhatsApp tidak resmi (Baileys) | Kode ada; belum diuji dengan akun WhatsApp sungguhan (butuh pindai QR) |
-| [`eksperimen/`](eksperimen/) | Eksperimen SPJ sintetis (bahan, kunci, penilai, hasil) | Hasil di PLANNING bagian 0.13 |
-| [`server/`](server/) | Backend FastAPI (venv + uvicorn) | Tahap B0–B5 selesai: auth, organisasi, role, peta relasi, pengetahuan, pengaturan model dan biaya, uji coba role, tugas lintas role, persetujuan, kantor, dashboard, jejak audit, batas laju, dan cadangan |
+| Folder                                   | Isi                                                    | Status                                                                                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`admin/`](admin/)                       | Frontend Next.js                                       | Tahap A0–A8 selesai: kerangka, login, organisasi, unit, pengguna, role, pengetahuan, peta relasi, tugas, persetujuan, kantor 3D, dashboard, pengaturan model AI dan batas biaya. Tersambung ke backend (B6) |
+| [`deploy/`](deploy/)                     | Berkas pemasangan di server                            | `systemd`, Nginx, dan panduan; belum diuji di server                                                                                                                                                        |
+| [`whatsapp-gateway/`](whatsapp-gateway/) | Layanan kecil WhatsApp tidak resmi (Baileys)           | Kode ada; belum diuji dengan akun WhatsApp sungguhan (butuh pindai QR)                                                                                                                                      |
+| [`eksperimen/`](eksperimen/)             | Eksperimen SPJ sintetis (bahan, kunci, penilai, hasil) | Hasil di PLANNING bagian 0.13                                                                                                                                                                               |
+| [`server/`](server/)                     | Backend FastAPI (venv + uvicorn)                       | Tahap B0–B5 selesai: auth, organisasi, role, peta relasi, pengetahuan, pengaturan model dan biaya, uji coba role, tugas lintas role, persetujuan, kantor, dashboard, jejak audit, batas laju, dan cadangan  |
 
 ## Menjalankan semuanya sekaligus
 
@@ -22,7 +22,7 @@ Setelah persiapan sekali di bawah selesai (venv dan `.env` backend, database, ak
 frontend), satu perintah dari folder proyek menyalakan API, tiga worker, penjadwal, dan frontend:
 
 ```bash
-./jalankan.sh
+./jalankan.sh --wa
 ```
 
 - Redis dinyalakan lewat Homebrew bila belum menyala (`brew services start redis`), dan dibiarkan menyala saat selesai.
