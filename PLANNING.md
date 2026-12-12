@@ -1521,6 +1521,27 @@ engine; organisasi, hak akses, data, pemilik jabatan, tampilan, dan akun tetap d
 persetujuan, tetapi aplikasi yang menentukan siapa boleh menyetujui. Bahasa Python (bukan Rust), dipisahkan bertahap
 dari kode yang ada, mulai dari model dan RAG. Kode Toto-L belum diperiksa untuk hal ini.
 
+#### 0.23f Jabatan bersama, pilihan saat sibuk atau pergi, dan aturan otomatis (13 Desember 2026, final)
+
+**Jabatan dan pemegangnya.** Satu jabatan (mis. Programmer) bisa dipegang lebih dari satu orang (Budi, Rika). SOP dan
+skill jabatan dipakai bersama; tiap orang punya role, akun, antrean, dan tanggung jawab sendiri, sehingga "satu role,
+satu penanggung jawab" (0.3 butir 5) tetap berlaku.
+
+1. Bila satu pemegang sibuk (pekerja AI-nya sedang mengerjakan, atau orangnya tidak menjawab atau pergi), manajer
+   boleh memberikan tugas ke rekan sejabatan. Ada pilihan yang bisa disetel: langsung lalu memberi tahu, tanya dulu,
+   atau tunggu.
+2. Ada pilihan untuk pemilik yang tidak menjawab atau pergi: selalu tunggu, kerjakan otomatis sebagian, atau serahkan
+   persetujuan ke pengganti yang ditunjuk. Rekan sejabatan tidak otomatis berhak menyetujui.
+3. **Risiko tinggi atau rendah ditentukan lewat setelan awal yang bisa diubah, tidak kaku.** Yang berisiko tinggi pun
+   boleh otomatis bila aturannya sudah jelas.
+
+**Usulan Claude yang ikut dalam paket:** lanjutan pekerjaan tetap ke pemegang yang sama; nama yang disebut pengguna
+dipakai; akun pribadi tidak dialihkan; aturan otomatis mencatat pembuat dan waktunya, tiap tindakan menyebut aturan
+yang dipakai, bisa dicabut (juga lewat WhatsApp), ragu berarti bertanya; manajer boleh mengusulkan aturan dari
+persetujuan berulang; "dinas luar sampai Jumat" lewat WhatsApp menyalakan setelan pergi dan sepulangnya ada satu
+laporan. **Pembayaran tidak pernah otomatis**; menghapus bawaannya bertanya dan hanya otomatis bila dinyalakan sendiri
+dengan sadar (memperbarui 0.21 butir 3; hari ini brankas otomatis masih ikut menghapus tanpa setelan terpisah).
+
 ### 0.24 Daftar kerja berikutnya (13 Desember 2026)
 
 **Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
@@ -1539,6 +1560,9 @@ dari kode yang ada, mulai dari model dan RAG. Kode Toto-L belum diperiksa untuk 
 - [ ] 6. Sambungan ke aplikasi lain (MCP/API). Syarat: uji OTP authenticator dinyatakan tuntas oleh pengguna.
 
 **Menyusul bersama paket:** batas slot role per paket; manajer menawarkan slot kosong (0.23b).
+
+**Menyertai nomor 3 dan 4:** jabatan bersama, pembagian ke pemegang yang kosong, setelan saat sibuk atau pergi, pengganti, dan
+aturan otomatis (0.23f).
 
 **Perlu dibereskan atau dicek:**
 
