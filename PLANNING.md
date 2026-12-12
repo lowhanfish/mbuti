@@ -1652,6 +1652,29 @@ Usul Claude, belum diputuskan pengguna:
 - Saat digabung, skill, SOP, dokumen, tugas rutin, dan relasi ikut pindah; riwayat lama tetap tercatat atas nama role
   asal.
 
+#### 0.23l Rancangan Manajer satu pintu (13 Desember 2026, final)
+
+Manajer bukan role AI dan tidak memakai slot; ia pintu percakapan dengan satu riwayat per orang, dari web dan WhatsApp.
+Model mengusulkan, program memeriksa dan menjalankan: role benar ada, pembuat bukan pemeriksa, ada penanggung jawab
+manusia, dan pengguna berhak. Persetujuan sekali.
+
+**Tahapan** (tiap tahap: halaman, kontrak API, backend, uji):
+
+1. Halaman Manajer di web: membedakan ngobrol, bertanya, memberi tugas, dan menjawab; memberi tugas ke role yang ada.
+2. Mulai dari kosong: usul role baru dan alur beberapa role (diuji dengan alur surat di akun `lowhanfish`).
+3. Tugas rutin: buat, ubah, hentikan, batalkan; di luar SOP menawarkan pilihan.
+4. WhatsApp memakai otak yang sama; jalur perintah lama dihapus.
+5. Gabung role; model ringan atau cerdas menurut berat pekerjaan.
+
+Kuota token menyusul bersama paket.
+
+**Diputuskan:**
+
+- Alur disimpan per jenis pekerjaan sebagai milik manajer dan ditempelkan hanya ke tugas yang cocok; relasi lama
+  tetap berjalan.
+- Saat mulai dari kosong, manajer menyusun role ringkas yang langsung aktif sesudah disetujui bersama rencananya.
+  Tanya jawab lengkap bisa dilakukan belakangan.
+
 ### 0.24 Daftar kerja berikutnya (13 Desember 2026)
 
 **Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
