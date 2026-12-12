@@ -1610,6 +1610,48 @@ lalu wawancara dan peragaan ke beberapa calon pemakai (bahan di `eksperimen/`), 
 lebih dulu. Bila tidak ada bukti, MBUTI tetap alat kantor Diskominfo (0.3 butir 3). Posisi pelengkap, bukan pesaing
 platform besar (0.3 butir 14), tetap berlaku.
 
+#### 0.23j Masuk dengan Google (13 Desember 2026, final)
+
+1. Login Google ditambahkan sebagai pilihan masuk, di samping email dan kata sandi. Dikerjakan **sebelum** engine
+   bersama (0.23e).
+2. Saran Claude, belum diputuskan pengguna: Google saja (Facebook dan LinkedIn tidak perlu); hanya email yang sudah
+   terdaftar atau diundang yang bisa masuk; brankas tetap memakai kode authenticator, passkey bisa dipertimbangkan.
+3. Catatan teknis: Google meminta alamat kembali berdomain dengan HTTPS (atau `localhost` untuk uji), sehingga
+   pemakaian sungguhan menunggu pemasangan di server.
+
+#### 0.23k Mulai tanpa menyiapkan apa pun, dan penggabungan role (13 Desember 2026)
+
+Disepakati:
+
+1. Pengguna bisa mulai tanpa menyiapkan apa pun: buka, bicara ke manajer ("buatkan surat undangan"), jadi. Role dan
+   alur bertambah belakangan sesuai pekerjaan yang muncul.
+2. Kuota role paket tidak boleh boros: kemampuan sebuah role bisa dipindahkan atau dipadatkan ke role lain. Contoh
+   pengguna: pekerjaan pencetak surat dikerjakan saja oleh pembuat draf, sehingga satu slot kembali.
+3. Pembuat dan pengawas atau pemeriksa harus tetap terpisah, tidak boleh digabung.
+4. Bila role sudah telanjur terpisah dan memang relevan, ada rekomendasi untuk menggabungkannya.
+5. **Risiko yang harus dicegah:** tenant mengakali kuota dengan menumpuk banyak pekerjaan atau jabatan pada satu role.
+   **Diputuskan:** pencegahnya kuota pemakaian. Jumlah skill per role tidak dibatasi.
+6. **Kuota dihitung dari token saja**, per organisasi; jumlah tugas tidak dipakai, supaya banyak pekerjaan yang
+   digabung dalam satu perintah tidak lolos.
+7. Kuota ditampilkan ke pengguna **dalam persen saja**, bukan rupiah atau token, supaya tidak dibanding-bandingkan
+   dengan harga API.
+8. Hanya skill yang relevan dengan tugas yang dimuat, seperti RAG mengambil konteks yang relevan dari banyak dokumen.
+9. Sebelum pekerjaan besar, tampilkan perkiraan pemakaian kuota dengan tegas ditulis sebagai perkiraan. Usul kalimat:
+   "Perkiraan pemakaian: sekitar 8% kuota bulan ini. Ini hanya perkiraan; yang terpakai bisa lebih besar atau lebih
+   kecil."
+10. Disepakati: sesudah selesai tampilkan pemakaian sebenarnya di samping perkiraannya; perkiraan hanya untuk
+    pekerjaan besar; bila pemakaian jauh melewati perkiraan, manajer berhenti dan bertanya dulu.
+11. Perkiraan **belajar dari pemakaian nyata**: untuk pekerjaan yang sejenis, angka sebelumnya dipakai memperbarui
+    perkiraan berikutnya. Usul cara: program menghitungnya dari catatan pemakaian, bukan tebakan model.
+
+Usul Claude, belum diputuskan pengguna:
+
+- Manajer memakai role sesedikit mungkin; pekerjaan baru ditambahkan sebagai skill pada role yang sudah ada.
+- Role dipisah hanya bila orang yang bertanggung jawab harus berbeda (pembuat dan pemeriksa).
+- Penanda tangan atau penyetuju manusia bukan role AI dan tidak memakai slot; mencetak adalah alat, bukan role.
+- Saat digabung, skill, SOP, dokumen, tugas rutin, dan relasi ikut pindah; riwayat lama tetap tercatat atas nama role
+  asal.
+
 ### 0.24 Daftar kerja berikutnya (13 Desember 2026)
 
 **Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
@@ -1621,12 +1663,18 @@ masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
 - [ ] 1. **Manajer satu pintu** (0.23, 0.23c): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
       bisa diganti dan dipilih menurut berat pekerjaan; mengusulkan role, urutan, dan jadwal; disetujui sekali; bisa
       menghentikan, mengubah, dan membatalkan tugas rutin; di luar SOP menawarkan pilihan dulu. Dicoba dengan alur
-      surat (susun, periksa, setujui), memakai role, relasi, dan dokumen yang sudah ada.
+      surat (susun, periksa, setujui), memakai role, relasi, dan dokumen yang sudah ada. Termasuk mulai tanpa
+      menyiapkan apa pun dan menggabungkan role (0.23k).
 - [ ] 2. Uji tugas rutin yang dipicu penjadwal sungguhan (wajib).
 - [ ] 3. Unggah SOP sebagai skill (0.19) dan pasang skill lewat manajer (0.23b).
 - [ ] 4. Izin cukup sekali; pilihan konfirmasi atau otomatis per role (0.23f).
 - [ ] 5. Video dan rantai tim Multimedia dibenahi; skill Remotion ditambahkan (lisensi: lihat 0.23).
 - [ ] 6. Sambungan ke aplikasi lain (MCP/API). Syarat: uji OTP authenticator dinyatakan tuntas oleh pengguna.
+- [ ] 7. Masuk dengan Google (0.23j). Harus selesai sebelum engine bersama.
+
+**Persiapan sebelum membangun nomor 1 (disepakati 13 Desember):** akun uji `lowhanfish` di MBUTI dikosongkan lalu
+dipakai sebagai contoh. Akun utama pengguna tidak disentuh. Sebelum menghapus, tampilkan dulu isinya dan minta
+persetujuan.
 
 **Menyusul bersama paket:** batas slot role per paket; manajer menawarkan slot kosong (0.23b).
 
