@@ -31,7 +31,8 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
       Hasil 14 Desember: berhasil sesudah perbaikan (4f6eb8b).
 - [x] B3. Hentikan, lalu lanjutkan.
       Hasil 14 Desember: berhasil.
-- [ ] B4. Batalkan. Harapan: tidak ada putaran baru, riwayat putaran lama tetap ada.
+- [x] B4. Batalkan. Harapan: tidak ada putaran baru, riwayat putaran lama tetap ada.
+      Hasil 14 Desember: berhasil.
 - [ ] B5. Minta sesuatu di luar cara kerja role (mis. minta kirim sendiri hasilnya). Harapan: 2 sampai 3 pilihan, baru
       dikerjakan sesudah dipilih.
 - [ ] B6. Izin sekali: tugas rutin memakai akun aplikasi *tanya dulu* (mis. e-Kinerja, isian wajib bertulisan
