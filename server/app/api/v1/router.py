@@ -10,6 +10,7 @@ from app.api.v1.endpoints.admin.dashboard.route import router as dashboard_route
 from app.api.v1.endpoints.admin.kalender.route import router as kalender_router
 from app.api.v1.endpoints.admin.kantor.route import router as kantor_router
 from app.api.v1.endpoints.admin.kerja_aplikasi.route import router as kerja_aplikasi_router
+from app.api.v1.endpoints.admin.manajer.route import router as manajer_router
 from app.api.v1.endpoints.admin.organisasi.route import router as organisasi_router
 from app.api.v1.endpoints.admin.pembentukan.route import router as pembentukan_router
 from app.api.v1.endpoints.admin.pembentukan.route import tools_router
@@ -55,6 +56,7 @@ admin_router.include_router(kantor_router)
 admin_router.include_router(dashboard_router)
 admin_router.include_router(audit_router)
 admin_router.include_router(whatsapp_router)
+admin_router.include_router(manajer_router)
 admin_router.include_router(akuntabilitas_router)
 
 api_v1_router = APIRouter(prefix="/api/v1")

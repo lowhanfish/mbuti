@@ -189,6 +189,10 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
     ("POST", "/pengetahuan/usulan/{proposal_id}/tolak"): Action(
         "dokumen.usulan", "Menolak usulan pengetahuan"
     ),
+    # Obrolan tidak dicatat; tugas yang dibuat darinya dicatat sebagai tugas biasa
+    ("POST", "/manajer/pesan"): None,
+    ("POST", "/manajer/usulan/{message_id}/setujui"): Action("tugas.buat", "Membuat tugas"),
+    ("POST", "/manajer/usulan/{message_id}/batal"): None,
     ("POST", "/tugas/lampiran"): Action("tugas.lampiran", "Mengunggah lampiran tugas"),
     ("POST", "/tugas/create"): Action("tugas.buat", "Membuat tugas"),
     ("POST", "/tugas/{task_id}/cancel"): Action("tugas.hentikan", "Menghentikan tugas"),

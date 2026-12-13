@@ -1,5 +1,6 @@
 [
   { "title": "Dashboard", "path": "/admin", "icon": "dashboard", "children": null },
+  { "title": "Manajer", "path": "/admin/manajer", "icon": "chat", "children": null },
   { "title": "Kantor", "path": "/admin/kantor", "icon": "office", "children": null },
   { "title": "Tugas", "path": "/admin/tugas", "icon": "task", "children": null },
   { "title": "Persetujuan", "path": "/admin/persetujuan", "icon": "approval", "children": null },

@@ -32,6 +32,7 @@ Dokumen ini menjelaskan perilaku **backend**. Hal yang belum ditiru data contoh 
 20. [Mode penyusunan dan laporan (E3c)](#20-mode-penyusunan-dan-laporan-e3c)
 21. [Verifikasi dua langkah dan brankas role (E4a)](#21-verifikasi-dua-langkah-dan-brankas-role-e4a)
 22. [Kerja di aplikasi](#22-kerja-di-aplikasi)
+25. [Manajer](#25-manajer)
 
 ---
 
@@ -3522,3 +3523,53 @@ menganggapnya terkirim. Tabel baru: `wa_numbers`, `wa_role_settings`, `wa_reques
 sisanya tidak dikirim ke model; sejak kini linimasa mendapat peristiwa `attachment_truncated` ("Hanya N dari M halaman
 lampiran yang dikirim ke model…") dan role menerima bahan "Peringatan sistem" agar tidak menyimpulkan dokumen pada
 halaman itu tidak dilampirkan. Penyebab temuan palsu pada eksperimen SPJ (PLANNING bagian 0.14).
+
+## 25. Manajer
+
+Pintu percakapan (PLANNING 0.23l, tahap 1): satu riwayat per anggota. Model hanya mengusulkan; program yang memeriksa
+dan menjalankan. Semua rute memakai sesi biasa dan hanya menyentuh percakapan milik pemanggil.
+
+```ts
+interface ManagerMessage {
+  id: string;
+  direction: "in" | "out";
+  body: string;
+  proposal: ManagerProposal | null;
+  created_at: string;
+}
+interface ManagerProposal {
+  status: "pending" | "done" | "cancelled" | "failed";
+  agent_id: string;
+  agent_name: string;
+  agent_title: string;
+  title: string;
+  brief: string;
+  app_name: string | null; // akun aplikasi yang dipakai, bila role punya tepat satu
+  inputs: { key: string; label: string; value: string }[]; // isian role yang terisi dari percakapan
+  task_id: string | null;
+  message: string; // alasan bila gagal
+}
+```
+
+Semua rute menjawab `ApiResponse<ManagerMessage[]>`: 100 pesan terakhir, lama ke baru.
+
+| Rute | Isi |
+|---|---|
+| `GET /manajer/pesan` | Riwayat |
+| `POST /manajer/pesan` | `{ text }` (1 sampai 2000 karakter). Disimpan, dibaca model, dijawab |
+| `POST /manajer/usulan/{id}/setujui` | Membuat tugas dari usulan |
+| `POST /manajer/usulan/{id}/batal` | Membatalkan usulan |
+
+Perilaku:
+
+- Maksud pesan: ngobrol, bertanya, memberi tugas, menyetujui, atau membatalkan. Hanya tugas yang menjadi usulan.
+- Usulan hanya untuk role aktif yang benar ada. Usulan baru menggantikan yang lama. Pemantau tidak mendapat usulan.
+- Persetujuan lewat kalimat berlaku hanya bila model yakin **dan** usulan itu pesan manajer terakhir. Tombol berlaku
+  selama usulannya masih `pending`; sesudah diputuskan dijawab 409, usulan orang lain 404.
+- Isian wajib role diisi dari percakapan, tanpa mengarang. Bila masih kurang, ditanyakan sekaligus dan belum ada
+  usulan.
+- Tugas dibuat lewat jalur yang sama dengan `POST /tugas/create` (batas biaya bawaan); bila ditolak, usulan menjadi
+  `failed` beserta alasannya.
+- Biaya panggilan model dicatat dengan jenis `manager` dan dihitung ke batas bulanan. Batas bulanan habis: 409.
+- Batas laju `RATE_MANAGER_PER_MINUTE` (20). Obrolan tidak masuk jejak audit; tugasnya tercatat `tugas.buat`.
+

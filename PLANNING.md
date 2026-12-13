@@ -1668,6 +1668,10 @@ manusia, dan pengguna berhak. Persetujuan sekali.
 
 Kuota token menyusul bersama paket.
 
+**Tahap 1 selesai (13 Desember 2026):** halaman `/admin/manajer`, kontrak bagian 25, tabel `manager_messages`
+(migrasi sudah diterapkan ke database pengembangan), dan uji `tests/integration/test_manager.py`. Isian wajib role
+diisi dari percakapan atau ditanyakan. Belum dicoba lewat halaman dengan backend sungguhan dan akun pengguna.
+
 **Diputuskan:**
 
 - Alur disimpan per jenis pekerjaan sebagai milik manajer dan ditempelkan hanya ke tugas yang cocok; relasi lama

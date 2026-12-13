@@ -2,6 +2,7 @@
  * Data contoh untuk mode NEXT_PUBLIC_DATA_SOURCE=mock.
  * Semua data fiktif. Tahap berikutnya menambah role, relasi, dokumen, dan tugas di sini.
  */
+import type { ManagerMessage } from "@/app/(admin)/admin/manajer/types";
 import type { MockAuditLog } from "./audit";
 import type { AccessRole } from "@/types/global";
 import type { UpdateInterface as AgentFields } from "@/app/(admin)/admin/role/types";
@@ -114,7 +115,10 @@ export interface MockLlmCall {
   created_at: string;
 }
 
+export type MockManagerMessage = ManagerMessage & { member_id: string };
+
 export interface MockDatabase {
+  manager_messages: MockManagerMessage[];
   version: number;
   organizations: MockOrganization[];
   users: MockUser[];
@@ -179,7 +183,7 @@ export interface MockDatabase {
 }
 
 /** Naikkan bila bentuk data contoh berubah, agar data lama di peramban diganti. */
-export const MOCK_DB_VERSION = 21;
+export const MOCK_DB_VERSION = 22;
 
 /** Akun demo; tombol "Masuk dengan akun demo" di halaman login memakai nilai ini. */
 export const DEMO_ACCOUNT = {
@@ -280,6 +284,7 @@ const createBase = (): MockDatabase => ({
   flow_positions: {},
   tasks: [],
   knowledge_proposals: [],
+  manager_messages: [],
   workdays: {},
   work_shifts: [],
   calendar_days: [],

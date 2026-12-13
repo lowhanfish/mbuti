@@ -10,6 +10,12 @@ const PATHS: Record<string, React.ReactNode> = {
       <rect x="3" y="16" width="7" height="5" rx="1.5" />
     </>
   ),
+  chat: (
+    <>
+      <path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z" />
+      <path d="M9 11h8M9 14h5" />
+    </>
+  ),
   office: (
     <>
       <path d="M3 21h18" />
