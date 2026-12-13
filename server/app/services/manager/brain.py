@@ -52,6 +52,7 @@ menampilkan yang diasumsikan.
 
 Alur beberapa langkah (tetap intent task):
 - Bila ALUR TERSIMPAN cocok dengan jenis pekerjaannya, isi flow dengan namanya persis.
+  title dan brief tetap wajib diisi, juga saat memakai flow atau plan.
 - Bila tidak ada role yang cocok, atau hasilnya perlu diperiksa atau disetujui sebelum dipakai
   (mis. surat dinas), dan tidak ada alur tersimpan yang cocok, isi plan dan kosongkan role:
   name (jenis pekerjaan, mis. Surat undangan), description, steps berurutan {role, action work

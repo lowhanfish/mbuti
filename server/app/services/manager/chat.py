@@ -27,6 +27,7 @@ KIND = "manager"
 VIEWER = "Pemantau tidak dapat memberi tugas. Minta pengelola mengubah hak akses Anda."
 CHOOSE = "Pilih salah satu pilihannya, atau tulis yang Anda inginkan."
 MAX_OPTIONS = 3
+UNCLEAR = "Apa persisnya yang perlu dikerjakan?"
 BUSY = "Model AI sedang tidak bisa dipakai. Coba kirim lagi sebentar lagi."
 NOT_FOUND = "Usulan tidak ditemukan."
 STATUS_LABELS = {
@@ -124,7 +125,7 @@ async def send(
     if intent == "skill":
         await _skill(session, member, roles, data, number)
     elif intent == "task":
-        await _propose(session, member, roles, data, reply)
+        await _propose(session, member, roles, data, reply, meant)
     elif intent == "routine":
         await _change_routine(session, member, data, reply)
     elif intent == "options":
@@ -339,7 +340,12 @@ async def _pending(session: AsyncSession, member: CurrentMember, message_id: str
 
 
 async def _propose(
-    session: AsyncSession, member: CurrentMember, roles: list[Agent], data: dict, reply: str
+    session: AsyncSession,
+    member: CurrentMember,
+    roles: list[Agent],
+    data: dict,
+    reply: str,
+    asked: str,
 ) -> None:
     """Program memeriksa usulan model: role benar ada dan aktif, dan pengirim berhak."""
     if member.access_role == "viewer":
@@ -361,8 +367,9 @@ async def _propose(
             session.add(_message(member, "out", plan.MANAGER_ONLY))
             return
     if found is not None:
+        title, data = _completed(title, data, found["name"], asked)
         if len(title) < 5:
-            session.add(_message(member, "out", reply or "Apa persisnya yang perlu dikerjakan?"))
+            session.add(_message(member, "out", UNCLEAR))
             return
         first = found["steps"][0]
         entry = next((r for r in roles if str(r.id) == first["agent_id"]), None)
@@ -388,10 +395,22 @@ async def _propose(
             text = reply or f"Belum ada role yang cocok. Role aktif: {listed}."
         session.add(_message(member, "out", text[:4000]))
         return
+    title, data = _completed(title, data, "", asked)
     if len(title) < 5:
-        session.add(_message(member, "out", reply or "Apa persisnya yang perlu dikerjakan?"))
+        session.add(_message(member, "out", UNCLEAR))
         return
     await _offer(session, member, agent, data, reply, title, None)
+
+
+def _completed(title: str, data: dict, name: str, asked: str) -> tuple[str, dict]:
+    """
+    Model kadang hanya memilih alur atau role. Judul dan arahan lalu diambil dari nama alur dan
+    kata-kata pengguna, agar usulannya tetap muncul dan bisa diperiksa sebelum disetujui.
+    """
+    brief = str(data.get("brief") or "").strip() or asked
+    if len(title) < 5:
+        title = " ".join((name if len(name) >= 5 else asked).split())[:150]
+    return title, {**data, "brief": brief}
 
 
 async def _offer(

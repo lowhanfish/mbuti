@@ -191,3 +191,16 @@ async def test_member_cannot_create_roles(world, sign_in, database, monkeypatch)
     monkeypatch.setattr(chat, "get_llm_provider", lambda: ScriptedLlm(letter_plan()))
     messages = await send(member, "buatkan surat")
     assert messages[-1]["proposal"] is None and "pemilik atau admin" in messages[-1]["body"]
+
+
+async def test_model_without_title_still_gives_a_proposal(world, sign_in, database, monkeypatch):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    llm = ScriptedLlm(say("task", "Baik, saya buatkan.", role="Rani"))
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+
+    messages = await send(member, "buatkan caption acara besok")
+    proposal = messages[-1]["proposal"]
+    assert proposal["status"] == "pending"
+    assert proposal["title"] == proposal["brief"] == "buatkan caption acara besok"
+    assert await count_tasks(database) == 0

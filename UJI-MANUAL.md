@@ -8,7 +8,8 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
 - [ ] Nyalakan ulang semuanya dengan kode terbaru: matikan proses lama, lalu `./jalankan.sh --wa` (API, tiga worker,
       penjadwal, frontend, dan gateway WhatsApp).
 - [ ] Masuk sebagai `lowhanfish`. Akun `kikensbatara` tidak dipakai.
-- [ ] Akun itu sudah dikosongkan. Butir A1 sekaligus membentuk role yang dipakai butir lain.
+- [ ] Akun itu masih berisi role Evin, Guniatin, dan alur "Surat Undangan Rapat Dinas" dari uji sebelumnya. A1
+      memakai alur itu; untuk menguji usul role baru, minta pekerjaan jenis lain (mis. caption kegiatan).
 
 ## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
 
