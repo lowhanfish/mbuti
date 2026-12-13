@@ -444,6 +444,26 @@ async def _named(session: AsyncSession, member, text: str) -> list:
     )
 
 
+async def _replies_to_work(session: AsyncSession, inbound: Inbound) -> bool:
+    """
+    Apakah ini balasan (geser) atas pesan tentang sebuah pekerjaan atau usulan cara kerja.
+    Membalas pesan manajer adalah lanjutan percakapan biasa.
+    """
+    if not inbound.reply_to_ref:
+        return False
+    return bool(
+        await session.scalar(
+            select(WaMessage.id)
+            .where(
+                WaMessage.provider_ref == inbound.reply_to_ref,
+                WaMessage.direction == "out",
+                or_(WaMessage.request_id.is_not(None), WaMessage.proposal_id.is_not(None)),
+            )
+            .limit(1)
+        )
+    )
+
+
 async def _for_manager(
     session: AsyncSession, number, member, inbound: Inbound, intent: parse.Intent
 ) -> bool:
@@ -451,7 +471,7 @@ async def _for_manager(
     Pintu umum adalah manajer. Yang tetap di jalur lama hanya yang jelas tentang satu pekerjaan:
     keputusan, melihat hasil, atau obrolan dengan role yang sedang atau baru mengerjakannya.
     """
-    if parse.TAG.search(inbound.text) or intent.code or inbound.reply_to_ref:
+    if parse.TAG.search(inbound.text) or intent.code or await _replies_to_work(session, inbound):
         return False
     if intent.kind == "view":
         return False
@@ -548,9 +568,7 @@ async def _chat(
         if approving:
             return None
         if request is None or request.status != "open":
-            return "Maaf, saya belum sempat menjawab itu; coba kirim lagi sebentar lagi ya.", (
-                "clarify"
-            )
+            return await manajer.forward(session, number, member, inbound.text)
         session.info["wa_request_id"] = request.id
         return (
             "Maaf, saya belum sempat menjawab itu; coba kirim lagi sebentar lagi ya. "
@@ -600,7 +618,7 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     if asked:
         return await jawab.apply(session, member, *asked)
     # Manajer baru saja bertanya atau mengusulkan: pesan ini jawabannya
-    if not parse.TAG.search(inbound.text) and not inbound.reply_to_ref:
+    if not parse.TAG.search(inbound.text) and not await _replies_to_work(session, inbound):
         if await manajer.talking(session, member):
             return await manajer.forward(session, number, member, inbound.text)
     intent = await _read(session, member, number.phone, inbound)

@@ -150,3 +150,22 @@ async def test_a_role_addressed_by_name_answers_with_the_internet(
     reply = await say(database, "Rani, libur nasional 2027 berapa hari?")
     assert reply.startswith("*Rani:* Ada beberapa hari libur."), reply
     assert "_Dari internet:_\nhttps://contoh.go.id/libur" in reply
+
+
+async def test_replying_to_the_managers_message_stays_with_the_manager(
+    world, sign_in, database, monkeypatch
+):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    await verified(member, database)
+    brains(monkeypatch, ScriptedLlm(wants(), wants(title="Caption acara Senin")))
+
+    await say(database, "tolong buatkan caption acara besok")
+    async with database() as session:
+        sent = await session.scalar(
+            select(WaMessage).order_by(WaMessage.created_at.desc()).limit(1)
+        )
+        sent.provider_ref = "out-manajer"
+        await session.commit()
+    reply = await say(database, "ganti judulnya jadi acara Senin", reply_to="out-manajer")
+    assert "*Caption acara Senin*" in reply, reply
