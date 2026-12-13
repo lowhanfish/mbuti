@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentMember, get_current_member, get_db, limited
 from app.api.v1.common import ApiResponse
 from app.api.v1.endpoints.admin.manajer.schema import MessageItem, MessageRequest, ProposalInfo
-from app.services.manager import chat
+from app.services.manager import chat, notices
 
 router = APIRouter(prefix="/manajer", tags=["Manajer"])
 
@@ -16,18 +16,18 @@ async def _conversation(
 ) -> ApiResponse[list[MessageItem]]:
     """Seluruh percakapan, agar status usulan lama di layar ikut diperbarui."""
     rows = await chat.history(session, member)
-    return ApiResponse(
-        data=[
-            MessageItem(
-                id=str(m.id),
-                direction=m.direction,
-                body=m.body,
-                proposal=ProposalInfo(**m.proposal) if m.proposal else None,
-                created_at=m.created_at,
-            )
-            for m in rows
-        ]
-    )
+    items = [
+        MessageItem(
+            id=str(m.id),
+            direction=m.direction,
+            body=m.body,
+            proposal=ProposalInfo(**m.proposal) if m.proposal else None,
+            created_at=m.created_at,
+        )
+        for m in rows
+    ]
+    items += [MessageItem(**n) for n in await notices.collect(session, member, rows)]
+    return ApiResponse(data=sorted(items, key=lambda item: item.created_at))
 
 
 @router.get("/pesan", response_model=ApiResponse[list[MessageItem]])

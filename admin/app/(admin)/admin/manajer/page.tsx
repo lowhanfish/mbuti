@@ -152,6 +152,11 @@ function Bubble({ message, busy, onDecide, onChoose }: BubbleProps) {
     <div className={`flex flex-col gap-2 max-w-[85%] ${mine ? "self-end items-end" : "self-start items-start"}`}>
       <p className={`rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap break-words ${mine ? "bg-brand text-white" : "bg-brand-soft text-ink"}`}>
         {message.body}
+        {message.link && (
+          <Link href={message.link} className="block text-brand underline">
+            {message.link_label}
+          </Link>
+        )}
       </p>
       {proposal?.kind === "choice" && (
         <Choices proposal={proposal} busy={busy} onChoose={onChoose} onCancel={() => onDecide("batal")} />

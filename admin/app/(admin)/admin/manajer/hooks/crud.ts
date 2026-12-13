@@ -13,9 +13,12 @@ type Conversation = ApiResponse<ManagerMessage[]>;
 
 export const useResponseMessages = () => {
   const url = useUrlStore((state) => state.URL.APP);
+  const queryClient = useQueryClient();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryFn: () => fetchData<Conversation>(`${url}${BASE}/pesan`),
     queryKey: QUERY_KEY,
+    // Kabar tugas datang dari latar belakang dan dari WhatsApp
+    refetchInterval: () => (queryClient.isMutating() ? false : 5000),
   });
   return { List: data?.data ?? [], isLoading, isError, error, refetch };
 };

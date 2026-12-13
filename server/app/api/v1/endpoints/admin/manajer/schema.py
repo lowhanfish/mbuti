@@ -77,4 +77,7 @@ class MessageItem(BaseModel):
     direction: Literal["in", "out"]
     body: str
     proposal: ProposalInfo | None
+    # Hanya pada kabar tugas
+    link: str | None = None
+    link_label: str | None = None
     created_at: datetime.datetime

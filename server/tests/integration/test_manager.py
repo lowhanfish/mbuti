@@ -204,3 +204,24 @@ async def test_model_without_title_still_gives_a_proposal(world, sign_in, databa
     assert proposal["status"] == "pending"
     assert proposal["title"] == proposal["brief"] == "buatkan caption acara besok"
     assert await count_tasks(database) == 0
+
+
+async def test_finished_task_is_reported_in_the_conversation(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    llm = ScriptedLlm(task())
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+    messages = await send(member, "buatkan caption acara besok")
+    response = await member.post(f"{URL}/usulan/{messages[-1]['id']}/setujui")
+    assert response.status_code == 200, response.text
+
+    async with database() as session:
+        row = await session.scalar(select(Task))
+        row.status = "completed"
+        await session.commit()
+
+    last = (await member.get(f"{URL}/pesan")).json()["data"][-1]
+    assert last["body"].startswith("Tugas selesai: Caption acara besok.")
+    assert last["link"] == f"/admin/tugas/{queued_tasks[0]}"

@@ -56,6 +56,9 @@ export interface ManagerMessage {
   direction: "in" | "out";
   body: string;
   proposal: ManagerProposal | null;
+  /** Hanya pada kabar tugas */
+  link?: string | null;
+  link_label?: string | null;
   created_at: string;
 }
 

@@ -3525,8 +3525,13 @@ interface ManagerMessage {
   direction: "in" | "out";
   body: string;
   proposal: ManagerProposal | null;
+  link?: string | null;       // hanya pada kabar tugas: halaman yang dibuka
+  link_label?: string | null;
   created_at: string;
 }
+// Selain pesan tersimpan, daftar memuat kabar tugas yang dibuat dari percakapan ini (menunggu persetujuan
+// Anda; selesai atau berhenti). Disusun saat dibaca, tidak disimpan, dan diurutkan menurut waktunya.
+// id-nya "persetujuan-<id>" atau "tugas-<id>". Halaman memuat ulang tiap 5 detik.
 interface ManagerProposal {
   kind: "task" | "routine" | "choice"; // tugas sekali jalan, tugas rutin, atau pilihan
   routine: ManagerRoutine | null;      // hanya untuk kind "routine"
