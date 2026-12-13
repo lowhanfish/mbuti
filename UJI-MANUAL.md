@@ -23,9 +23,10 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
 
 ## B. Tugas rutin (tahap 3)
 
-- [ ] B1. **Penjadwal sungguhan (wajib).** "Setiap hari pukul HH.MM, buatkan caption harian", HH.MM lima menit dari
+- [x] B1. **Penjadwal sungguhan (wajib).** "Setiap hari pukul HH.MM, buatkan caption harian", HH.MM lima menit dari
       sekarang. Periksa jadwal pada usulan, setujui, tunggu lewat jamnya tanpa menekan *Jalankan sekarang*. Harapan: di
       Tugas rutin ada satu putaran "dibuat oleh penjadwal", jadwal berikutnya bergeser ke besok.
+      Hasil 14 Desember: berhasil. Penjadwal membuat tugasnya pukul 00.49.11 (asal `scheduled`) dan jadwal bergeser.
 - [ ] B2. Ubah jamnya lewat Manajer. Harapan: usulan perubahan dulu; jadwal berubah sesudah disetujui.
 - [ ] B3. Hentikan, lalu lanjutkan.
 - [ ] B4. Batalkan. Harapan: tidak ada putaran baru, riwayat putaran lama tetap ada.
