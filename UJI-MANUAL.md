@@ -33,8 +33,9 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
       Hasil 14 Desember: berhasil.
 - [x] B4. Batalkan. Harapan: tidak ada putaran baru, riwayat putaran lama tetap ada.
       Hasil 14 Desember: berhasil.
-- [ ] B5. Minta sesuatu di luar cara kerja role (mis. minta kirim sendiri hasilnya). Harapan: 2 sampai 3 pilihan, baru
+- [x] B5. Minta sesuatu di luar cara kerja role (mis. minta kirim sendiri hasilnya). Harapan: 2 sampai 3 pilihan, baru
       dikerjakan sesudah dipilih.
+      Hasil 14 Desember: berhasil (dua pilihan ditawarkan; sesudah dipilih baru diusulkan).
 - [ ] B6. Izin sekali: tugas rutin memakai akun aplikasi *tanya dulu* (mis. e-Kinerja, isian wajib bertulisan
       **(UJI COBA)**). Harapan: sesudah disetujui penanggung jawab akun, putaran berikutnya tidak meminta izin masuk lagi.
 - [ ] B7. Ubah isi pekerjaan tugas B6. Harapan: izin diminta lagi. (Tafsiran Claude; pastikan memang ini maksudnya.)
