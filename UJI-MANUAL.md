@@ -29,7 +29,8 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
       Hasil 14 Desember: berhasil. Penjadwal membuat tugasnya pukul 00.49.11 (asal `scheduled`) dan jadwal bergeser.
 - [x] B2. Ubah jamnya lewat Manajer. Harapan: usulan perubahan dulu; jadwal berubah sesudah disetujui.
       Hasil 14 Desember: berhasil sesudah perbaikan (4f6eb8b).
-- [ ] B3. Hentikan, lalu lanjutkan.
+- [x] B3. Hentikan, lalu lanjutkan.
+      Hasil 14 Desember: berhasil.
 - [ ] B4. Batalkan. Harapan: tidak ada putaran baru, riwayat putaran lama tetap ada.
 - [ ] B5. Minta sesuatu di luar cara kerja role (mis. minta kirim sendiri hasilnya). Harapan: 2 sampai 3 pilihan, baru
       dikerjakan sesudah dipilih.
