@@ -1745,6 +1745,7 @@ masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
       surat (susun, periksa, setujui), memakai role, relasi, dan dokumen yang sudah ada. Termasuk mulai tanpa
       menyiapkan apa pun dan menggabungkan role (0.23k).
 - [ ] 2. Uji tugas rutin yang dipicu penjadwal sungguhan (wajib). Langkahnya di 0.23l; menunggu pengguna.
+      Seluruh uji manual yang tertunda dikumpulkan di `UJI-MANUAL.md`.
 - [ ] 3. Unggah SOP sebagai skill (0.19) dan pasang skill lewat manajer (0.23b).
 - [ ] 4. Izin cukup sekali (untuk tugas rutin sudah, lihat 0.23l); pilihan konfirmasi atau otomatis per role (0.23f).
 - [ ] 5. Video dan rantai tim Multimedia dibenahi; skill Remotion ditambahkan (lisensi: lihat 0.23).

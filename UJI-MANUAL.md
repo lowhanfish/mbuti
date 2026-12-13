@@ -1,0 +1,51 @@
+# Daftar uji manual
+
+Disusun 13 Desember 2026, untuk dikerjakan sekaligus. Tandai `[x]` bila sesuai harapan; bila tidak, tulis di bawah
+butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l dan 0.24).
+
+## Persiapan
+
+- [ ] Nyalakan ulang semuanya dengan kode terbaru: matikan proses lama, lalu `./jalankan.sh --wa` (API, tiga worker,
+      penjadwal, frontend, dan gateway WhatsApp).
+- [ ] Masuk sebagai `lowhanfish`. Akun `kikensbatara` tidak dipakai.
+- [ ] Akun itu sudah dikosongkan. Butir A1 sekaligus membentuk role yang dipakai butir lain.
+
+## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
+
+- [ ] A1. Minta pekerjaan yang belum ada rolenya, mis. "buatkan surat undangan rapat, periksa dulu sebelum jadi".
+      Harapan: usul role dan alur (pembuat bukan pemeriksa), sekali setujui, lalu dikerjakan.
+- [ ] A2. Ngobrol biasa dan bertanya (mis. "apa saja role saya?"). Harapan: dijawab, tidak menjadi tugas.
+- [ ] A3. Minta tugas ke role yang sudah ada. Harapan: role yang dipilih benar, berjalan sesudah disetujui.
+
+## B. Tugas rutin (tahap 3)
+
+- [ ] B1. **Penjadwal sungguhan (wajib).** "Setiap hari pukul HH.MM, buatkan caption harian", HH.MM lima menit dari
+      sekarang. Periksa jadwal pada usulan, setujui, tunggu lewat jamnya tanpa menekan *Jalankan sekarang*. Harapan: di
+      Tugas rutin ada satu putaran "dibuat oleh penjadwal", jadwal berikutnya bergeser ke besok.
+- [ ] B2. Ubah jamnya lewat Manajer. Harapan: usulan perubahan dulu; jadwal berubah sesudah disetujui.
+- [ ] B3. Hentikan, lalu lanjutkan.
+- [ ] B4. Batalkan. Harapan: tidak ada putaran baru, riwayat putaran lama tetap ada.
+- [ ] B5. Minta sesuatu di luar cara kerja role (mis. minta kirim sendiri hasilnya). Harapan: 2 sampai 3 pilihan, baru
+      dikerjakan sesudah dipilih.
+- [ ] B6. Izin sekali: tugas rutin memakai akun aplikasi *tanya dulu* (mis. e-Kinerja, isian wajib bertulisan
+      **(UJI COBA)**). Harapan: sesudah disetujui penanggung jawab akun, putaran berikutnya tidak meminta izin masuk lagi.
+- [ ] B7. Ubah isi pekerjaan tugas B6. Harapan: izin diminta lagi. (Tafsiran Claude; pastikan memang ini maksudnya.)
+
+## C. WhatsApp
+
+- [ ] C1. Buat tugas rutin lewat WhatsApp dan setujui. Harapan: kabar selesai masuk ke nomor itu sesudah putaran jalan.
+- [ ] C2. Ubah, hentikan, dan batalkan lewat WhatsApp.
+- [ ] C3. Pilihan di luar cara kerja dibalas dengan nomornya.
+- [ ] C4. Pastikan yang lama masih jalan: pertanyaan biasa, tugas sekali, persetujuan, dan balasan geser.
+
+## D. Sisa lama yang belum dicoba dengan aplikasi atau data asli (boleh menyusul)
+
+- [ ] D1. OTP authenticator dengan aplikasi sungguhan, termasuk memasukkan kuncinya dari halaman. Bila beres, nyatakan
+      tuntas; itu syarat sambungan MCP/API.
+- [ ] D2. Periksa di e-Kinerja apakah ada isian (UJI COBA) ganda dari dua tugas 11 Desember.
+- [ ] D3. Mode belajar pada tugas aplikasi (tidak boleh menyimpan, mengirim, atau menghapus).
+- [ ] D4. Surat dan spreadsheet dengan aturan atau berkas asli (mis. CSV), pada mode selain Dari data.
+- [ ] D5. Pencarian internet (dulu terhalang kuota).
+
+**Jangan diuji pada data asli:** brankas *mengubah data: otomatis* masih menekan tombol hapus tanpa bertanya
+(belum dibereskan, `PLANNING.md` 0.24). Biarkan akun uji pada *tanya dulu*.
