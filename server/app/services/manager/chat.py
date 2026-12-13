@@ -129,7 +129,7 @@ async def send(
     elif intent == "task":
         await _propose(session, member, roles, data, reply, meant)
     elif intent == "routine":
-        await _change_routine(session, member, data, reply)
+        await _change_routine(session, member, data, reply, meant)
     elif intent == "options":
         await _offer_choices(session, member, data, reply)
     else:
@@ -182,13 +182,13 @@ async def _skill(
 
 
 async def _change_routine(
-    session: AsyncSession, member: CurrentMember, data: dict, reply: str
+    session: AsyncSession, member: CurrentMember, data: dict, reply: str, asked: str
 ) -> None:
     if member.access_role == "viewer":
         session.add(_message(member, "out", VIEWER))
         return
     try:
-        found = await routine.build_change(session, member, data)
+        found = await routine.build_change(session, member, data, asked)
     except routine.Invalid as exc:
         session.add(_message(member, "out", str(exc)))
         return

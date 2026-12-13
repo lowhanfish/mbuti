@@ -142,7 +142,9 @@ async def _pick(session: AsyncSession, member: CurrentMember, data: dict) -> tup
     return matches[0]
 
 
-async def build_change(session: AsyncSession, member: CurrentMember, data: dict) -> dict:
+async def build_change(
+    session: AsyncSession, member: CurrentMember, data: dict, asked: str = ""
+) -> dict:
     """Usulan lengkap (tanpa status) untuk mengubah, menghentikan, melanjutkan, atau membatalkan."""
     action = data.get("routine_action")
     if action not in ACTIONS:
@@ -160,8 +162,8 @@ async def build_change(session: AsyncSession, member: CurrentMember, data: dict)
     title, brief, rule, notes = schedule.title, schedule.brief, old, []
     sentence = str(data.get("schedule") or "").strip()
     if action == "change":
-        asked = " ".join(str(data.get("title") or "").split())[:150]
-        title = asked if len(asked) >= 5 else title
+        renamed = " ".join(str(data.get("title") or "").split())[:150]
+        title = renamed if len(renamed) >= 5 else title
         brief = str(data.get("brief") or "").strip()[:4000] or brief
         if sentence:
             parsed = await _parse(session, member, sentence)
@@ -169,6 +171,20 @@ async def build_change(session: AsyncSession, member: CurrentMember, data: dict)
                 key: getattr(old, key)
                 for key, word in KEPT_UNLESS.items()
                 if not re.search(word, sentence, re.I)
+            }
+            rule, notes = parsed.rule.model_copy(update=kept), parsed.notes
+        # Model kadang tidak mengisi jadwalnya: kalimat pengguna dibaca utuh bersama jadwal lama
+        if asked and not sentence and (title, brief) == (schedule.title, schedule.brief):
+            parsed = await _parse(
+                session,
+                member,
+                f"Jadwal lama: {rule_text(old)} Permintaan perubahan, yang menang atas jadwal "
+                f"lama: {asked}",
+            )
+            kept = {
+                key: getattr(old, key)
+                for key, word in KEPT_UNLESS.items()
+                if not re.search(word, asked, re.I)
             }
             rule, notes = parsed.rule.model_copy(update=kept), parsed.notes
         if (title, brief, rule) == (schedule.title, schedule.brief, old):

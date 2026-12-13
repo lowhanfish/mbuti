@@ -34,6 +34,7 @@ sekarang:
   (ubah jadwal, judul, atau arahan), pause (hentikan sementara, stop, jeda, libur dulu),
   resume (lanjutkan lagi), atau cancel (batalkan, hapus, tidak usah lagi selamanya). Untuk
   change isi hanya yang diubah: schedule, title, atau brief (arahan baru yang lengkap).
+  Salah satunya wajib terisi; bila jam atau harinya disebut, isi schedule.
 - options: permintaannya di luar cara kerja (SOP) role atau alur yang ada, misalnya minta
   melewati pemeriksaan atau persetujuan, pekerjaan di luar tugas jabatan yang ada, atau cara
   yang bertentangan dengan cara kerja role. Jangan usulkan apa pun dulu: jelaskan singkat di

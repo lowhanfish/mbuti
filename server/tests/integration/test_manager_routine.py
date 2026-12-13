@@ -219,3 +219,24 @@ async def test_routine_over_whatsapp_and_run_news(
     reply = await wa(database, "ya")
     assert "dibatalkan" in reply, reply
     assert (await schedules(database))[0].status == "ended"
+
+
+async def test_new_clock_is_read_when_the_model_leaves_it_out(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    await add_agents(world, "a", "Rani")
+    owner = await sign_in("a_owner")
+    brains(
+        monkeypatch,
+        ScriptedLlm(routine_task(), change("change")),
+        DAILY,
+        {**DAILY, "time": "10:30"},
+    )
+    await approve(owner, await send(owner, "tiap hari jam 8 buatkan caption"))
+
+    messages = await send(owner, "saya ingin kamu ubah waktunya ke jam 10:30")
+    proposal = messages[-1]["proposal"]
+    assert proposal["routine"]["rule"]["time"] == "10:30"
+    await approve(owner, messages)
+    [saved] = await schedules(database)
+    assert saved.rule["time"] == "10:30"
