@@ -250,3 +250,17 @@ async def test_no_proposal_never_sounds_like_one(world, sign_in, database, monke
     last = (await send(member, "buatkan caption harian"))[-1]
     assert last["proposal"] is None
     assert last["body"].startswith("Belum ada yang saya usulkan")
+
+
+async def test_brief_keeps_the_request_after_a_choice(world, sign_in, database, monkeypatch):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    options = [{"label": "Diperiksa dulu"}, {"label": "Langsung jadi"}]
+    llm = ScriptedLlm(say("options", options=options), say("task", role="Rani"))
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+
+    await send(member, "buatkan caption acara besok tanpa diperiksa")
+    proposal = (await send(member, "2"))[-1]["proposal"]
+    assert proposal["brief"] == (
+        "buatkan caption acara besok tanpa diperiksa\nPilihan saya: Langsung jadi"
+    )

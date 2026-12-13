@@ -121,7 +121,7 @@ async def test_outside_the_sop_the_manager_offers_choices(
     await approve(member, messages, expect=409)
 
     messages = await send(member, "2")
-    assert "Pesan pengguna sekarang:\nDraf saja" in manager.prompt(1)
+    assert "Pesan pengguna sekarang:\nkirim tanpa diperiksa\nPilihan saya: Draf saja" in manager.prompt(1)
     assert [m["proposal"]["status"] for m in messages if m["proposal"]] == ["done", "pending"]
     async with database() as session:
         assert (await session.scalar(select(Task.id))) is None

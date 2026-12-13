@@ -46,7 +46,8 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
       14 Desember: dibuat, dijalankan penjadwal (01.45), permintaan persetujuan masuk. Kabar selesai belum (K097).
 - [ ] C2. Ubah, hentikan, dan batalkan lewat WhatsApp.
       14 Desember: ubah dan batalkan berhasil; hentikan belum diuji lewat WhatsApp.
-- [ ] C3. Pilihan di luar cara kerja dibalas dengan nomornya.
+- [x] C3. Pilihan di luar cara kerja dibalas dengan nomornya.
+      14 Desember: berhasil; arahan yang hanya berisi label pilihan sudah diperbaiki.
 - [ ] C4. Pastikan yang lama masih jalan: pertanyaan biasa, tugas sekali, persetujuan, dan balasan geser.
 
 ## D. Sisa lama yang belum dicoba dengan aplikasi atau data asli (boleh menyusul)

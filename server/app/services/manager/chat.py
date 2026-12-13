@@ -66,13 +66,7 @@ async def send(
     session.add(_message(member, "in", text))
     previous = next((m for m in reversed(before) if m.direction == "out"), None)
     choice = previous if previous and _is_choice(previous.proposal) else None
-    # "2" berarti pilihan kedua
-    meant = text
-    if choice and text.strip().rstrip(".").isdigit():
-        number = int(text.strip().rstrip("."))
-        options = choice.proposal["options"]
-        if 1 <= number <= len(options):
-            meant = options[number - 1]["label"]
+    meant = _answered(text, choice, before) if choice else text
     # Disimpan dulu: transaksi tidak dibiarkan terbuka selama menunggu model
     await session.commit()
 
@@ -138,6 +132,23 @@ async def send(
             reply = "Saya belum yakin yang Anda maksud. Pakai tombol pada usulan, atau jelaskan."
         session.add(_message(member, "out", reply or "Maaf, saya belum paham. Bisa diulang?"))
     await session.commit()
+
+
+def _answered(text: str, choice: ManagerMessage, before: list[ManagerMessage]) -> str:
+    """
+    Pilihan yang dipilih ("2" berarti yang kedua) digabung dengan permintaan asalnya, agar
+    arahan tugasnya tidak hanya berisi label pilihan.
+    """
+    labels = [o["label"] for o in choice.proposal["options"]]
+    answer = text.strip().rstrip(".")
+    if answer.isdigit() and 1 <= int(answer) <= len(labels):
+        answer = labels[int(answer) - 1]
+    if answer not in labels:
+        return text
+    asked = next(
+        (m.body for m in reversed(before[: before.index(choice)]) if m.direction == "in"), ""
+    )
+    return f"{asked}\nPilihan saya: {answer}" if asked else answer
 
 
 async def _skill(
