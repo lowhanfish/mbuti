@@ -137,6 +137,14 @@ export default function ManajerPage() {
   );
 }
 
+/** "23.59.24"; pesan dari hari lain diawali tanggalnya */
+function sentAt(value: string) {
+  const at = new Date(value);
+  const time = at.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  if (at.toDateString() === new Date().toDateString()) return time;
+  return `${at.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}, ${time}`;
+}
+
 interface BubbleProps {
   message: ManagerMessage;
   busy: boolean;
@@ -158,6 +166,9 @@ function Bubble({ message, busy, onDecide, onChoose }: BubbleProps) {
           </Link>
         )}
       </p>
+      <time dateTime={message.created_at} className="-mt-1 px-1 text-[11px] text-muted tabular-nums">
+        {sentAt(message.created_at)}
+      </time>
       {proposal?.kind === "choice" && (
         <Choices proposal={proposal} busy={busy} onChoose={onChoose} onCancel={() => onDecide("batal")} />
       )}

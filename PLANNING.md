@@ -1768,8 +1768,6 @@ aturan otomatis (0.23f).
 
 **Perlu dibereskan atau dicek:**
 
-- [ ] Halaman Manajer: tiap pesan menampilkan waktu kirim dan waktu balas (diminta pengguna 14 Desember,
-      dikerjakan sesudah uji manual ini).
 - [ ] Brankas *mengubah data: otomatis* juga menekan tombol hapus tanpa bertanya.
 - [ ] Periksa isian (UJI COBA) ganda di e-Kinerja dari dua tugas 11 Desember.
 - [x] Rantai Multimedia di-commit dan di-push (13 Desember). Sebelum itu ditutup: program dari ruang kerja
