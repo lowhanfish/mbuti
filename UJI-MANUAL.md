@@ -43,7 +43,9 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
 ## C. WhatsApp
 
 - [ ] C1. Buat tugas rutin lewat WhatsApp dan setujui. Harapan: kabar selesai masuk ke nomor itu sesudah putaran jalan.
+      14 Desember: dibuat, dijalankan penjadwal (01.45), permintaan persetujuan masuk. Kabar selesai belum (K097).
 - [ ] C2. Ubah, hentikan, dan batalkan lewat WhatsApp.
+      14 Desember: ubah dan batalkan berhasil; hentikan belum diuji lewat WhatsApp.
 - [ ] C3. Pilihan di luar cara kerja dibalas dengan nomornya.
 - [ ] C4. Pastikan yang lama masih jalan: pertanyaan biasa, tugas sekali, persetujuan, dan balasan geser.
 
