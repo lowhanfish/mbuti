@@ -41,6 +41,10 @@ class Task(Base):
     compose_mode = Column(String(8), nullable=False, default="role", server_default="role")
     # Role pertama bekerja di aplikasi: {account_id, name}
     app = Column(JSONB(none_as_null=True), nullable=True)
+    # Alur manajer yang dipakai tugas ini (PLANNING 0.23l)
+    flow_id = Column(
+        UUID(as_uuid=True), ForeignKey("manager_flows.id", ondelete="SET NULL"), nullable=True
+    )
     cost_used = Column(Integer, nullable=False, default=0)
     # Jumlah putaran revisi per relasi Periksa
     review_rounds = Column(JSONB, nullable=False, default=dict)

@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Agent, AgentRelation, Task, TaskStep
@@ -11,8 +11,17 @@ from app.services.wa import catatan
 from app.services.wa.gerbang import owner_gate
 
 
+def applies(flow_id: uuid.UUID | None):
+    """Relasi umum, ditambah relasi alur yang dipakai tugasnya."""
+    return or_(AgentRelation.flow_id.is_(None), AgentRelation.flow_id == flow_id)
+
+
 async def outgoing(
-    session: AsyncSession, agent_id: uuid.UUID, trigger: str, skip: uuid.UUID | None = None
+    session: AsyncSession,
+    agent_id: uuid.UUID,
+    trigger: str,
+    skip: uuid.UUID | None = None,
+    flow_id: uuid.UUID | None = None,
 ) -> list[AgentRelation]:
     """
     Relasi keluar yang berlaku untuk pemicu `complete` atau `rejected`. Konsultasi tidak
@@ -25,6 +34,7 @@ async def outgoing(
         .where(
             AgentRelation.source_agent_id == agent_id,
             AgentRelation.deleted_at.is_(None),
+            applies(flow_id),
             AgentRelation.relation_type != "consult",
             AgentRelation.trigger.in_(triggers),
         )
@@ -99,7 +109,7 @@ async def route(
     origin = {"from_rejection": True} if trigger == "rejected" else {}
     # Role yang hasilnya harus dilaporkan dulu ke pemiliknya (aturan WhatsApp, bagian 0.3 butir 7)
     gated = trigger == "complete" and await owner_gate(session, source.agent_id)
-    for relation in await outgoing(session, source.agent_id, trigger, skip):
+    for relation in await outgoing(session, source.agent_id, trigger, skip, task.flow_id):
         label = relation.label or relation.relation_type
         if relation.trigger == "on_condition":
             met, reason = conditions.get(str(relation.id), (False, "belum dinilai"))

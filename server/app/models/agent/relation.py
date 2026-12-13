@@ -50,6 +50,10 @@ class AgentRelation(Base):
         index=True,
     )
     relation_type = Column(String(10), nullable=False)
+    # Kosong: berlaku untuk semua tugas role sumber. Terisi: hanya tugas yang memakai alur itu
+    flow_id = Column(
+        UUID(as_uuid=True), ForeignKey("manager_flows.id", ondelete="CASCADE"), nullable=True
+    )
     trigger = Column(String(14), nullable=False, default="on_complete")
     condition = Column(String(500), nullable=False, default="")
     payload_spec = Column(String(16), nullable=False, default="result_context")
@@ -69,7 +73,9 @@ Index(
     AgentRelation.source_agent_id,
     AgentRelation.target_agent_id,
     AgentRelation.relation_type,
+    AgentRelation.flow_id,
     unique=True,
+    postgresql_nulls_not_distinct=True,
     postgresql_where=text("deleted_at IS NULL AND target_agent_id IS NOT NULL"),
 )
 Index(
@@ -77,6 +83,8 @@ Index(
     AgentRelation.source_agent_id,
     AgentRelation.target_member_id,
     AgentRelation.relation_type,
+    AgentRelation.flow_id,
     unique=True,
+    postgresql_nulls_not_distinct=True,
     postgresql_where=text("deleted_at IS NULL AND target_member_id IS NOT NULL"),
 )

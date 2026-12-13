@@ -328,7 +328,12 @@ async def read_task(session: AsyncSession, actor: CurrentMember, task_id: str) -
     )
 
 
-async def create_task(session: AsyncSession, actor: CurrentMember, body: TaskCreate) -> TaskItem:
+async def create_task(
+    session: AsyncSession,
+    actor: CurrentMember,
+    body: TaskCreate,
+    flow_id: uuid.UUID | None = None,
+) -> TaskItem:
     organization_id = actor.organization_id
     # Antre dengan penghapusan role agar tugas tidak dibuat untuk role yang sedang dihapus
     await lock_organization(session, organization_id)
@@ -387,6 +392,7 @@ async def create_task(session: AsyncSession, actor: CurrentMember, body: TaskCre
         web_search=body.web_search,
         compose_mode=body.compose_mode,
         app=chosen_app,
+        flow_id=flow_id,
         created_by_member_id=actor.membership.id,
         created_by=actor.user.id,
     )

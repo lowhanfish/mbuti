@@ -111,7 +111,9 @@ async def _run_pending_route(sessions: Sessions, task: Task, providers: Provider
     skip = uuid.UUID(job["skip_relation_id"]) if job.get("skip_relation_id") else None
     async with sessions() as session:
         source = await session.get(TaskStep, step_id)
-        relations = await routing.outgoing(session, source.agent_id, job["trigger"], skip)
+        relations = await routing.outgoing(
+            session, source.agent_id, job["trigger"], skip, task.flow_id
+        )
         material = f"{_task_text(task)}\n\nHasil:\n{source.output}"
     conditions, cost = await _judge(sessions, task, step_id, relations, material, providers)
 
@@ -224,6 +226,7 @@ async def _expand_consults(
                     AgentRelation.source_agent_id == step.agent_id,
                     AgentRelation.deleted_at.is_(None),
                     AgentRelation.relation_type == "consult",
+                    routing.applies(task.flow_id),
                     AgentRelation.trigger.in_(("on_complete", "on_condition")),
                 )
                 .order_by(AgentRelation.created_at, AgentRelation.id)
@@ -514,7 +517,7 @@ async def fail_step_in(
     step.queue_no = None
     name = await flow.agent_name(session, step.agent_id)
     message = f"{name} gagal menyelesaikan langkah: {reason}"[:1000]
-    if await routing.outgoing(session, step.agent_id, "rejected"):
+    if await routing.outgoing(session, step.agent_id, "rejected", flow_id=task.flow_id):
         flow.log(session, task, "failed", message, step.id)
         task.pending_routes = [
             *task.pending_routes,

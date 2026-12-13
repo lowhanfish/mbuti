@@ -179,7 +179,7 @@ async def _branch_note(
     follow = approval.follow_up or {}
     if follow.get("type") != "run_relation" or maker is None:
         return ""
-    relations = await routing.outgoing(session, maker.agent_id, "complete")
+    relations = await routing.outgoing(session, maker.agent_id, "complete", flow_id=task.flow_id)
     if len(relations) < 2:
         return ""
     siblings = [

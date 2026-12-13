@@ -1,3 +1,18 @@
+export interface ManagerNewRole {
+  name: string;
+  title: string;
+  goal: string;
+  instructions: string;
+}
+
+export interface ManagerStep {
+  name: string;
+  title: string;
+  /** Kosong untuk role yang baru akan dibuat */
+  agent_id: string | null;
+  action: "work" | "review";
+}
+
 export interface ManagerProposal {
   status: "pending" | "done" | "cancelled" | "failed";
   agent_id: string;
@@ -8,6 +23,13 @@ export interface ManagerProposal {
   /** Akun aplikasi yang dipakai; kosong bila tugasnya tidak bekerja di aplikasi */
   app_name: string | null;
   inputs: { key: string; label: string; value: string }[];
+  /** Bidang alur di bawah ini kosong untuk tugas satu role */
+  flow_id: string | null;
+  flow_name: string | null;
+  description: string;
+  final_approval: boolean;
+  new_roles: ManagerNewRole[];
+  steps: ManagerStep[];
   task_id: string | null;
   message: string;
 }

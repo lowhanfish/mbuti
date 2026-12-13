@@ -3548,6 +3548,13 @@ interface ManagerProposal {
   inputs: { key: string; label: string; value: string }[]; // isian role yang terisi dari percakapan
   task_id: string | null;
   message: string; // alasan bila gagal
+  // Alur beberapa langkah (tahap 2); kosong untuk tugas satu role
+  flow_id: string | null; // alur tersimpan yang dipakai
+  flow_name: string | null;
+  description: string;
+  final_approval: boolean;
+  new_roles: { name: string; title: string; goal: string; instructions: string }[];
+  steps: { name: string; title: string; agent_id: string | null; action: "work" | "review" }[];
 }
 ```
 
@@ -3571,5 +3578,12 @@ Perilaku:
 - Tugas dibuat lewat jalur yang sama dengan `POST /tugas/create` (batas biaya bawaan); bila ditolak, usulan menjadi
   `failed` beserta alasannya.
 - Biaya panggilan model dicatat dengan jenis `manager` dan dihitung ke batas bulanan. Batas bulanan habis: 409.
+- **Alur dan role baru (tahap 2).** Manajer boleh mengusulkan alur 1 sampai 6 langkah beserta role yang belum ada.
+  Program memeriksa: role aktif atau ikut diusulkan, nama belum dipakai, langkah pertama mengerjakan, pemeriksaan
+  sesudah langkah kerja oleh role lain, satu role satu langkah. Role atau alur baru hanya oleh pemilik atau admin.
+- Sekali **setujui** membuat role (aktif, mode Lengkapi, penanggung jawab penyetuju), alur, dan tugasnya dalam satu
+  transaksi. Persetujuan hasil akhir muncul di menu Persetujuan.
+- Alur disimpan per jenis pekerjaan. Relasinya hanya berlaku untuk tugas yang memakai alur itu, dan tidak tampil di
+  peta relasi. Alur bernama sama menggantikan yang lama. Alur yang rolenya terhapus atau dijeda tidak ditawarkan.
 - Batas laju `RATE_MANAGER_PER_MINUTE` (20). Obrolan tidak masuk jejak audit; tugasnya tercatat `tugas.buat`.
 

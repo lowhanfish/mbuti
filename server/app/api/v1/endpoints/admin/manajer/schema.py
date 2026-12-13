@@ -18,6 +18,20 @@ class ProposalInput(BaseModel):
     value: str
 
 
+class ProposalRole(BaseModel):
+    name: str
+    title: str
+    goal: str
+    instructions: str
+
+
+class ProposalStep(BaseModel):
+    name: str
+    title: str
+    agent_id: str | None
+    action: Literal["work", "review"]
+
+
 class ProposalInfo(BaseModel):
     status: Literal["pending", "done", "cancelled", "failed"]
     agent_id: str
@@ -27,6 +41,13 @@ class ProposalInfo(BaseModel):
     brief: str
     app_name: str | None
     inputs: list[ProposalInput]
+    # Kosong untuk tugas satu role. Usulan tahap 1 yang tersimpan tidak punya bidang ini
+    flow_id: str | None = None
+    flow_name: str | None = None
+    description: str = ""
+    final_approval: bool = False
+    new_roles: list[ProposalRole] = []
+    steps: list[ProposalStep] = []
     task_id: str | None
     message: str
 

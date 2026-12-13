@@ -1672,6 +1672,12 @@ Kuota token menyusul bersama paket.
 (migrasi sudah diterapkan ke database pengembangan), dan uji `tests/integration/test_manager.py`. Isian wajib role
 diisi dari percakapan atau ditanyakan. Belum dicoba lewat halaman dengan backend sungguhan dan akun pengguna.
 
+**Tahap 2 selesai (13 Desember 2026):** manajer mengusulkan role baru dan alur (mengerjakan, memeriksa oleh role lain,
+persetujuan akhir), sekali setujui. Alur disimpan di `manager_flows`; relasinya (`agent_relations.flow_id`) hanya
+berlaku untuk tugas yang memakainya. Role baru bermode Lengkapi. Role atau alur baru hanya oleh pemilik atau admin.
+Migrasi sudah diterapkan ke database pengembangan. Belum dicoba di akun `lowhanfish` dengan model dan pekerja
+sungguhan, dan belum lewat WhatsApp (tahap 4).
+
 **Diputuskan:**
 
 - Alur disimpan per jenis pekerjaan sebagai milik manajer dan ditempelkan hanya ke tugas yang cocok; relasi lama

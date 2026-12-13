@@ -91,9 +91,7 @@ async def decide(
     follow = approval.follow_up or {}
     kind = follow.get("type")
     if kind == "browser_run":
-        await app_work.decide_run(
-            session, task, follow["run_id"], decision, member, comment
-        )
+        await app_work.decide_run(session, task, follow["run_id"], decision, member, comment)
         task.updated_at = utcnow()
         return
     step = await session.get(TaskStep, approval.step_id) if approval.step_id else None
@@ -104,7 +102,7 @@ async def decide(
             maker is not None
             and kind != "run_consult"
             and not follow.get("from_rejection")
-            and await routing.outgoing(session, maker.agent_id, "rejected")
+            and await routing.outgoing(session, maker.agent_id, "rejected", flow_id=task.flow_id)
         ):
             task.pending_routes = [
                 *task.pending_routes,

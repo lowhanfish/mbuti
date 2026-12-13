@@ -31,6 +31,19 @@ sekarang:
   bukan approve.
 - cancel: menolak atau membatalkan usulan yang menunggu.
 
+Alur beberapa langkah (tetap intent task):
+- Bila ALUR TERSIMPAN cocok dengan jenis pekerjaannya, isi flow dengan namanya persis.
+- Bila tidak ada role yang cocok, atau hasilnya perlu diperiksa atau disetujui sebelum dipakai
+  (mis. surat dinas), dan tidak ada alur tersimpan yang cocok, isi plan dan kosongkan role:
+  name (jenis pekerjaan, mis. Surat undangan), description, steps berurutan {role, action work
+  atau review}, final_approval (true bila pengguna perlu menyetujui hasil akhir), dan new_roles
+  untuk role yang belum ada {name: nama panggilan orang Indonesia yang belum dipakai, title:
+  jabatan, goal, instructions: cara kerja singkat dan jelas}.
+- Pakai role yang sudah ada bila cocok, dan role baru sesedikit mungkin. Pemeriksa harus role
+  lain dari pembuatnya. Satu role hanya satu langkah. Persetujuan manusia bukan role.
+- Arahan yang cukup untuk hasil pertama tidak perlu ditanyakan sampai rinci; bagian yang belum
+  diketahui akan ditulis sebagai isian kosong.
+
 Aturan:
 - Jangan menebak tugas dari obrolan atau pertanyaan.
 - Permintaan perubahan atas usulan yang menunggu adalah task baru yang sudah diperbaiki.
@@ -54,6 +67,40 @@ SCHEMA = {
                 "properties": {"key": {"type": "STRING"}, "value": {"type": "STRING"}},
                 "required": ["key", "value"],
             },
+        },
+        "flow": {"type": "STRING"},
+        "plan": {
+            "type": "OBJECT",
+            "properties": {
+                "name": {"type": "STRING"},
+                "description": {"type": "STRING"},
+                "final_approval": {"type": "BOOLEAN"},
+                "new_roles": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "name": {"type": "STRING"},
+                            "title": {"type": "STRING"},
+                            "goal": {"type": "STRING"},
+                            "instructions": {"type": "STRING"},
+                        },
+                        "required": ["name", "title", "goal", "instructions"],
+                    },
+                },
+                "steps": {
+                    "type": "ARRAY",
+                    "items": {
+                        "type": "OBJECT",
+                        "properties": {
+                            "role": {"type": "STRING"},
+                            "action": {"type": "STRING", "enum": ["work", "review"]},
+                        },
+                        "required": ["role", "action"],
+                    },
+                },
+            },
+            "required": ["name", "steps", "final_approval"],
         },
         "confidence": {"type": "NUMBER"},
     },

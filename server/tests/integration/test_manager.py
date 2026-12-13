@@ -2,9 +2,19 @@
 
 from sqlalchemy import select
 
-from app.models import LlmCall, Task
+from app.models import Agent, LlmCall, Task
 from app.services.manager import chat
-from tests.integration.tasks import ScriptedLlm
+from tests.integration.tasks import (
+    ScriptedLlm,
+    create_task,
+    decide,
+    detail,
+    pending,
+    review,
+    run,
+    shape,
+    work,
+)
 from tests.integration.test_tasks import set_agent
 from tests.integration.world import add_agents
 
@@ -115,3 +125,69 @@ async def test_required_inputs_are_asked_before_a_proposal(
     await member.post(f"{URL}/usulan/{proposal['id']}/setujui")
     async with database() as session:
         assert (await session.scalar(select(Task.inputs))) == {"tujuan": "Kepala Bidang"}
+
+
+def letter_plan(checker="Tegar", **extra):
+    roles = [
+        {"name": n, "title": t, "goal": g, "instructions": "Ikuti tata naskah dinas."}
+        for n, t, g in (
+            ("Rani", "Penyusun Surat", "Menyusun surat dinas yang rapi."),
+            ("Tegar", "Pemeriksa Surat", "Memeriksa surat sebelum dipakai."),
+        )
+    ]
+    steps = [{"role": "Rani", "action": "work"}, {"role": checker, "action": "review"}]
+    plan = {"name": "Surat undangan", "final_approval": True, "new_roles": roles, "steps": steps}
+    return say("task", title="Surat undangan rapat", brief="Undangan rapat.", plan=plan, **extra)
+
+
+async def test_from_empty_to_reviewed_and_approved_letter(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    owner = await sign_in("a_owner")
+    same = letter_plan(checker="Rani")
+    llm = ScriptedLlm(
+        letter_plan(), say("task", title="Undangan kedua", flow="Surat undangan"), same
+    )
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+
+    messages = await send(owner, "buatkan surat undangan")
+    proposal = messages[-1]["proposal"]
+    assert [r["name"] for r in proposal["new_roles"]] == ["Rani", "Tegar"]
+    async with database() as session:
+        assert (await session.scalar(select(Agent.id))) is None
+
+    response = await owner.post(f"{URL}/usulan/{messages[-1]['id']}/setujui")
+    task_id = [m for m in response.json()["data"] if m["proposal"]][-1]["proposal"]["task_id"]
+    assert task_id, response.text
+
+    await run(database, task_id, ScriptedLlm(work("Draf."), review("approved")))
+    result = await detail(owner, task_id)
+    assert shape(result) == [("Rani", "work", "done"), ("Tegar", "review", "done")]
+    [waiting] = pending(result)
+    assert (await decide(owner, waiting["id"], "approved")).status_code == 200
+    assert (await detail(owner, task_id))["status"] == "completed"
+
+    # Alurnya tersimpan dan dipakai lagi tanpa membuat role; relasinya tidak tampil di peta
+    graph = (await owner.get("/api/v1/admin/relasi/graph")).json()["data"]
+    assert graph["relations"] == []
+    messages = await send(owner, "satu lagi")
+    assert messages[-1]["proposal"]["flow_name"] == "Surat undangan"
+    assert "Surat undangan: " in llm.prompt(1) and "Tegar (memeriksa)" in llm.prompt(1)
+
+    # Pembuat tidak boleh memeriksa hasilnya sendiri
+    messages = await send(owner, "buat alur lain")
+    assert messages[-1]["proposal"] is None
+
+    # Tugas biasa untuk role yang sama tidak ikut diperiksa
+    async with database() as session:
+        rani = await session.scalar(select(Agent.id).where(Agent.name == "Rani"))
+    plain = await create_task(owner, str(rani))
+    await run(database, plain, ScriptedLlm(work("Catatan.")))
+    assert shape(await detail(owner, plain)) == [("Rani", "work", "done")]
+
+
+async def test_member_cannot_create_roles(world, sign_in, database, monkeypatch):
+    member = await sign_in("a_member")
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: ScriptedLlm(letter_plan()))
+    messages = await send(member, "buatkan surat")
+    assert messages[-1]["proposal"] is None and "pemilik atau admin" in messages[-1]["body"]

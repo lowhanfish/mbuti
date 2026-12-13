@@ -6,7 +6,7 @@ import { Badge, Button, Card, EmptyState, PageHeader, SkeletonCard } from "../..
 import { Icon } from "../../_components/admin-icons";
 import { fieldClasses } from "../../_components/ui/field";
 import { useDecideProposal, useResponseMessages, useSendMessage } from "./hooks/crud";
-import type { ManagerMessage } from "./types";
+import type { ManagerMessage, ManagerProposal } from "./types";
 
 const EXAMPLES = ["Tugas apa yang sedang berjalan?", "Siapa yang bisa membuat surat?", "Buatkan caption untuk acara besok"];
 
@@ -129,11 +129,12 @@ function Bubble({ message, busy, onDecide }: { message: ManagerMessage; busy: bo
       {proposal && (
         <div className="w-full rounded-2xl border border-brand/25 bg-surface p-4 space-y-2">
           <p className="text-xs font-semibold text-muted">
-            Usulan tugas untuk {proposal.agent_name} · {proposal.agent_title}
+            {proposal.steps?.length ? `Usulan alur: ${proposal.flow_name}` : `Usulan tugas untuk ${proposal.agent_name} · ${proposal.agent_title}`}
           </p>
           <p className="text-sm font-bold text-ink">{proposal.title}</p>
           {proposal.brief && <p className="text-sm text-muted whitespace-pre-wrap break-words">{proposal.brief}</p>}
-          {proposal.inputs.length > 0 && (
+          {proposal.steps?.length > 0 && <FlowSteps proposal={proposal} />}
+          {proposal.inputs?.length > 0 && (
             <dl className="text-sm space-y-1">
               {proposal.inputs.map((input) => (
                 <div key={input.key}>
@@ -169,5 +170,40 @@ function Bubble({ message, busy, onDecide }: { message: ManagerMessage; busy: bo
         </div>
       )}
     </div>
+  );
+}
+
+function FlowSteps({ proposal }: { proposal: ManagerProposal }) {
+  const fresh = new Map(proposal.new_roles.map((role) => [role.name, role]));
+  const pending = proposal.status === "pending";
+  return (
+    <ol className="space-y-2 text-sm">
+      {proposal.steps.map((step, index) => {
+        const role = fresh.get(step.name);
+        return (
+          <li key={step.name} className="rounded-xl bg-brand-soft/60 px-3 py-2">
+            <p className="text-ink">
+              <span className="font-semibold">
+                {index + 1}. {step.name}
+              </span>{" "}
+              · {step.title} · {step.action === "review" ? "memeriksa" : "mengerjakan"}
+              {role && pending && (
+                <span className="ml-2">
+                  <Badge variant="accent">Role baru</Badge>
+                </span>
+              )}
+            </p>
+            {role && (
+              <details className="text-muted">
+                <summary className="cursor-pointer text-xs font-semibold">Tujuan dan cara kerja</summary>
+                <p className="mt-1">{role.goal}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words">{role.instructions}</p>
+              </details>
+            )}
+          </li>
+        );
+      })}
+      {proposal.final_approval && <li className="px-3 text-muted">{proposal.steps.length + 1}. Anda menyetujui hasil akhirnya</li>}
+    </ol>
   );
 }

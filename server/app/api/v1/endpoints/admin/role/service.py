@@ -67,6 +67,7 @@ def _items_query(organization_id: uuid.UUID):
         .select_from(AgentRelation)
         .where(
             AgentRelation.deleted_at.is_(None),
+            AgentRelation.flow_id.is_(None),
             or_(
                 AgentRelation.source_agent_id == Agent.id,
                 AgentRelation.target_agent_id == Agent.id,

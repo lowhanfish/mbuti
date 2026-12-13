@@ -18,6 +18,47 @@ const push = (ctx: MockContext, self: MockMembership, direction: "in" | "out", b
   ctx.db.manager_messages.push({ id: newId("pesan"), member_id: self.id, direction, body, proposal, created_at: nowIso() });
 };
 
+const NO_FLOW = { flow_id: null, flow_name: null, description: "", final_approval: false, new_roles: [], steps: [] };
+
+const NEW_ROLES = [
+  { name: "Wulan", title: "Penyusun Surat", goal: "Menyusun surat dinas yang rapi.", instructions: "Ikuti tata naskah dinas." },
+  { name: "Galih", title: "Pemeriksa Surat", goal: "Memeriksa surat sebelum dipakai.", instructions: "Periksa isi, bahasa, dan format." },
+];
+
+const letterPlan = (message: string): MockManagerMessage["proposal"] => ({
+  status: "pending",
+  agent_id: "",
+  agent_name: "Wulan",
+  agent_title: "Penyusun Surat",
+  title: message.slice(0, 150),
+  brief: message,
+  app_name: null,
+  inputs: [],
+  flow_id: null,
+  flow_name: "Surat undangan",
+  description: "Surat undangan disusun lalu diperiksa.",
+  final_approval: true,
+  new_roles: NEW_ROLES,
+  steps: [
+    { name: "Wulan", title: "Penyusun Surat", agent_id: null, action: "work" },
+    { name: "Galih", title: "Pemeriksa Surat", agent_id: null, action: "review" },
+  ],
+  task_id: null,
+  message: "",
+});
+
+/** Role baru data contoh; relasi alurnya tidak disimulasikan. */
+const createRoles = (ctx: MockContext, self: MockMembership) => {
+  const template = ctx.db.agents.find((a) => a.organization_id === self.organization_id && a.status === "active") ?? ctx.db.agents[0];
+  return NEW_ROLES.map((role) => {
+    const found = ctx.db.agents.find((a) => a.organization_id === self.organization_id && a.name === role.name);
+    if (found) return found.id;
+    const agent = { ...structuredClone(template), ...role, id: newId("agent"), input_spec: [], owner_member_id: self.id };
+    ctx.db.agents.push(agent);
+    return agent.id;
+  });
+};
+
 /** Tiruan pembacaan model: sapaan, pertanyaan, atau tugas. Backend memakai model sungguhan. */
 const reply = (ctx: MockContext, self: MockMembership, message: string) => {
   const roles = ctx.db.agents.filter((a) => a.organization_id === self.organization_id && a.status === "active");
@@ -26,11 +67,13 @@ const reply = (ctx: MockContext, self: MockMembership, message: string) => {
     return push(ctx, self, "out", `Role aktif: ${roles.map((r) => `${r.name} (${r.title})`).join(", ") || "belum ada"}.`);
   }
   if (self.access_role === "viewer") return push(ctx, self, "out", "Pemantau tidak dapat memberi tugas. Minta pengelola mengubah hak akses Anda.");
-  const agent = roles.find((r) => message.toLowerCase().includes(r.name.toLowerCase())) ?? roles[0];
-  if (!agent) return push(ctx, self, "out", "Belum ada role aktif. Buat dulu di menu Role, lalu beri tugas lewat saya.");
   for (const old of ctx.db.manager_messages) {
     if (old.member_id === self.id && old.proposal?.status === "pending") old.proposal.status = "cancelled";
   }
+  // Tiruan rencana dari kosong: pesan berisi "undangan" mengusulkan dua role baru dan alurnya
+  if (/undangan/i.test(message)) return push(ctx, self, "out", "Saya usulkan alur surat undangan.", letterPlan(message));
+  const agent = roles.find((r) => message.toLowerCase().includes(r.name.toLowerCase())) ?? roles[0];
+  if (!agent) return push(ctx, self, "out", "Belum ada role aktif. Buat dulu di menu Role, lalu beri tugas lewat saya.");
   push(ctx, self, "out", `Saya usulkan dikerjakan ${agent.name}.`, {
     status: "pending",
     agent_id: agent.id,
@@ -41,6 +84,7 @@ const reply = (ctx: MockContext, self: MockMembership, message: string) => {
     app_name: null,
     // Tiruan: semua isian diisi dari pesannya; backend hanya mengisi yang benar-benar disebut
     inputs: agent.input_spec.map((f) => ({ key: f.key, label: f.label, value: message })),
+    ...NO_FLOW,
     task_id: null,
     message: "",
   });
@@ -83,6 +127,7 @@ export const manajerRoutes: MockRoute[] = [
       if (isFailure(self)) return self;
       const proposal = pending(ctx, self);
       if ("body" in proposal) return proposal;
+      if (proposal.new_roles.length) proposal.agent_id = createRoles(ctx, self)[0];
       const create = tugasRoutes.find((r) => r.method === "POST" && r.path.endsWith("/tugas/create"))!;
       const created = await create.handler({
         ...ctx,

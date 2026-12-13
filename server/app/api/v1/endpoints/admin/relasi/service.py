@@ -33,6 +33,8 @@ def _live_relations(organization_id: uuid.UUID):
     return (
         AgentRelation.organization_id == organization_id,
         AgentRelation.deleted_at.is_(None),
+        # Relasi milik alur manajer tidak tampil dan tidak diubah di peta
+        AgentRelation.flow_id.is_(None),
     )
 
 

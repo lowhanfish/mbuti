@@ -34,7 +34,7 @@ from app.models.browser import (
     BrowserRunEvent,
 )
 from app.models.jadwal import CalendarDay, MemberLeave, Schedule, ScheduleRun, WorkShift
-from app.models.manajer import ManagerMessage
+from app.models.manajer import ManagerFlow, ManagerMessage
 from app.models.organisasi import Membership, Organization, Unit
 from app.models.pengetahuan import (
     Document,
@@ -90,6 +90,7 @@ __all__ = [
     "LetterSample",
     "Letterhead",
     "ResultDocument",
+    "ManagerFlow",
     "ManagerMessage",
     "MemberLeave",
     "FlowHuman",
