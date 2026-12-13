@@ -40,13 +40,15 @@ STATUS_LABELS = {
 }
 
 
-async def history(session: AsyncSession, member: CurrentMember) -> list[ManagerMessage]:
+async def history(
+    session: AsyncSession, member: CurrentMember, limit: int = HISTORY
+) -> list[ManagerMessage]:
     """Pesan terakhir anggota ini, lama ke baru."""
     rows = await session.scalars(
         select(ManagerMessage)
         .where(ManagerMessage.member_id == member.membership.id)
         .order_by(ManagerMessage.created_at.desc(), ManagerMessage.id)
-        .limit(HISTORY)
+        .limit(limit)
     )
     return list(rows)[::-1]
 

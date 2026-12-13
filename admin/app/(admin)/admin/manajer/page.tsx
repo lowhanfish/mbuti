@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, Card, EmptyState, PageHeader, SkeletonCard } from "../../_components/ui";
 import { Icon } from "../../_components/admin-icons";
 import { fieldClasses } from "../../_components/ui/field";
@@ -14,6 +14,9 @@ const EXAMPLES = [
   "Buatkan caption untuk acara besok",
   "Setiap hari kerja jam 8, buatkan caption",
 ];
+
+/** Banyaknya pesan yang dimuat sekali tarik */
+const PAGE = 30;
 
 const STATUS = {
   done: "Tugas dibuat",
@@ -30,18 +33,37 @@ const ROUTINE = {
 } as const;
 
 export default function ManajerPage() {
-  const { List, isLoading, isError, error, refetch } = useResponseMessages();
-  const send = useSendMessage();
-  const decide = useDecideProposal();
+  const [limit, setLimit] = useState(PAGE);
+  const { List, hasMore, loadingOlder, isLoading, isError, error, refetch } = useResponseMessages(limit);
+  const send = useSendMessage(limit);
+  const decide = useDecideProposal(limit);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const sending = send.isPending ? send.variables.text : null;
   const busy = send.isPending || decide.isPending;
   const failure = send.error ?? decide.error;
 
+  const box = useRef<HTMLDivElement>(null);
+  /** Jarak ke dasar saat pesan lama diminta, agar posisi baca tidak melompat */
+  const fromBottom = useRef<number | null>(null);
+  const newest = List.at(-1)?.id;
+  const oldest = List[0]?.id;
+
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
-  }, [List.length, sending]);
+  }, [newest, sending]);
+
+  useLayoutEffect(() => {
+    if (fromBottom.current === null || !box.current || loadingOlder) return;
+    box.current.scrollTop = box.current.scrollHeight - fromBottom.current;
+    fromBottom.current = null;
+  }, [oldest, loadingOlder]);
+
+  const older = () => {
+    if (!hasMore || loadingOlder || !box.current) return;
+    fromBottom.current = box.current.scrollHeight - box.current.scrollTop;
+    setLimit((value) => value + PAGE);
+  };
 
   const submit = (value: string) => {
     const message = value.trim();
@@ -68,7 +90,19 @@ export default function ManajerPage() {
         </Card>
       ) : (
         <Card className="p-4 sm:p-5">
-          <div className="flex flex-col gap-3 h-[55vh] overflow-y-auto p-1" aria-live="polite">
+          <div
+            ref={box}
+            onScroll={(event) => {
+              if (event.currentTarget.scrollTop < 40) older();
+            }}
+            className="flex flex-col gap-3 h-[55vh] overflow-y-auto p-1"
+            aria-live="polite"
+          >
+            {hasMore && (
+              <Button variant="outline" size="sm" className="self-center shrink-0" loading={loadingOlder} onClick={older}>
+                Lihat pesan sebelumnya
+              </Button>
+            )}
             {List.length === 0 && !sending && (
               <div className="m-auto flex flex-col items-center gap-3 text-center">
                 <p className="text-sm text-muted">Belum ada percakapan. Coba salah satu:</p>
@@ -81,14 +115,20 @@ export default function ManajerPage() {
                 </div>
               </div>
             )}
-            {List.map((message) => (
-              <Bubble
-                key={message.id}
-                message={message}
-                busy={busy}
-                onDecide={(action) => decide.mutate({ id: message.id, action })}
-                onChoose={submit}
-              />
+            {List.map((message, index) => (
+              <React.Fragment key={message.id}>
+                {dayOf(message.created_at) !== dayOf(List[index - 1]?.created_at) && (
+                  <p className="self-center rounded-full bg-brand-soft px-3 py-1 text-[11px] font-semibold text-muted">
+                    {dayOf(message.created_at)}
+                  </p>
+                )}
+                <Bubble
+                  message={message}
+                  busy={busy}
+                  onDecide={(action) => decide.mutate({ id: message.id, action })}
+                  onChoose={submit}
+                />
+              </React.Fragment>
             ))}
             {sending && (
               <>
@@ -137,12 +177,20 @@ export default function ManajerPage() {
   );
 }
 
-/** "23.59.24"; pesan dari hari lain diawali tanggalnya */
+/** "23.59.24"; tanggalnya ada di pembatas hari */
 function sentAt(value: string) {
+  return new Date(value).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+/** "Hari ini", "Kemarin", atau "12 Des 2026" */
+function dayOf(value?: string) {
+  if (!value) return "";
   const at = new Date(value);
-  const time = at.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  if (at.toDateString() === new Date().toDateString()) return time;
-  return `${at.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}, ${time}`;
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (at.toDateString() === new Date().toDateString()) return "Hari ini";
+  if (at.toDateString() === yesterday.toDateString()) return "Kemarin";
+  return at.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 }
 
 interface BubbleProps {

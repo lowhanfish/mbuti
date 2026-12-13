@@ -225,3 +225,17 @@ async def test_finished_task_is_reported_in_the_conversation(
     last = (await member.get(f"{URL}/pesan")).json()["data"][-1]
     assert last["body"].startswith("Tugas selesai: Caption acara besok.")
     assert last["link"] == f"/admin/tugas/{queued_tasks[0]}"
+
+
+async def test_conversation_is_loaded_in_parts(world, sign_in, monkeypatch):
+    member = await sign_in("a_member")
+    llm = ScriptedLlm(say("chat", "Satu."), say("chat", "Dua."))
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+    await send(member, "pertama")
+    await send(member, "kedua")
+
+    newest = (await member.get(f"{URL}/pesan?limit=2")).json()
+    assert [m["body"] for m in newest["data"]] == ["kedua", "Dua."]
+    assert newest["has_more"] is True
+    everything = (await member.get(f"{URL}/pesan?limit=4")).json()
+    assert len(everything["data"]) == 4 and everything["has_more"] is False

@@ -10,6 +10,7 @@ from app.api.deps import CurrentMember
 from app.models import Agent, Approval, ManagerMessage, ScheduleRun, Task, TaskStep
 
 LIMIT = 20
+PROPOSALS = 200
 ENDED = {
     "completed": "Tugas selesai",
     "failed": "Tugas berhenti (gagal)",
@@ -18,13 +19,21 @@ ENDED = {
 }
 
 
-async def collect(
-    session: AsyncSession, member: CurrentMember, messages: list[ManagerMessage]
-) -> list[dict]:
+async def collect(session: AsyncSession, member: CurrentMember) -> list[dict]:
     """Kabar untuk tugas yang dibuat dari percakapan ini, termasuk putaran tugas rutinnya."""
+    # Dari seluruh percakapan, bukan hanya yang sedang tampil: tugas rutin terus berkabar
+    # walau persetujuannya sudah lama tergulir
+    proposals = await session.scalars(
+        select(ManagerMessage.proposal)
+        .where(
+            ManagerMessage.member_id == member.membership.id,
+            ManagerMessage.proposal.is_not(None),
+        )
+        .order_by(ManagerMessage.created_at.desc())
+        .limit(PROPOSALS)
+    )
     task_ids, schedule_ids = set(), set()
-    for message in messages:
-        proposal = message.proposal or {}
+    for proposal in proposals:
         if proposal.get("task_id"):
             task_ids.add(proposal["task_id"])
         if schedule_id := (proposal.get("routine") or {}).get("schedule_id"):

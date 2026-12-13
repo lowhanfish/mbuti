@@ -3532,6 +3532,9 @@ interface ManagerMessage {
 // Selain pesan tersimpan, daftar memuat kabar tugas yang dibuat dari percakapan ini (menunggu persetujuan
 // Anda; selesai atau berhenti). Disusun saat dibaca, tidak disimpan, dan diurutkan menurut waktunya.
 // id-nya "persetujuan-<id>" atau "tugas-<id>". Halaman memuat ulang tiap 5 detik.
+// Semua rute percakapan menerima ?limit= (bawaan 30, paling banyak 1000): pesan terakhir sebanyak itu, dengan
+// `has_more: true` di samping `data` bila masih ada yang lebih lama. Halaman menambah limit 30 lewat tombol
+// "Lihat pesan sebelumnya" atau saat digulir sampai atas.
 interface ManagerProposal {
   kind: "task" | "routine" | "choice"; // tugas sekali jalan, tugas rutin, atau pilihan
   routine: ManagerRoutine | null;      // hanya untuk kind "routine"

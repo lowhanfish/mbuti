@@ -1768,6 +1768,9 @@ aturan otomatis (0.23f).
 
 **Perlu dibereskan atau dicek:**
 
+- [x] Halaman Manajer (disepakati 14 Desember): satu percakapan tanpa sesi; 30 pesan terakhir, yang lebih lama lewat
+      tombol *Lihat pesan sebelumnya* atau gulir ke atas; pembatas tanggal. Menyusul bila terasa perlu: pencarian, dan
+      strip berisi yang masih menunggu persetujuan.
 - [ ] Brankas *mengubah data: otomatis* juga menekan tombol hapus tanpa bertanya.
 - [ ] Periksa isian (UJI COBA) ganda di e-Kinerja dari dua tugas 11 Desember.
 - [x] Rantai Multimedia di-commit dan di-push (13 Desember). Sebelum itu ditutup: program dari ruang kerja

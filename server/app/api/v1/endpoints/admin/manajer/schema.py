@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.api.v1.common import RequestModel
+from app.api.v1.common import ApiResponse, RequestModel
 from app.services.schedule.rules import ScheduleRule
 
 
@@ -81,3 +81,8 @@ class MessageItem(BaseModel):
     link: str | None = None
     link_label: str | None = None
     created_at: datetime.datetime
+
+
+class Conversation(ApiResponse[list[MessageItem]]):
+    # Masih ada pesan yang lebih lama dari yang dikirim
+    has_more: bool = False

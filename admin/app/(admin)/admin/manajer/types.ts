@@ -62,6 +62,14 @@ export interface ManagerMessage {
   created_at: string;
 }
 
+export interface Conversation {
+  success: boolean;
+  message: string;
+  data: ManagerMessage[];
+  /** Masih ada pesan yang lebih lama */
+  has_more: boolean;
+}
+
 export interface SendMessageInterface {
   text: string;
 }
