@@ -15,7 +15,7 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
 
 - [x] A1. Minta pekerjaan yang belum ada rolenya, mis. "buatkan surat undangan rapat, periksa dulu sebelum jadi".
       Harapan: usul role dan alur (pembuat bukan pemeriksa), sekali setujui, lalu dikerjakan.
-      Hasil 14 Desember: berhasil dengan alur surat tersimpan sesudah perbaikan (ef86760); usul role **baru** belum diuji.
+      Hasil 14 Desember: berhasil dengan alur surat tersimpan sesudah perbaikan (ef86760); usul role **baru** berhasil diuji lewat WhatsApp (role Dina).
 - [x] A2. Ngobrol biasa dan bertanya (mis. "apa saja role saya?"). Harapan: dijawab, tidak menjadi tugas.
       Hasil 14 Desember: berhasil.
 - [x] A3. Minta tugas ke role yang sudah ada. Harapan: role yang dipilih benar, berjalan sesudah disetujui.
