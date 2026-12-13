@@ -38,6 +38,9 @@ class Inbound:
     provider_ref: str
     # ID pesan yang dibalas (fitur reply), bila ada
     reply_to_ref: str | None = None
+    # image, atau lampiran yang tidak bisa dibaca: too_large, failed, other
+    media: str = ""
+    image: bytes | None = None
 
 
 @dataclass
@@ -217,14 +220,23 @@ class GatewayChannel:
 
     def parse(self, payload: dict) -> list[Inbound]:
         phone = _clean(str(payload.get("from", "")))
-        if not phone or not payload.get("text"):
+        media = payload.get("media") if isinstance(payload.get("media"), dict) else {}
+        kind, image = str(media.get("kind") or ""), None
+        if kind == "image":
+            try:
+                image = base64.b64decode(str(media.get("data") or ""), validate=True)
+            except ValueError:
+                kind = "failed"
+        if not phone or not (payload.get("text") or kind):
             return []
         return [
             Inbound(
                 phone,
-                str(payload["text"]),
+                str(payload.get("text") or ""),
                 str(payload.get("id") or uuid.uuid4().hex),
                 payload.get("replyTo") or None,
+                media=kind,
+                image=image,
             )
         ]
 

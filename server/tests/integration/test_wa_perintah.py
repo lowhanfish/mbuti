@@ -1,10 +1,23 @@
 """WhatsApp memakai otak yang sama dengan halaman Manajer (PLANNING 0.23l tahap 4)."""
 
+import io
+import uuid
+
+from PIL import Image
 from sqlalchemy import select
 
-from app.models import AuditLog, ManagerMessage, SkillProposal, Task, WaMessage, WaRequest
+from app.models import (
+    AuditLog,
+    Letterhead,
+    ManagerMessage,
+    SkillProposal,
+    Task,
+    WaMessage,
+    WaRequest,
+)
 from app.services.manager import chat
-from app.services.wa import diskusi, kabar, pahami
+from app.services.wa import diskusi, kabar, masuk, pahami
+from app.services.wa.channel import Inbound
 from tests.integration.tasks import ScriptedLlm, review, run, work
 from tests.integration.test_manager import letter_plan
 from tests.integration.test_manager import say as answer
@@ -194,3 +207,37 @@ async def test_viewing_a_reviewed_result_shows_the_draft_and_the_review_note(
     reply = await say(database, f"#LIHAT-{code}")
     assert reply.index("Isi surat undangan.") < reply.index("*Catatan Tegar:*"), reply
     assert "Sudah sesuai." in reply
+
+
+async def test_an_image_is_answered_honestly_and_can_become_the_letterhead(
+    world, sign_in, database, monkeypatch
+):
+    owner = await sign_in("a_owner")
+    await verified(owner, database)
+    brains(monkeypatch, ScriptedLlm())
+    png = io.BytesIO()
+    Image.new("RGB", (40, 10), "white").save(png, "PNG")
+
+    async def picture(text="", media="image"):
+        inbound = Inbound(NORM, text, uuid.uuid4().hex, None, media, png.getvalue())
+        return await masuk.handle(database, inbound, "mock")
+
+    assert "belum bisa dibaca" in await picture(media="other")
+    assert "*jadikan kop*" in await picture()
+    async with database() as session:
+        assert (await session.scalar(select(Letterhead.id))) is None
+    reply = await say(database, "jadikan kop surat")
+    assert "dipasang sebagai kop" in reply, reply
+    assert "dipasang sebagai kop" in await picture("untuk kopnya pakai ini ya")
+    async with database() as session:
+        assert len((await session.scalars(select(Letterhead.id))).all()) == 1
+
+
+async def test_a_member_cannot_change_the_letterhead(world, sign_in, database, monkeypatch):
+    member = await sign_in("a_member")
+    await verified(member, database)
+    png = io.BytesIO()
+    Image.new("RGB", (40, 10), "white").save(png, "PNG")
+    inbound = Inbound(NORM, "jadikan kop", uuid.uuid4().hex, None, "image", png.getvalue())
+    reply = await masuk.handle(database, inbound, "mock")
+    assert "pemilik atau admin" in reply, reply

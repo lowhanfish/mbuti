@@ -35,6 +35,7 @@ from app.services.engine import app_work, approvals
 from app.services.formation import usulan
 from app.services.wa import (
     diskusi,
+    gambar,
     jawab,
     kabar,
     lihat,
@@ -203,6 +204,8 @@ async def handle(
             reply_to_ref=inbound.reply_to_ref,
             outcome="unverified" if not found else None,
         )
+        if found:
+            message.attachment = gambar.keep(found[1].organization_id, inbound)
         session.add(message)
         # Pesan masuk dicatat lebih dulu agar tetap ada walau pemrosesannya dibatalkan
         await session.commit()
@@ -217,7 +220,7 @@ async def handle(
             await get_channel().typing(phone, inbound.provider_ref or None)
         # Kabar selesainya tugas akibat pesan ini sudah ada di balasan; tidak dikirim dua kali
         session.info["wa_replying_phone"] = phone
-        reply, outcome = await _process(session, number, member, inbound)
+        reply, outcome = await _process(session, number, member, inbound, message)
         session.info.pop("wa_replying_phone", None)
         message.outcome = outcome
         # Diskusi dikaitkan ke pekerjaannya, agar tampil di halaman tugas
@@ -605,10 +608,16 @@ async def _chat(
     return said, "discuss"
 
 
-async def _process(session: AsyncSession, number, member, inbound: Inbound) -> tuple[str, str]:
+async def _process(
+    session: AsyncSession, number, member, inbound: Inbound, message: WaMessage
+) -> tuple[str, str]:
     answered = await _otp(session, member, inbound)
     if answered:
         return answered
+    # Gambar, atau perintah memakai gambar yang baru dikirim
+    pictured = await gambar.handle(session, member, inbound, message)
+    if pictured:
+        return pictured
     # "ya" atau "batal" atas usulan manajer
     confirmed = await manajer.confirm(session, number, member, inbound.text)
     if confirmed:

@@ -3351,6 +3351,10 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   24 jam. Bila model gagal, pemilik diminta membalas dengan keputusan. `outcome` pesan masuk: `discuss`.
 - **Permintaan baru** (PLANNING 0.23l tahap 4) diteruskan ke Manajer (bagian 25). Jalur perintah lama dan tabel
   `wa_commands` sudah dihapus. `outcome` pesan masuk: `manager`.
+- **Gambar dan lampiran.** Kiriman gateway memuat `media: {kind, data?}`: `image` (base64, maksimal 2 MB),
+  `too_large`, `failed`, atau `other`. Gambar dengan keterangan yang menyebut kop atau logo, atau disusul *jadikan
+  kop* dalam 30 menit, dipasang sebagai kop organisasi (pemilik atau admin; audit `surat.kop`) dan surat yang
+  menunggu keputusan pengirim dibuat ulang. Gambar lain dan jenis lampiran lain dijawab apa adanya. `outcome`: `media`.
 - Pesan masuk dan balasan yang terkait satu pekerjaan (lihat, diskusi, keputusan) disimpan dengan `request_id`-nya.
   Berkas yang diminta selalu diantrekan sesudah teks pengantarnya.
 - `GET /api/v1/admin/tugas/{task_id}/diskusi-wa` → `WaTalk[]`: per pekerjaan (`code`, `version`, `agent_name`,

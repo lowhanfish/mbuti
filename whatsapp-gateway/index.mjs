@@ -3,14 +3,14 @@
 //   POST /kirim  {to, text}                      -> {id}            (backend -> WhatsApp)
 //   POST /kirim-berkas {to, data(base64), fileName, mimetype, caption} -> {id}
 //   GET  /status                                  -> {connected, qr, phone} (butuh rahasia)
-//   webhook ke BACKEND_URL/api/v1/whatsapp/webhook/unofficial  {from, text, id, replyTo}  (WhatsApp -> backend)
+//   webhook ke BACKEND_URL/api/v1/whatsapp/webhook/unofficial  {from, text, media, id, replyTo}  (WhatsApp -> backend)
 // Kedua arah memakai header X-Gateway-Secret yang sama dengan WA_GATEWAY_SECRET di backend.
 // Akun tidak resmi bisa diblokir WhatsApp; pakai nomor khusus uji dan data tidak sensitif.
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { timingSafeEqual } from "node:crypto";
-import makeWASocket, { DisconnectReason, fetchLatestWaWebVersion, useMultiFileAuthState } from "@whiskeysockets/baileys";
+import makeWASocket, { DisconnectReason, fetchLatestWaWebVersion, useMultiFileAuthState, downloadMediaMessage } from "@whiskeysockets/baileys";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 
@@ -92,21 +92,40 @@ async function presence(to, state) {
 const typingDelay = (text) => Math.min(800 + String(text).length * 15, 3500);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Gambar ikut diteruskan (mis. kop surat). Berkas lain hanya diberitahukan jenisnya, agar pengirim
+// dijawab dengan jujur bahwa berkasnya belum bisa dibaca.
+const MAX_IMAGE_BYTES = 2_000_000;
+const OTHER_MEDIA = ["documentMessage", "documentWithCaptionMessage", "videoMessage", "audioMessage", "stickerMessage"];
+
+async function mediaOf(msg) {
+  const image = msg.message?.imageMessage;
+  if (!image) return OTHER_MEDIA.some((kind) => msg.message?.[kind]) ? { kind: "other" } : null;
+  if (Number(image.fileLength ?? 0) > MAX_IMAGE_BYTES) return { kind: "too_large" };
+  try {
+    const data = await downloadMediaMessage(msg, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage });
+    return { kind: "image", data: data.toString("base64") };
+  } catch (error) {
+    console.warn(`Gambar gagal diambil: ${error.message}`);
+    return { kind: "failed" };
+  }
+}
+
 async function forward(msg) {
   const text = textOf(msg.message);
   const from = senderOf(msg.key);
-  if (!text) return;
   if (!from) {
     console.warn(`Pesan diabaikan: pengirim ${msg.key.remoteJid} bukan percakapan pribadi atau tanpa nomor.`);
     return;
   }
+  const media = await mediaOf(msg);
+  if (!text && !media) return;
   noteInbound(msg, from);
   console.log(`Pesan masuk dari ${from.split("@")[0]}, diteruskan ke backend.`);
   try {
     const res = await fetch(`${BACKEND}/api/v1/whatsapp/webhook/unofficial`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Gateway-Secret": SECRET },
-      body: JSON.stringify({ from, text, id: msg.key.id, replyTo: replyOf(msg.message) }),
+      body: JSON.stringify({ from, text, media, id: msg.key.id, replyTo: replyOf(msg.message) }),
     });
     if (!res.ok) console.error(`Backend menolak pesan masuk (HTTP ${res.status}).`);
   } catch (error) {
