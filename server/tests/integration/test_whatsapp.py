@@ -14,13 +14,20 @@ from app.models import (
     Approval,
     ApprovalRecord,
     DownloadLog,
+    Membership,
     ResultDocument,
     WaMessage,
+    WaNumber,
     WaRequest,
     WaRoleSetting,
 )
 from app.models.base import utcnow
-from app.services.wa import masuk, outbox, pengingat
+from app.services.wa import (
+    masuk,
+    outbox,
+    pengingat,
+    perintah,
+)
 from app.services.wa.channel import GatewayChannel, Inbound
 from tests.integration.tasks import (
     ScriptedLlm,
@@ -742,3 +749,26 @@ async def test_owner_can_discuss_the_job_with_the_role(
     assert reply == "*Rani:* Sudah ke Tegar, dan tugasnya selesai."
     prompt = llm.prompt(5)
     assert "Keadaan tugas sekarang: selesai" in prompt and "Tegar mengerjakan: selesai" in prompt
+
+
+async def test_greeting_without_any_role_is_answered_honestly(world, sign_in, database):
+    owner = await sign_in("a_member")
+    await verified(owner, database)
+
+    reply = await say(database, "Assalamualaikum")
+    assert reply.startswith("Belum ada role"), reply
+    assert "Manajer" in reply
+
+
+async def test_task_request_without_any_role_points_to_the_manager(world, sign_in, database):
+    owner = await sign_in("a_member")
+    await verified(owner, database)
+    member = world.members["a_member"]
+
+    async with database() as session:
+        number = await session.scalar(select(WaNumber).where(WaNumber.member_id == member.id))
+        row = await session.get(Membership, member.id)
+        reply, outcome = await perintah.propose(
+            session, number, row, {"action": "task", "role": "Evin", "brief": "surat undangan"}
+        )
+    assert reply.startswith("Belum ada role") and outcome == "clarify", reply

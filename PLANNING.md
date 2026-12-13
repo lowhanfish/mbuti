@@ -1685,6 +1685,19 @@ sungguhan, dan belum lewat WhatsApp (tahap 4).
 - Saat mulai dari kosong, manajer menyusun role ringkas yang langsung aktif sesudah disetujui bersama rencananya.
   Tanya jawab lengkap bisa dilakukan belakangan.
 
+#### 0.23m Nomor WhatsApp milik tenant, bukan pemilik sistem (13 Desember 2026, keputusan pengguna)
+
+Ke depan **tidak ada nomor milik pemilik sistem**. Yang ada hanya nomor pemilik tenant atau nomor manajer.
+
+**Keadaan sekarang:** satu nomor pengirim (+46, "Beevora Labs") tersambung lewat `whatsapp-gateway/` dan dipakai
+seluruh MBUTI. Nomor pribadi anggota didaftarkan terpisah di menu WhatsApp.
+
+**Catatan Claude, belum ditegaskan:** dipahami sebagai tiap tenant menyambungkan nomornya sendiri sebagai nomor
+manajer, sehingga penghubung harus bisa memegang satu sesi per tenant. Belum diputuskan: apakah nomor manajer
+terpisah dari nomor pribadi pemilik, dan bagaimana tenant yang belum punya nomor. Terkait tahap 4 di 0.23l.
+
+**Status:** belum dikerjakan; nomor +46 masih dipakai sampai itu selesai.
+
 ### 0.24 Daftar kerja berikutnya (13 Desember 2026)
 
 **Baca bagian ini dulu** bila ditanya apa yang belum atau akan dikerjakan. Perbarui setiap ada yang selesai. Daftar di
@@ -1709,6 +1722,8 @@ masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
 dipakai sebagai contoh. Akun utama pengguna tidak disentuh. Sebelum menghapus, tampilkan dulu isinya dan minta
 persetujuan. **Selesai 13 Desember:** unit, role, relasi, versi role, dokumen, dan permintaan alat akun itu dihapus permanen;
 akun, organisasi, catatan audit, dan catatan biaya dipertahankan. Cadangan: `~/mbuti-cadangan/mbuti-20261213-045447.tar.gz`.
+
+**Menyertai nomor 1 (tahap 4):** nomor WhatsApp per tenant atau manajer; nomor milik pemilik sistem dihapus (0.23m).
 
 **Menyusul bersama paket:** batas slot role per paket; manajer menawarkan slot kosong (0.23b).
 

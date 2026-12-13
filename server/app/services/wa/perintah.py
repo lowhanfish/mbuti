@@ -43,6 +43,10 @@ NO = {"batal", "batalkan", "tidak", "jangan", "gak", "nggak", "enggak", "ga", "t
 # Balasan konfirmasi harus pendek; kalimat panjang dibaca ulang sebagai pesan biasa
 MAX_CONFIRM_WORDS = 4
 CONNECT_NOTE = "Sambungan diminta lewat WhatsApp"
+NO_ROLE = (
+    "Belum ada role di organisasi Anda, jadi belum ada yang bisa menjawab di WhatsApp. Buka "
+    "menu *Manajer* di aplikasi web, sampaikan pekerjaannya, lalu setujui role yang diusulkan."
+)
 VIEWER = (
     "Pemantau tidak dapat memberi perintah. Minta pengelola organisasi mengubah hak akses Anda."
 )
@@ -117,12 +121,14 @@ async def propose(
     if member.access_role == "viewer":
         return VIEWER, "refused"
     roles = await roles_for(session, member.organization_id)
+    if not roles:
+        return NO_ROLE, "clarify"
     agent = _match(roles, wanted.get("role", ""))
     if agent is None:
-        names = ", ".join(r.name for r in roles) or "(belum ada role)"
+        names = ", ".join(r.name for r in roles)
         return (
             f"Untuk role yang mana? Role yang ada: {names}. Sebutkan namanya, mis. "
-            f'"{roles[0].name if roles else "Rani"}, tolong ..."',
+            f'"{roles[0].name}, tolong ..."',
             "clarify",
         )
     action = wanted.get("action", "task")

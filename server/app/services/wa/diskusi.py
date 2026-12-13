@@ -49,7 +49,7 @@ from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.embedding import get_embedding_provider
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
 from app.services.tools.catalog import CATALOG, map_tool
-from app.services.wa import kabar, pahami, parse, permintaan, tampilan
+from app.services.wa import kabar, pahami, parse, perintah, permintaan, tampilan
 
 logger = logging.getLogger("mbuti.wa")
 
@@ -530,7 +530,8 @@ async def talk(
     """
     agent, task, step = await _speaker(session, member, text, request)
     if agent is None:
-        return None
+        # Tanpa role tidak ada yang bisa menjawab; mencoba lagi tidak akan menolong
+        return perintah.NO_ROLE if request is None else None
     if await used_today(session, number.phone) >= DAILY_LIMIT:
         return (
             f"*{agent.name}:* Maaf, obrolan lewat WhatsApp hari ini sudah mencapai batas. Kita "
