@@ -3349,22 +3349,8 @@ Kode persetujuan, aturan ambigu, dan catatan audit tidak bergantung pada kanal.
   `open`). Pengingat keputusan hanya bila belum disebut di 4 pesan keluar terakhir. Biaya tercatat di `llm_calls`
   dengan `kind: wa_diskusi`, **tidak** dihitung ke batas biaya bulanan; paling banyak 50 balasan diskusi per nomor per
   24 jam. Bila model gagal, pemilik diminta membalas dengan keputusan. `outcome` pesan masuk: `discuss`.
-- **Perintah** (PLANNING 0.17 butir 1, dibangun 5 Desember 2026): pesan bebas yang berisi permintaan baru untuk
-  salah satu role, dipahami model bila yakin (`confidence` ≥ 0,8; model diberi daftar nama role organisasi). Tiga
-  jenis (`wa_commands.kind`):
-  - `task`: tugas untuk role. MBUTI merangkum (judul dan arahan) dan baru membuat tugas sesudah pengirimnya membalas
-    pendek *ya* (maks 4 kata: ya, oke, boleh, lanjut, jalankan, mulai, setuju); *batal* membatalkan; pesan
-    perbaikan menggantikan rangkuman. Rangkuman berlaku 30 menit dan hanya bila sesudahnya tidak ada persetujuan
-    pekerjaan baru yang menunggu. Tugas dibuat seperti `POST /tugas/create` atas nama pengirim, dengan batas biaya
-    bawaan organisasi; aturan yang sama berlaku (role aktif, isian wajib, batas biaya). Gagal dijawab dengan
-    alasannya dan tautan ke aplikasi. Jejak audit `tugas.buat` dengan target "… lewat WhatsApp".
-  - `skill`: cara kerja baru (16.12), dirangkum lalu dimulai sesudah *ya*; hanya pemilik, admin, atau penanggung
-    jawab role. Jejak audit `role.cara_kerja`.
-  - `connect`: sambungan role ke aplikasi lain dicatat di `tool_requests` (`skill_name` "Sambungan diminta lewat
-    WhatsApp") tanpa konfirmasi; pemasangannya kelak disetujui pengelola organisasi lewat WhatsApp.
-  - Pemantau tidak memberi perintah. Role yang tidak dikenali dijawab dengan daftar role. Tugas dari perintah
-    dikabarkan ke nomor pemberinya saat selesai atau berhenti (tanpa ajakan "kirim hasilnya", karena hasil hanya
-    bisa diminta lewat pekerjaan berkode K). `outcome` pesan masuk: `command`.
+- **Permintaan baru** (PLANNING 0.23l tahap 4) diteruskan ke Manajer (bagian 25). Jalur perintah lama dan tabel
+  `wa_commands` sudah dihapus. `outcome` pesan masuk: `manager`.
 - Pesan masuk dan balasan yang terkait satu pekerjaan (lihat, diskusi, keputusan) disimpan dengan `request_id`-nya.
   Berkas yang diminta selalu diantrekan sesudah teks pengantarnya.
 - `GET /api/v1/admin/tugas/{task_id}/diskusi-wa` → `WaTalk[]`: per pekerjaan (`code`, `version`, `agent_name`,
@@ -3585,5 +3571,14 @@ Perilaku:
   transaksi. Persetujuan hasil akhir muncul di menu Persetujuan.
 - Alur disimpan per jenis pekerjaan. Relasinya hanya berlaku untuk tugas yang memakai alur itu, dan tidak tampil di
   peta relasi. Alur bernama sama menggantikan yang lama. Alur yang rolenya terhapus atau dijeda tidak ditawarkan.
+- **WhatsApp (tahap 4).** Pesan dari nomor terverifikasi memakai layanan dan riwayat yang sama. Yang masuk ke
+  Manajer: permintaan baru, sapaan, pesan saat tidak ada pekerjaan yang menunggu atau baru dibicarakan, dan balasan
+  selama 30 menit sesudah Manajer bertanya atau mengusulkan. Tetap di jalur pekerjaan: kode dan tagar, balasan
+  (reply) pada pesan MBUTI, keputusan, melihat hasil, tambahan atas pekerjaan yang sedang atau baru selesai, dan
+  pesan yang menyebut nama role (dijawab role itu).
+- Di WhatsApp usulan ditulis lengkap; *ya* atau *batal* pendek (maks 4 kata) berlaku 30 menit. Usulan menyimpan
+  `number_id`; kabar tugas selesai atau berhenti dikirim ke nomor itu.
+- Maksud `skill` (cara kerja baru untuk role) hanya berjalan dari WhatsApp; di web pengguna diarahkan ke sana.
+  Sambungan ke aplikasi lain belum tersedia.
 - Batas laju `RATE_MANAGER_PER_MINUTE` (20). Obrolan tidak masuk jejak audit; tugasnya tercatat `tugas.buat`.
 

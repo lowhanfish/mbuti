@@ -14,7 +14,7 @@ import datetime
 import logging
 import re
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import settings
@@ -38,11 +38,11 @@ from app.services.wa import (
     jawab,
     kabar,
     lihat,
+    manajer,
     otp,
     outbox,
     pahami,
     parse,
-    perintah,
     permintaan,
     tampilan,
 )
@@ -331,17 +331,7 @@ async def _read(session: AsyncSession, member, phone: str, inbound: Inbound) -> 
         )
     )
     history = [(row.direction, row.body) for row in reversed(earlier)]
-    # Pemantau tidak memberi perintah, jadi model tidak diberi daftar role
-    agents = (
-        []
-        if member.access_role == "viewer"
-        else await perintah.roles_for(session, member.organization_id)
-    )
-    roles = [r.name for r in agents]
-    titles = {r.name: r.title for r in agents}
-    understood = await pahami.understand(
-        inbound.text, jobs, history, replied, roles=roles, titles=titles
-    )
+    understood = await pahami.understand(inbound.text, jobs, history, replied)
     return understood or parse.read(inbound.text)
 
 
@@ -414,35 +404,70 @@ SHORT_YES = 5
 FINISHED = ("completed", "failed", "cancelled")
 
 
-async def _follows_up(session: AsyncSession, number, member, command: dict) -> bool:
+async def _follows_up(session: AsyncSession, number, member, text: str) -> bool:
     """
-    Perintah yang melanjutkan pekerjaan yang baru selesai disusun role (yang melihat hasilnya),
-    bukan dari kata-kata pesan itu saja.
+    Permintaan yang menambahi pekerjaan yang sedang berjalan atau baru selesai dibicarakan dengan
+    role-nya (yang melihat hasilnya), kecuali pesannya menyebut role lain.
     """
-    request = await session.scalar(
-        select(WaRequest)
-        .where(
-            WaRequest.member_id == member.id,
-            WaRequest.number_id == number.id,
-            WaRequest.created_at >= utcnow() - RECENT,
-        )
-        .order_by(WaRequest.created_at.desc())
-        .limit(1)
-    )
-    task = await session.get(Task, request.task_id) if request else None
-    if command.get("action", "task") != "task":
-        return False
-    # Tambahan atas pekerjaan yang sedang berjalan juga dibaca role, bukan dijadikan tugas baru
     run = await diskusi.working_run(session, member)
     if run is not None:
-        agent = await session.get(Agent, run.agent_id)
-        role = command.get("role", "").lower()
-        return not role or (agent is not None and agent.name.lower() == role)
-    if task is None or task.status not in FINISHED:
+        agent_id = run.agent_id
+    else:
+        request = await session.scalar(
+            select(WaRequest)
+            .where(
+                WaRequest.member_id == member.id,
+                WaRequest.number_id == number.id,
+                WaRequest.created_at >= utcnow() - RECENT,
+            )
+            .order_by(WaRequest.created_at.desc())
+            .limit(1)
+        )
+        task = await session.get(Task, request.task_id) if request else None
+        if task is None or task.status not in FINISHED:
+            return False
+        agent_id = request.agent_id
+    return all(found == agent_id for found in await _named(session, member, text))
+
+
+async def _named(session: AsyncSession, member, text: str) -> list:
+    """Role organisasi yang disebut namanya dalam pesan."""
+    words = set(re.findall(r"\w+", text.lower()))
+    return list(
+        await session.scalars(
+            select(Agent.id).where(
+                Agent.organization_id == member.organization_id,
+                Agent.deleted_at.is_(None),
+                func.lower(Agent.name).in_(words),
+            )
+        )
+    )
+
+
+async def _for_manager(
+    session: AsyncSession, number, member, inbound: Inbound, intent: parse.Intent
+) -> bool:
+    """
+    Pintu umum adalah manajer. Yang tetap di jalur lama hanya yang jelas tentang satu pekerjaan:
+    keputusan, melihat hasil, atau obrolan dengan role yang sedang atau baru mengerjakannya.
+    """
+    if parse.TAG.search(inbound.text) or intent.code or inbound.reply_to_ref:
         return False
-    agent = await session.get(Agent, request.agent_id) if request.agent_id else None
-    role = command.get("role", "").lower()
-    return not role or (agent is not None and agent.name.lower() == role)
+    if intent.kind == "view":
+        return False
+    if intent.kind == "request":
+        return not await _follows_up(session, number, member, inbound.text)
+    # Role yang disapa namanya menjawab sendiri (dengan dokumen dan pencarian internetnya)
+    if await _named(session, member, inbound.text):
+        return False
+    if await permintaan.open_for_member(session, member.id):
+        return False
+    if await diskusi.working_run(session, member) is not None:
+        return False
+    if parse.is_greeting(inbound.text):
+        return True
+    recent, _ = await _current(session, member.id, number.id)
+    return recent is None
 
 
 async def _is_chat(
@@ -458,7 +483,7 @@ async def _is_chat(
     """
     if parse.TAG.search(inbound.text):
         return False
-    if intent.kind in ("discuss", "command"):
+    if intent.kind in ("discuss", "request"):
         return True
     if intent.kind == "unknown":
         unsure = intent.code or (intent.why == "model belum yakin" and waiting)
@@ -517,7 +542,7 @@ async def _chat(
         inbound.provider_ref or None,
         request,
     )
-    wanted = session.info.pop("wa_follow_up", None)
+    wanted = session.info.pop("wa_follow_up", False)
     permitted = session.info.pop("wa_permit", False)
     if not said:
         if approving:
@@ -555,19 +580,10 @@ async def _chat(
     if approving:
         # Tetap persetujuan menurut pembaca maksud; perubahan yang sempat dicatat ikut tersimpan
         return None
-    if (
-        not wanted
-        and intent.kind == "command"
-        and intent.command
-        and intent.command.get("action", "task") == "task"
-        and await diskusi.working_run(session, member) is None
-    ):
-        # Pembaca pesan sudah memahaminya sebagai tugas; bila role hanya menjawab tanpa
-        # menyusun tugasnya, perintah dari pembaca yang dirangkum, agar "saya siapkan" benar
-        wanted = intent.command
     if wanted:
-        summary, outcome = await perintah.propose(session, number, member, wanted)
-        return f"{said}\n\n{summary}", outcome
+        # Role tidak membuat tugas sendiri; permintaannya disampaikan ke manajer
+        proposed, outcome = await manajer.forward(session, number, member, inbound.text)
+        return f"{said}\n\n{proposed}", outcome
     return said, "discuss"
 
 
@@ -575,14 +591,18 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     answered = await _otp(session, member, inbound)
     if answered:
         return answered
-    # "ya" atau "batal" atas rangkuman perintah terakhir
-    confirmed = await perintah.answer_pending(session, number, member, inbound.text)
+    # "ya" atau "batal" atas usulan manajer
+    confirmed = await manajer.confirm(session, number, member, inbound.text)
     if confirmed:
         return confirmed
     # Jawaban atas pertanyaan role yang sedang bekerja di aplikasi
     asked = await jawab.find(session, member.id, number.phone, inbound)
     if asked:
         return await jawab.apply(session, member, *asked)
+    # Manajer baru saja bertanya atau mengusulkan: pesan ini jawabannya
+    if not parse.TAG.search(inbound.text) and not inbound.reply_to_ref:
+        if await manajer.talking(session, member):
+            return await manajer.forward(session, number, member, inbound.text)
     intent = await _read(session, member, number.phone, inbound)
     about_proposal = await _proposal(session, member, inbound, intent)
     if about_proposal:
@@ -590,15 +610,8 @@ async def _process(session: AsyncSession, number, member, inbound: Inbound) -> t
     member_id, organization_id, number_phone = member.id, member.organization_id, number.phone
     request, problem = await _target(session, member_id, inbound, intent)
     waiting = await permintaan.open_for_member(session, member_id)
-    if intent.kind == "command" and intent.command:
-        # Balasan atas permintaan izin adalah obrolan tentang izin itu
-        on_permission = (
-            inbound.reply_to_ref
-            and request is not None
-            and await _permission_only(session, request)
-        )
-        if not on_permission and not await _follows_up(session, number, member, intent.command):
-            return await perintah.propose(session, number, member, intent.command)
+    if await _for_manager(session, number, member, inbound, intent):
+        return await manajer.forward(session, number, member, inbound.text)
     if problem:
         return problem, "clarify"
     if request is not None and request.status == "open" and intent.kind != "view":

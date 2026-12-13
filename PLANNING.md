@@ -1678,6 +1678,11 @@ berlaku untuk tugas yang memakainya. Role baru bermode Lengkapi. Role atau alur 
 Migrasi sudah diterapkan ke database pengembangan. Belum dicoba di akun `lowhanfish` dengan model dan pekerja
 sungguhan, dan belum lewat WhatsApp (tahap 4).
 
+**Tahap 4 selesai (13 Desember 2026), dikerjakan sebelum tahap 3 atas permintaan pengguna:** WhatsApp memakai
+layanan dan riwayat Manajer yang sama; jalur perintah lama (`perintah.py`, tabel `wa_commands`) dihapus. Rute
+pesannya di kontrak bagian 25. Permintaan sambungan ke aplikasi lain tidak lagi dicatat. Pertanyaan umum tanpa
+menyebut nama role dijawab Manajer, yang belum bisa mencari di internet. Belum dicoba dengan akun `lowhanfish`.
+
 **Diputuskan:**
 
 - Alur disimpan per jenis pekerjaan sebagai milik manajer dan ditempelkan hanya ke tugas yang cocok; relasi lama
@@ -1706,7 +1711,7 @@ terpisah dari nomor pribadi pemilik, dan bagaimana tenant yang belum punya nomor
 **Akan dikerjakan.** Keputusan pengguna (13 Desember): **mulai dari manajer**, karena ia gerbangnya. Urutan sesudahnya
 masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
 
-- [ ] 1. **Manajer satu pintu** (0.23, 0.23c): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
+- [ ] 1. **Manajer satu pintu** (0.23, 0.23c; tahap 1, 2, dan 4 selesai, sisa tahap 3 dan 5): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
       bisa diganti dan dipilih menurut berat pekerjaan; mengusulkan role, urutan, dan jadwal; disetujui sekali; bisa
       menghentikan, mengubah, dan membatalkan tugas rutin; di luar SOP menawarkan pilihan dulu. Dicoba dengan alur
       surat (susun, periksa, setujui), memakai role, relasi, dan dokumen yang sudah ada. Termasuk mulai tanpa

@@ -6,11 +6,14 @@ from types import SimpleNamespace
 from sqlalchemy import select
 
 from app.models import BrowserRun, Task, VaultAccessLog, VaultAccount, WaMessage, WaRequest
+from app.models.base import utcnow
 from app.services.browser import accounts, runner
 from app.services.llm.generation import Generation
+from app.services.manager import chat
 from app.services.wa import diskusi, pahami
 from tests.integration.tasks import ScriptedLlm, create_task, decide, detail, pending, run
 from tests.integration.test_app_work import prepare
+from tests.integration.test_manager import task as wants
 from tests.integration.test_vault import clock, enable, set_responsible  # noqa: F401
 from tests.integration.test_whatsapp import NORM, say, verified
 
@@ -221,7 +224,7 @@ async def test_access_request_can_be_discussed_and_changed(
 
 
 class FollowLlm:
-    """Pembaca maksud menganggapnya revisi; role merangkum lanjutannya."""
+    """Pembaca maksud menganggapnya permintaan baru; role meneruskannya ke manajer."""
 
     name = "gemini"
 
@@ -234,7 +237,7 @@ class FollowLlm:
                 "task_brief": "Isi laporan harian, tambahkan: verifikasi berkas perencanaan.",
             }
         else:
-            data = {"intent": "revise", "code": "", "note": "tambah", "command": ""}
+            data = {"intent": "request", "code": "", "note": "", "confidence": 0.9}
         return Generation(data, 10, 5)
 
 
@@ -254,15 +257,17 @@ async def test_a_follow_up_after_the_task_ends_becomes_a_new_task_to_confirm(
         task = await session.get(Task, uuid.UUID(task_id))
         task.status = "completed"
         request = await session.scalar(select(WaRequest))
-        request.status = "decided"
+        request.status, request.decided_at = "decided", utcnow()
         await session.commit()
 
     llm = FollowLlm()
     monkeypatch.setattr(pahami, "get_llm_provider", lambda: llm)
     monkeypatch.setattr(diskusi, "get_llm_provider", lambda: llm)
+    manager = ScriptedLlm(wants(title="Isi laporan harian dengan tambahan"))
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: manager)
     reply = await say(database, "bisakah kau tambahkan verifikasi berkas perencanaan")
     assert "Tidak ada pekerjaan yang menunggu" not in reply
-    assert "Siap, rangkumannya di bawah." in reply and "*Tugas untuk Rani*" in reply, reply
+    assert "Siap, rangkumannya di bawah." in reply and "Dikerjakan: Rani" in reply, reply
     assert "Balas *ya* untuk memulai" in reply
     reply = await say(database, "ya")
     assert reply.startswith("Tugas dibuat untuk Rani"), reply

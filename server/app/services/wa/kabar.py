@@ -10,12 +10,24 @@ Kabar keadaan tugas lewat WhatsApp:
   ada di balasan keputusannya, jadi tidak dikirim dua kali (`session.info["wa_replying_phone"]`).
 """
 
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import Agent, Approval, Membership, Task, TaskStep, User, WaNumber, WaRequest
-from app.services.wa import outbox, perintah
+from app.models import (
+    Agent,
+    Approval,
+    ManagerMessage,
+    Membership,
+    Task,
+    TaskStep,
+    User,
+    WaNumber,
+    WaRequest,
+)
+from app.services.wa import outbox
 
 NOTIFIED = ("completed", "failed", "stopped_budget")
 VIEW_HINT = "Ingin membacanya di WhatsApp? Balas _kirim hasilnya_."
@@ -130,12 +142,18 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
         .order_by(WaRequest.created_at)
     ):
         latest[(request.member_id, request.number_id)] = request
-    # Tugas yang dibuat lewat perintah WhatsApp dikabarkan ke nomor pemberi perintahnya
-    ordered = [
-        c
-        for c in await perintah.numbers_for_task(session, task.id)
-        if (c.member_id, c.number_id) not in latest
-    ]
+    # Tugas yang diminta lewat manajer di WhatsApp dikabarkan ke nomor itu
+    ordered = []
+    for message in await session.scalars(
+        select(ManagerMessage).where(
+            ManagerMessage.organization_id == task.organization_id,
+            ManagerMessage.proposal["task_id"].astext == str(task.id),
+            ManagerMessage.proposal["number_id"].astext.is_not(None),
+        )
+    ):
+        number_id = uuid.UUID(message.proposal["number_id"])
+        if (message.member_id, number_id) not in latest:
+            ordered.append(number_id)
     if not latest and not ordered:
         return
     worked = await _names(session, await _steps(session, task, ("done",)))
@@ -155,8 +173,8 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
             f"Rinciannya di aplikasi: {task_link(task)}",
         ]
     text = "\n".join(line for line in lines if line)
-    for command in ordered:
-        number = await session.get(WaNumber, command.number_id)
+    for number_id in ordered:
+        number = await session.get(WaNumber, number_id)
         if number is None or number.status != "verified" or number.phone == replying:
             continue
         # Hasil hanya bisa diminta lewat pekerjaan berkode K; di sini cukup tautannya

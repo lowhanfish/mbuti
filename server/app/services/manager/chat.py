@@ -9,9 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentMember
 from app.core.exceptions import AppException, ConflictException, NotFoundException
-from app.models import Agent, Approval, LlmCall, ManagerMessage, Task, VaultAccount
-from app.services import budget
+from app.models import Agent, Approval, LlmCall, ManagerMessage, Task, VaultAccount, WaNumber
+from app.services import audit, budget
 from app.services.engine import compose
+from app.services.formation import usulan
 from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.generation import LlmProvider, get_llm_provider
 from app.services.manager import brain, plan
@@ -48,7 +49,11 @@ async def history(session: AsyncSession, member: CurrentMember) -> list[ManagerM
 
 
 async def send(
-    session: AsyncSession, member: CurrentMember, text: str, llm: LlmProvider | None = None
+    session: AsyncSession,
+    member: CurrentMember,
+    text: str,
+    llm: LlmProvider | None = None,
+    number: WaNumber | None = None,
 ) -> None:
     organization_id = member.organization_id
     await budget.require_budget(session, organization_id)
@@ -98,7 +103,9 @@ async def send(
         else:
             await approve(session, member, str(pending.id))
         return
-    if intent == "task":
+    if intent == "skill":
+        await _skill(session, member, roles, data, number)
+    elif intent == "task":
         await _propose(session, member, roles, data, reply)
     else:
         # Persetujuan yang ragu atau tanpa usulan tidak pernah menjalankan apa pun
@@ -106,6 +113,47 @@ async def send(
             reply = "Saya belum yakin yang Anda maksud. Pakai tombol pada usulan, atau jelaskan."
         session.add(_message(member, "out", reply or "Maaf, saya belum paham. Bisa diulang?"))
     await session.commit()
+
+
+async def _skill(
+    session: AsyncSession,
+    member: CurrentMember,
+    roles: list[Agent],
+    data: dict,
+    number: WaNumber | None,
+) -> None:
+    """Cara kerja baru disusun lalu dikirim ke WhatsApp; baru disimpan sesudah disetujui."""
+    wanted = str(data.get("role") or "").strip().lower()
+    agent = next((r for r in roles if r.name.lower() == wanted), None)
+    enqueue = None
+    if number is None:
+        text = "Cara kerja baru untuk saat ini disusun lewat WhatsApp. Kirim permintaannya di sana."
+    elif agent is None:
+        text = "Cara kerja itu untuk role yang mana? Sebutkan namanya."
+    elif not usulan.can_decide(member.membership, agent):
+        text = (
+            f"Cara kerja baru untuk {agent.name} hanya bisa diminta pemilik, admin, atau "
+            "penanggung jawab role itu."
+        )
+    else:
+        topic = str(data.get("brief") or "")
+        proposal = await usulan.start(session, agent, member.membership, topic, number)
+        enqueue = proposal.id
+        audit.add_entry(
+            session,
+            action="role.cara_kerja",
+            organization_id=member.organization_id,
+            user=member.user,
+            target=f"{proposal.code} untuk {agent.name} lewat WhatsApp",
+        )
+        text = (
+            f"Baik, {agent.name} menyusun cara kerjanya ({proposal.code}). Nanti saya kirim untuk "
+            "Anda periksa; baru disimpan bila Anda setuju."
+        )
+    session.add(_message(member, "out", text))
+    if enqueue:
+        await session.commit()
+        usulan.enqueue(enqueue)
 
 
 async def approve(session: AsyncSession, member: CurrentMember, message_id: str) -> None:

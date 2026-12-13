@@ -35,7 +35,6 @@ from app.models import (
     Task,
     TaskStep,
     ToolRequest,
-    WaCommand,
     WaMessage,
     WaNumber,
     WaRequest,
@@ -49,7 +48,7 @@ from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.embedding import get_embedding_provider
 from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailable, get_llm_provider
 from app.services.tools.catalog import CATALOG, map_tool
-from app.services.wa import kabar, pahami, parse, perintah, permintaan, tampilan
+from app.services.wa import kabar, pahami, parse, permintaan, tampilan
 
 logger = logging.getLogger("mbuti.wa")
 
@@ -221,13 +220,6 @@ def permits(text: str) -> bool:
     return "?" not in text and bool(PERMIT.search(text)) and not NOT_PERMIT.search(text)
 
 
-COMMAND_TEXT = {
-    "pending": "rangkumannya menunggu jawaban ya atau batal dari pemilik",
-    "done": "sudah dibuat menjadi tugas",
-    "failed": "gagal dibuat",
-    "cancelled": "dibatalkan pemilik",
-}
-
 SUPPORT_LABEL = {
     "supported": "tersedia",
     "upcoming": "direncanakan",
@@ -360,12 +352,6 @@ async def _speaker(
             .order_by(WaRequest.created_at.desc())
             .limit(1)
         )
-    command = await session.scalar(
-        select(WaCommand)
-        .where(WaCommand.member_id == member.id)
-        .order_by(WaCommand.created_at.desc())
-        .limit(1)
-    )
     task = step = agent = None
     if request is not None:
         task = await session.get(Task, request.task_id)
@@ -374,8 +360,6 @@ async def _speaker(
             step = await session.get(TaskStep, approval.step_id)
         if step is not None and step.agent_id:
             agent = await session.get(Agent, step.agent_id)
-    if command is not None and (request is None or command.created_at > request.created_at):
-        agent = await session.get(Agent, command.agent_id) or agent
     if named is not None and (request is None or request.status != "open"):
         agent = named
     if agent is None or agent.deleted_at is not None:
@@ -413,23 +397,6 @@ async def _situation(
     lines += [f"- {t.title[:100]}: {kabar.STATUS_TEXT.get(t.status, t.status)}" for t in tasks] or [
         "- (belum ada)"
     ]
-    commands = list(
-        await session.scalars(
-            select(WaCommand)
-            .where(WaCommand.member_id == member.id)
-            .order_by(WaCommand.created_at.desc())
-            .limit(3)
-        )
-    )
-    lines.append("Perintah terakhir lewat WhatsApp (baru ke lama):")
-    lines += [
-        f"- {c.title[:100]}: {COMMAND_TEXT.get(c.status, c.status)}"
-        + (f" ({c.message[:160]})" if c.status == "failed" and c.message else "")
-        for c in commands
-    ] or ["- (belum ada)"]
-    pending = next((c for c in commands if c.status == "pending"), None)
-    if pending:
-        lines.append(f"Arahan rangkuman yang menunggu ya: {pending.brief[:1500]}")
     if task is None:
         return lines
     code = f" {request.code} (versi {request.version})" if request else ""
@@ -526,12 +493,11 @@ async def talk(
     """
     Balasan role untuk pesan yang bukan keputusan, atau None bila tidak bisa. `meaning` adalah
     pesan yang sudah ditulis ulang utuh. Titipan untuk `masuk`: `wa_permit` (izin akses diberikan)
-    dan `wa_follow_up` (pekerjaan yang perlu dirangkum untuk di-ya-kan).
+    dan `wa_follow_up` (ada pekerjaan baru yang perlu disampaikan ke manajer).
     """
     agent, task, step = await _speaker(session, member, text, request)
     if agent is None:
-        # Tanpa role tidak ada yang bisa menjawab; mencoba lagi tidak akan menolong
-        return perintah.NO_ROLE if request is None else None
+        return None
     if await used_today(session, number.phone) >= DAILY_LIMIT:
         return (
             f"*{agent.name}:* Maaf, obrolan lewat WhatsApp hari ini sudah mencapai batas. Kita "
@@ -639,13 +605,8 @@ async def talk(
     title = " ".join(str(data.get("task_title") or "").split())[:150]
     brief = str(data.get("task_brief") or "").strip()[:4000]
     if title and brief and not (access or press or parse.is_greeting(text)):
-        # Dirangkum oleh `masuk` lewat jalan perintah biasa: baru jalan sesudah "ya"
-        session.info["wa_follow_up"] = {
-            "action": "task",
-            "role": agent.name,
-            "title": title,
-            "brief": brief,
-        }
+        # Diteruskan `masuk` ke manajer: diusulkan, baru jalan sesudah "ya"
+        session.info["wa_follow_up"] = True
         return "\n".join(lines)
     topic = " ".join(str(data.get("make_skill") or "").split())[:500]
     if topic:

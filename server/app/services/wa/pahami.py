@@ -1,6 +1,6 @@
 """
 Memahami pesan bebas pemilik dengan model AI: minta lihat hasil, setuju, revisi, tolak, serahkan,
-bertanya, meminta sesuatu yang baru (perintah), atau belum jelas, beserta pekerjaan yang
+bertanya, meminta sesuatu yang baru, atau belum jelas, beserta pekerjaan yang
 dimaksud. Tagar (#SETUJU-K014) tidak lewat sini; itu dibaca aturan pasti di `parse`.
 
 Pengaman:
@@ -23,7 +23,6 @@ from app.services.wa.parse import Intent
 logger = logging.getLogger("mbuti.wa")
 
 MIN_CONFIDENCE = 0.8
-COMMANDS = ("task", "skill", "connect")
 TIMEOUT_SECONDS = 20
 
 SYSTEM = """Anda membaca pesan WhatsApp dari pengguna kepada MBUTI, sistem kantor AI. Pengguna
@@ -38,18 +37,8 @@ pesannya:
 - delegate: menyerahkan semua langkah berikutnya tanpa ditanya lagi, dilihat di akhir.
 - question: bertanya atau mengajak berdiskusi tentang pekerjaan atau hasilnya tanpa memutuskan
   (mis. "ini bisa dijadikan video?", "kenapa judulnya begitu?", "menurutmu lebih baik yang mana?").
-- command: permintaan BARU yang bukan keputusan atas pekerjaan dalam daftar, ditujukan ke salah
-  satu role di daftar role. action:
-  - task: memberi tugas atau pekerjaan (mis. "Rani, buatkan caption acara besok").
-  - skill: meminta role mempelajari atau menyusun cara kerja, SOP, atau langkah baru.
-  - connect: meminta role disambungkan ke aplikasi atau layanan lain (mis. Google Drive).
-  Isi role (hanya namanya, persis dari daftar role). Bila pengguna tidak menyebut nama atau
-  berkata "yang cocok", "siapa saja", "terserah", PILIH SENDIRI role yang paling cocok dari
-  jabatannya dan isi pesan serta percakapan sebelumnya (mis. pernah disarankan role tertentu);
-  kosongkan hanya bila benar-benar tidak ada yang cocok. Judul dan arahan diambil dari seluruh
-  percakapan, bukan hanya pesan terakhir,
-  title (judul singkat 5 sampai 150 karakter), brief (arahan lengkap memakai kata-kata pengguna),
-  app (nama aplikasi untuk connect).
+- request: permintaan BARU yang bukan keputusan atas pekerjaan dalam daftar: minta sesuatu
+  dibuatkan, dikerjakan, dijadwalkan, atau dipelajari.
 - unclear: tidak jelas, basa-basi, atau mencampur maksud yang bertentangan.
 
 Aturan:
@@ -63,9 +52,9 @@ Aturan:
 - Kode C (mis. C001) adalah usulan cara kerja baru untuk role. "simpan", "oke simpan", "boleh
   disimpan" berarti approve untuk usulan itu; perbaikan langkahnya berarti revise.
 - confidence: 0 sampai 1, seberapa yakin Anda pada maksud DAN kodenya.
-- Pertanyaan tentang pekerjaan dalam daftar adalah question, bukan command.
-- Jangan pernah menebak persetujuan atau perintah.
-- command hanya bila pesan SEKARANG meminta sesuatu; sapaan atau basa-basi bukan command, walau
+- Pertanyaan tentang pekerjaan dalam daftar adalah question, bukan request.
+- Jangan pernah menebak persetujuan atau permintaan.
+- request hanya bila pesan SEKARANG meminta sesuatu; sapaan atau basa-basi bukan request, walau
   di percakapan sebelumnya ada permintaan.
 - utuh: tulis ulang pesan sekarang menjadi satu kalimat lengkap yang bisa dipahami tanpa
   percakapan ("yang itu" diisi dengan yang dimaksud), tanpa menambah maksud baru."""
@@ -82,15 +71,10 @@ SCHEMA = {
                 "reject",
                 "delegate",
                 "question",
-                "command",
+                "request",
                 "unclear",
             ],
         },
-        "action": {"type": "STRING", "enum": ["task", "skill", "connect"]},
-        "role": {"type": "STRING"},
-        "title": {"type": "STRING"},
-        "brief": {"type": "STRING"},
-        "app": {"type": "STRING"},
         "code": {"type": "STRING"},
         "note": {"type": "STRING"},
         "utuh": {"type": "STRING"},
@@ -114,15 +98,8 @@ def _prompt(
     jobs: list[Job],
     history: list[tuple[str, str]],
     replied: str | None,
-    roles: list[str],
-    titles: dict[str, str] | None = None,
 ) -> str:
-    lines = ["Role yang bisa diberi permintaan: " + (", ".join(roles) or "(tidak ada)")]
-    if titles:
-        lines.append(
-            "Jabatan tiap role: " + "; ".join(f"{n} = {t}" for n, t in titles.items() if t)
-        )
-    lines.append("Pekerjaan dan usulan yang menunggu keputusan pemilik:")
+    lines = ["Pekerjaan dan usulan yang menunggu keputusan pemilik:"]
     lines += [f"- {j.code}: {j.title} | dari role {j.agent} | {j.question}" for j in jobs] or [
         "- (tidak ada)"
     ]
@@ -178,7 +155,7 @@ def _intent(data: dict, jobs: list[Job]) -> Intent:
         return Intent(
             "view", code=code, wanted=wanted if wanted in ("pdf", "docx", "xlsx") else None
         )
-    if kind in ("approve", "delegate", "command") and confidence < MIN_CONFIDENCE:
+    if kind in ("approve", "delegate") and confidence < MIN_CONFIDENCE:
         return Intent("unknown", code=code, why="model belum yakin")
     if kind == "approve":
         return Intent("decision", "approved", code)
@@ -186,15 +163,8 @@ def _intent(data: dict, jobs: list[Job]) -> Intent:
         return Intent("delegate", code=code, note=note)
     if kind in ("revise", "reject"):
         return Intent("decision", "revise" if kind == "revise" else "rejected", code, note)
-    if kind == "command":
-        command = {
-            "action": data.get("action") if data.get("action") in COMMANDS else "task",
-            "role": str(data.get("role") or "").strip()[:80],
-            "title": " ".join(str(data.get("title") or "").split())[:150],
-            "brief": str(data.get("brief") or "").strip()[:4000],
-            "app": " ".join(str(data.get("app") or "").split())[:80],
-        }
-        return Intent("command", command=command)
+    if kind == "request":
+        return Intent("request")
     if kind == "question":
         # Dijawab role sendiri (`diskusi`); tidak pernah dianggap keputusan
         return Intent("discuss", code=code)
@@ -207,8 +177,6 @@ async def understand(
     history: list[tuple[str, str]],
     replied: str | None,
     llm: LlmProvider | None = None,
-    roles: list[str] | None = None,
-    titles: dict[str, str] | None = None,
 ) -> Intent | None:
     """Maksud pesan menurut model, atau None bila model tidak bisa dipakai."""
     llm = llm or get_llm_provider()
@@ -216,7 +184,7 @@ async def understand(
         generation, _ = await generate(
             llm,
             SYSTEM,
-            _prompt(text, jobs, history, replied, roles or [], titles),
+            _prompt(text, jobs, history, replied),
             SCHEMA,
             TIMEOUT_SECONDS,
         )

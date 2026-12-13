@@ -74,43 +74,7 @@ async def test_model_failure_falls_back_to_rules():
     assert await pahami.understand("hai", JOBS, [], None, Scripted({"status": "done"})) is None
 
 
-async def test_command_needs_confidence_and_roles_are_listed():
-    data = {
-        "intent": "command",
-        "code": "",
-        "note": "",
-        "confidence": 0.9,
-        "action": "rahasia",
-        "role": "Rani",
-        "title": "Caption acara",
-        "brief": "Buatkan caption.",
-        "app": "",
-    }
-    llm = Scripted(data)
-    intent = await pahami.understand("Rani buatkan caption", JOBS, [], None, llm, roles=["Rani"])
-    # Tindakan yang tidak dikenal menjadi tugas biasa
-    assert intent.kind == "command" and intent.command["action"] == "task"
-    assert "Role yang bisa diberi permintaan: Rani" in llm.prompts[0]
-    unsure = await pahami.understand("Rani?", JOBS, [], None, Scripted({**data, "confidence": 0.5}))
-    assert unsure.kind == "unknown"
-
-
-def test_prompt_lists_role_titles_so_the_model_can_pick_a_fitting_role():
-    text = pahami._prompt("yang cocok saja", [], [], None, ["Kyo", "Piongnan"], {"Kyo": "Penulis"})
-    assert "Jabatan tiap role: Kyo = Penulis" in text
-
-
-async def test_a_full_model_hands_over_to_the_next_one(monkeypatch):
-    monkeypatch.setattr(pahami.settings, "LLM_PROVIDER", "gemini")
-
-    class FirstFull(Scripted):
-        async def generate(self, model, system, user, schema, images=()):
-            self.prompts.append(model)
-            if model == pahami.settings.LLM_MODEL_FAST:
-                raise ModelUnavailable("503")
-            return Generation(self.data, 10, 10)
-
-    llm = FirstFull({"intent": "question", "code": "", "note": "", "confidence": 0.9})
-    intent = await pahami.understand("mantaap", JOBS, [], None, llm)
-    assert intent is not None and intent.kind != "unknown"
-    assert llm.prompts == [pahami.settings.LLM_MODEL_FAST, pahami.settings.LLM_MODEL_BALANCED]
+async def test_a_new_request_is_told_apart_from_a_decision():
+    data = {"intent": "request", "code": "", "note": "", "confidence": 0.5}
+    intent = await pahami.understand("buatkan caption", JOBS, [], None, Scripted(data))
+    assert intent.kind == "request"
