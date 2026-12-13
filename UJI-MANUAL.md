@@ -27,7 +27,8 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
       sekarang. Periksa jadwal pada usulan, setujui, tunggu lewat jamnya tanpa menekan *Jalankan sekarang*. Harapan: di
       Tugas rutin ada satu putaran "dibuat oleh penjadwal", jadwal berikutnya bergeser ke besok.
       Hasil 14 Desember: berhasil. Penjadwal membuat tugasnya pukul 00.49.11 (asal `scheduled`) dan jadwal bergeser.
-- [ ] B2. Ubah jamnya lewat Manajer. Harapan: usulan perubahan dulu; jadwal berubah sesudah disetujui.
+- [x] B2. Ubah jamnya lewat Manajer. Harapan: usulan perubahan dulu; jadwal berubah sesudah disetujui.
+      Hasil 14 Desember: berhasil sesudah perbaikan (4f6eb8b).
 - [ ] B3. Hentikan, lalu lanjutkan.
 - [ ] B4. Batalkan. Harapan: tidak ada putaran baru, riwayat putaran lama tetap ada.
 - [ ] B5. Minta sesuatu di luar cara kerja role (mis. minta kirim sendiri hasilnya). Harapan: 2 sampai 3 pilihan, baru
