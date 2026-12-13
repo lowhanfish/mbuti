@@ -15,6 +15,16 @@ TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}")
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 
 
+def notice(title: str, *blocks: list[str]) -> str:
+    """Pesan sistem: judul tebal, lalu bagian-bagian berjarak. Bagian kosong dibuang."""
+    parts = ["\n".join(line for line in block if line) for block in blocks]
+    return "\n\n".join([f"*[MBUTI] {title}*", *(p for p in parts if p)])
+
+
+def field(label: str, value: str) -> str:
+    return f"*{label}:* {value}" if value else ""
+
+
 def choices(code: str) -> str:
     return "\n".join(
         [

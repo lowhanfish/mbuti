@@ -2,10 +2,11 @@
 
 from sqlalchemy import select
 
-from app.models import AuditLog, ManagerMessage, SkillProposal, Task, WaMessage
+from app.models import AuditLog, ManagerMessage, SkillProposal, Task, WaMessage, WaRequest
 from app.services.manager import chat
 from app.services.wa import diskusi, kabar, pahami
-from tests.integration.tasks import ScriptedLlm
+from tests.integration.tasks import ScriptedLlm, review, run, work
+from tests.integration.test_manager import letter_plan
 from tests.integration.test_manager import say as answer
 from tests.integration.test_manager import task as wants
 from tests.integration.test_tasks import set_agent
@@ -169,3 +170,27 @@ async def test_replying_to_the_managers_message_stays_with_the_manager(
         await session.commit()
     reply = await say(database, "ganti judulnya jadi acara Senin", reply_to="out-manajer")
     assert "*Caption acara Senin*" in reply, reply
+
+
+async def test_viewing_a_reviewed_result_shows_the_draft_and_the_review_note(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    owner = await sign_in("a_owner")
+    await verified(owner, database)
+    brains(monkeypatch, ScriptedLlm(letter_plan()))
+
+    await say(database, "buatkan surat undangan")
+    await say(database, "ya")
+    async with database() as session:
+        task_id = str(await session.scalar(select(Task.id)))
+    await run(
+        database,
+        task_id,
+        ScriptedLlm(work("Isi surat undangan."), review("approved", "Sudah sesuai.")),
+    )
+    async with database() as session:
+        code = await session.scalar(select(WaRequest.code))
+
+    reply = await say(database, f"#LIHAT-{code}")
+    assert reply.index("Isi surat undangan.") < reply.index("*Catatan Tegar:*"), reply
+    assert "Sudah sesuai." in reply

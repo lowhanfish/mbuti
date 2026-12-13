@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
+    Agent,
     Approval,
     DownloadLog,
     Membership,
@@ -126,6 +127,17 @@ async def send_result(
             "mengizinkan atau *tidak* untuk menolak.",
             "view",
         )
+    # Pada pemeriksaan, yang diputuskan pemilik adalah hasil yang diperiksa; catatan pemeriksa
+    # hanya menyertainya
+    review_note, checker = "", ""
+    author = await permintaan.author_label(session, step)
+    if step.kind == "review" and step.parent_step_id:
+        made_step = await session.get(TaskStep, step.parent_step_id)
+        if made_step is not None and (made_step.output or "").strip():
+            review_note = (step.output or "").strip()
+            reviewer = await session.get(Agent, step.agent_id) if step.agent_id else None
+            checker = reviewer.name if reviewer else "pemeriksa"
+            step = made_step
     documents = list(
         await session.scalars(
             select(ResultDocument)
@@ -164,7 +176,6 @@ async def send_result(
         log(document.id, file_name)
 
     output = (step.output or "").strip()
-    author = await permintaan.author_label(session, step)
     heading = f"{task.title[:80]} (versi {request.version})"
     decide = (
         [
@@ -256,6 +267,7 @@ async def send_result(
     if mark and answer.strip():
         tidy += "\n\n_Rincian yang dibaca dari layar ada di aplikasi._"
     body = tidy[:MAX_TEXT] or "(Langkah ini tidak menghasilkan teks.)"
+    note = f"*Catatan {checker}:*\n{tampilan.tidy(review_note)[:600]}" if review_note else None
     lines = [
         f"*Hasil {request.code}*",
         heading,
@@ -264,6 +276,8 @@ async def send_result(
         body,
         "_…terpotong, selengkapnya di aplikasi_" if len(tidy) > MAX_TEXT else None,
         "",
+        note,
+        "" if note else None,
     ]
     if files and can_send_files:
         lines += [f"{len(files)} berkas dikirim menyusul.", ""]

@@ -153,7 +153,7 @@ async def test_approval_by_code_confirms_and_records(
     assert (await detail(client, task_id))["status"] == "completed"
     # Kabar selesai sekali ke nomor pemilik, tanpa isi hasil
     (done,) = [m for m in await outbound(database) if "Tugas selesai" in m.body]
-    assert done.phone == NORM and "Yang bekerja: Rani, Tegar" in done.body
+    assert done.phone == NORM and "*Yang bekerja:* Rani, Tegar" in done.body
     assert f"/admin/tugas/{task_id}" in done.body and "gaji pegawai" not in done.body
 
     async with database() as session:

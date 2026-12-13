@@ -18,7 +18,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.services.engine import routing
-from app.services.wa import outbox
+from app.services.wa import outbox, tampilan
 from app.services.wa.phone import masked
 
 # Alasan yang bisa diputuskan lewat WhatsApp. Pertanyaan yang butuh jawaban teks (app_question)
@@ -113,44 +113,50 @@ def compose(
     asks: bool = False,
 ) -> str:
     """Hanya kode, ringkasan pendek, dan tautan. Isi dokumen tidak pernah masuk ke pesan."""
-    if asks:
-        lines = [
-            f"[MBUTI] Pertanyaan {code}",
-            f"Pekerjaan: {task.title[:80]} (versi {version})",
-            f"Dari: {agent_name}" if agent_name else "",
-            brief_line(task),
-            f"Pertanyaan: {summary}",
-            *[f"{c['no']}. {c['label'][:120]}" for c in choices or []],
-            "Balas (reply) pesan ini dengan jawaban Anda"
-            + (", atau dengan nomor pilihannya." if choices else "."),
-            f"Bisa juga: #JAWAB-{code} <jawaban>",
-            f"Buka di aplikasi: {link}",
-        ]
-        return "\n".join(line for line in lines if line)
-    lines = [
-        f"[MBUTI] Persetujuan {code}" if decidable else "[MBUTI] Pemberitahuan",
-        f"Pekerjaan: {task.title[:80]} (versi {version})",
-        f"Dari: {agent_name}" if agent_name else "",
-        brief_line(task) if access else "",
-        summary,
-        branch,
-        f"Buka di aplikasi: {link}" if access else f"Periksa dokumennya di aplikasi: {link}",
+    about = [
+        tampilan.field("Pekerjaan", f"{task.title[:80]} (versi {version})"),
+        tampilan.field("Dari", agent_name),
     ]
+    if asks:
+        return tampilan.notice(
+            f"Pertanyaan {code}",
+            [*about, brief_line(task)],
+            [
+                tampilan.field("Pertanyaan", summary),
+                *[f"{c['no']}. {c['label'][:120]}" for c in choices or []],
+            ],
+            [
+                "Balas (reply) pesan ini dengan jawaban Anda"
+                + (", atau dengan nomor pilihannya." if choices else "."),
+                f"Bisa juga: #JAWAB-{code} <jawaban>",
+            ],
+            ["Buka di aplikasi:", link],
+        )
     if access:
-        lines += [
+        how = [
             "Balas *ya* untuk mengizinkan atau *tidak* untuk menolak, atau tulis:",
-            f"#SETUJU-{code}",
-            f"#TOLAK-{code} <alasan>",
+            f"• #SETUJU-{code}",
+            f"• #TOLAK-{code} <alasan>",
         ]
     elif decidable:
-        lines += [
+        how = [
             "Balas pesan ini dengan kalimat Anda (setuju, minta revisi, atau tolak), atau tulis:",
-            f"#SETUJU-{code}",
-            f"#REVISI-{code} <catatan>",
-            f"#TOLAK-{code} <alasan>",
-            f"Ingin membaca hasilnya di WhatsApp dulu? Tulis #LIHAT-{code}",
+            f"• #SETUJU-{code}",
+            f"• #REVISI-{code} <catatan>",
+            f"• #TOLAK-{code} <alasan>",
         ]
-    return "\n".join(line for line in lines if line)
+    else:
+        how = []
+    return tampilan.notice(
+        f"Persetujuan {code}" if decidable else "Pemberitahuan",
+        [*about, brief_line(task) if access else ""],
+        [summary, branch],
+        ["Buka di aplikasi:" if access else "Periksa dokumennya di aplikasi:", link],
+        how,
+        [f"Ingin membaca hasilnya di sini dulu? Tulis #LIHAT-{code}"]
+        if decidable and not access
+        else [],
+    )
 
 
 async def author_label(session: AsyncSession, step: TaskStep | None) -> str:

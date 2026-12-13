@@ -27,7 +27,7 @@ from app.models import (
     WaNumber,
     WaRequest,
 )
-from app.services.wa import outbox
+from app.services.wa import outbox, tampilan
 
 NOTIFIED = ("completed", "failed", "stopped_budget")
 VIEW_HINT = "Ingin membacanya di WhatsApp? Balas _kirim hasilnya_."
@@ -157,30 +157,26 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
     if not latest and not ordered:
         return
     worked = await _names(session, await _steps(session, task, ("done",)))
+    job = tampilan.field("Pekerjaan", task.title[:80])
     if status == "completed":
-        lines = [
-            "[MBUTI] Tugas selesai",
-            f"Pekerjaan: {task.title[:80]}",
-            f"Yang bekerja: {', '.join(worked)}" if worked else "",
-            f"Hasilnya ada di aplikasi: {task_link(task)}",
-            VIEW_HINT,
+        title, hint = "Tugas selesai", [VIEW_HINT]
+        blocks = [
+            [job, tampilan.field("Yang bekerja", ", ".join(worked))],
+            ["Hasilnya ada di aplikasi:", task_link(task)],
         ]
     else:
-        lines = [
-            "[MBUTI] Tugas berhenti",
-            f"Pekerjaan: {task.title[:80]}",
-            f"Alasan: {reason[:200]}",
-            f"Rinciannya di aplikasi: {task_link(task)}",
+        title, hint = "Tugas berhenti", []
+        blocks = [
+            [job, tampilan.field("Alasan", reason[:200])],
+            ["Rinciannya di aplikasi:", task_link(task)],
         ]
-    text = "\n".join(line for line in lines if line)
+    text = tampilan.notice(title, *blocks, hint)
     for number_id in ordered:
         number = await session.get(WaNumber, number_id)
         if number is None or number.status != "verified" or number.phone == replying:
             continue
         # Hasil hanya bisa diminta lewat pekerjaan berkode K; di sini cukup tautannya
-        outbox.queue(
-            session, task.organization_id, number.phone, text.replace(VIEW_HINT, "").strip()
-        )
+        outbox.queue(session, task.organization_id, number.phone, tampilan.notice(title, *blocks))
     for request in latest.values():
         number = await session.get(WaNumber, request.number_id)
         if number is None or number.status != "verified" or number.phone == replying:
