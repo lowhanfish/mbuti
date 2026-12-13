@@ -13,7 +13,24 @@ export interface ManagerStep {
   action: "work" | "review";
 }
 
+export interface ManagerRoutine {
+  action: "create" | "change" | "pause" | "resume" | "cancel";
+  /** Untuk tugas rutin baru terisi sesudah disetujui */
+  schedule_id: string | null;
+  rule_text: string;
+  /** Sampai tiga putaran berikutnya */
+  next: string[];
+  /** Hal yang diasumsikan saat membaca jadwal */
+  notes: string[];
+  /** Arti persetujuan bagi izin akun aplikasi */
+  permission: string;
+}
+
 export interface ManagerProposal {
+  /** Usulan lama tidak punya tiga bidang pertama */
+  kind?: "task" | "routine" | "choice";
+  routine?: ManagerRoutine | null;
+  options?: { label: string; description: string }[];
   status: "pending" | "done" | "cancelled" | "failed";
   agent_id: string;
   agent_name: string;

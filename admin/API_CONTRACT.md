@@ -3528,6 +3528,9 @@ interface ManagerMessage {
   created_at: string;
 }
 interface ManagerProposal {
+  kind: "task" | "routine" | "choice"; // tugas sekali jalan, tugas rutin, atau pilihan
+  routine: ManagerRoutine | null;      // hanya untuk kind "routine"
+  options: { label: string; description: string }[]; // hanya untuk kind "choice"
   status: "pending" | "done" | "cancelled" | "failed";
   agent_id: string;
   agent_name: string;
@@ -3545,6 +3548,15 @@ interface ManagerProposal {
   final_approval: boolean;
   new_roles: { name: string; title: string; goal: string; instructions: string }[];
   steps: { name: string; title: string; agent_id: string | null; action: "work" | "review" }[];
+}
+interface ManagerRoutine {
+  action: "create" | "change" | "pause" | "resume" | "cancel";
+  schedule_id: string | null; // untuk create, terisi sesudah disetujui
+  rule: ScheduleRule | null;  // aturan jadwal (17.4); null bila jadwalnya tidak diubah
+  rule_text: string;
+  next: string[];             // sampai 3 putaran berikutnya, "02-03-2099 08.00"
+  notes: string[];            // hal yang diasumsikan saat membaca jadwal
+  permission: string;         // arti persetujuan bagi izin akun aplikasi; kosong bila tidak ada
 }
 ```
 
@@ -3586,3 +3598,23 @@ Perilaku:
   Sambungan ke aplikasi lain belum tersedia.
 - Batas laju `RATE_MANAGER_PER_MINUTE` (20). Obrolan tidak masuk jejak audit; tugasnya tercatat `tugas.buat`.
 
+**Tugas rutin (tahap 3).**
+
+- Permintaan berjadwal ("setiap Senin jam 8 ...") menjadi usulan `routine` `create`. Jadwalnya dibaca seperti
+  `POST /tugas-rutin/pahami` (17.5); asumsinya tampil di `notes`. Boleh memakai alur beberapa role (`schedules.flow_id`).
+- Tugas rutin yang ada bisa diubah (`change`), dihentikan sementara (`pause`), dilanjutkan (`resume`), dan dibatalkan
+  (`cancel`) lewat kalimat. Semuanya menjadi usulan; tidak ada yang berubah sebelum disetujui.
+- `cancel` menjadikan jadwalnya `ended`: tidak jalan lagi, riwayat putaran tetap ada, susulan dan coba ulang yang
+  menunggu dilewati. Tugas yang sedang berjalan tidak ikut dihentikan.
+- Hak sama dengan 17.3: anggota hanya untuk role tanggungannya; pemantau tidak dapat.
+- **Izin sekali.** Bila role bekerja di aplikasi dan akunnya *tanya dulu*, persetujuan usulan oleh penanggung jawab
+  akun sekaligus memberi izin untuk semua putaran (masuk dan menyimpan; menghapus tetap ditanyakan). Disimpan di
+  `schedules.app.access_by`. Bila disetujui orang lain, izin diminta pada putaran pertama kepada penanggung jawab, dan
+  persetujuannya berlaku untuk putaran berikutnya. Izin gugur bila role, akun, judul, arahan, atau isiannya berubah,
+  atau penanggung jawabnya berganti. Mengubah jadwal saja tidak menggugurkannya.
+- **Di luar cara kerja.** Manajer tidak mengusulkan apa pun, melainkan menawarkan 2 sampai 3 pilihan (`choice`).
+  Jawaban dikirim sebagai pesan biasa (`POST /manajer/pesan`); hasilnya tetap usulan yang perlu disetujui. Usulan
+  `choice` tidak bisa `setujui` (409).
+- Jejak audit ditulis saat usulan disetujui: `tugas.buat` atau `tugas_rutin.*`.
+- **WhatsApp.** Pesan yang menyebut tugas rutin atau jadwal selalu ke Manajer. Pilihan dibalas dengan nomornya. Kabar
+  putaran selesai atau berhenti dikirim ke nomor tempat tugas rutinnya disetujui.

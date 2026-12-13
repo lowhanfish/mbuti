@@ -191,7 +191,8 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
     ),
     # Obrolan tidak dicatat; tugas yang dibuat darinya dicatat sebagai tugas biasa
     ("POST", "/manajer/pesan"): None,
-    ("POST", "/manajer/usulan/{message_id}/setujui"): Action("tugas.buat", "Membuat tugas"),
+    # Dicatat oleh layanan manajer: tugas sekali jalan dan tugas rutin beda jenisnya
+    ("POST", "/manajer/usulan/{message_id}/setujui"): None,
     ("POST", "/manajer/usulan/{message_id}/batal"): None,
     ("POST", "/tugas/lampiran"): Action("tugas.lampiran", "Mengunggah lampiran tugas"),
     ("POST", "/tugas/create"): Action("tugas.buat", "Membuat tugas"),

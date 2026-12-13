@@ -29,6 +29,7 @@ export const useSendMessage = () => {
       queryClient.setQueryData(QUERY_KEY, data);
       // Persetujuan lewat kalimat juga membuat tugas
       queryClient.invalidateQueries({ queryKey: ["tugas"] });
+      queryClient.invalidateQueries({ queryKey: ["tugas-rutin"] });
     },
     // Pesannya bisa sudah tersimpan walau jawabannya gagal
     onError: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
@@ -44,6 +45,7 @@ export const useDecideProposal = () => {
     onSuccess: (data) => {
       queryClient.setQueryData(QUERY_KEY, data);
       queryClient.invalidateQueries({ queryKey: ["tugas"] });
+      queryClient.invalidateQueries({ queryKey: ["tugas-rutin"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),

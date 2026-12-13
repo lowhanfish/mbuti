@@ -15,7 +15,7 @@ from app.services.engine import compose
 from app.services.formation import usulan
 from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.generation import LlmProvider, get_llm_provider
-from app.services.manager import brain, plan
+from app.services.manager import brain, plan, routine
 from app.services.organisation import lock_organization
 
 HISTORY = 100
@@ -25,6 +25,8 @@ CONTEXT_TASKS = 15
 MIN_CONFIDENCE = 0.8
 KIND = "manager"
 VIEWER = "Pemantau tidak dapat memberi tugas. Minta pengelola mengubah hak akses Anda."
+CHOOSE = "Pilih salah satu pilihannya, atau tulis yang Anda inginkan."
+MAX_OPTIONS = 3
 BUSY = "Model AI sedang tidak bisa dipakai. Coba kirim lagi sebentar lagi."
 NOT_FOUND = "Usulan tidak ditemukan."
 STATUS_LABELS = {
@@ -59,6 +61,15 @@ async def send(
     await budget.require_budget(session, organization_id)
     before = await history(session, member)
     session.add(_message(member, "in", text))
+    previous = next((m for m in reversed(before) if m.direction == "out"), None)
+    choice = previous if previous and _is_choice(previous.proposal) else None
+    # "2" berarti pilihan kedua
+    meant = text
+    if choice and text.strip().rstrip(".").isdigit():
+        number = int(text.strip().rstrip("."))
+        options = choice.proposal["options"]
+        if 1 <= number <= len(options):
+            meant = options[number - 1]["label"]
     # Disimpan dulu: transaksi tidak dibiarkan terbuka selama menunggu model
     await session.commit()
 
@@ -67,7 +78,7 @@ async def send(
     # Yang paling cerdas dulu, lalu cadangan bila penuh (PLANNING 0.23c)
     order = list(dict.fromkeys([models["thorough"], models["balanced"]]))
     roles = await _roles(session, organization_id)
-    prompt = await _prompt(session, organization_id, roles, before, text)
+    prompt = await _prompt(session, organization_id, roles, before, meant)
     await session.commit()
     started = time.monotonic()
     answer = await brain.think(llm, order, prompt)
@@ -96,6 +107,13 @@ async def send(
     last = next((m for m in reversed(before) if m.direction == "out"), None)
     pending = last if last and (last.proposal or {}).get("status") == "pending" else None
 
+    # Pilihan yang sudah dijawab tidak bisa dipakai lagi
+    if choice is not None:
+        choice.proposal = {
+            **choice.proposal,
+            "status": "cancelled" if intent == "cancel" else "done",
+        }
+        pending = None
     if intent in ("approve", "cancel") and pending is not None and _sure(data):
         await session.commit()
         if intent == "cancel":
@@ -107,6 +125,10 @@ async def send(
         await _skill(session, member, roles, data, number)
     elif intent == "task":
         await _propose(session, member, roles, data, reply)
+    elif intent == "routine":
+        await _change_routine(session, member, data, reply)
+    elif intent == "options":
+        await _offer_choices(session, member, data, reply)
     else:
         # Persetujuan yang ragu atau tanpa usulan tidak pernah menjalankan apa pun
         if intent in ("approve", "cancel"):
@@ -156,21 +178,77 @@ async def _skill(
         usulan.enqueue(enqueue)
 
 
-async def approve(session: AsyncSession, member: CurrentMember, message_id: str) -> None:
+async def _change_routine(
+    session: AsyncSession, member: CurrentMember, data: dict, reply: str
+) -> None:
+    if member.access_role == "viewer":
+        session.add(_message(member, "out", VIEWER))
+        return
+    try:
+        found = await routine.build_change(session, member, data)
+    except routine.Invalid as exc:
+        session.add(_message(member, "out", str(exc)))
+        return
+    proposal = _proposal(found, found["title"], _first(found), None) | found
+    proposal["kind"] = "routine"
+    await _save_proposal(session, member, reply or "Ini usulan perubahannya.", proposal)
+
+
+def _first(found: dict) -> dict:
+    return {
+        "agent_id": found["agent_id"],
+        "name": found["agent_name"],
+        "title": found["agent_title"],
+    }
+
+
+async def _offer_choices(
+    session: AsyncSession, member: CurrentMember, data: dict, reply: str
+) -> None:
+    """Di luar cara kerja: tidak ada yang diusulkan sebelum pengguna memilih."""
+    options = [
+        {
+            "label": " ".join(str(o.get("label") or "").split())[:80],
+            "description": " ".join(str(o.get("description") or "").split())[:200],
+        }
+        for o in data.get("options") or []
+        if isinstance(o, dict) and str(o.get("label") or "").strip()
+    ][:MAX_OPTIONS]
+    if len(options) < 2:
+        session.add(_message(member, "out", reply or CHOOSE))
+        return
+    proposal = _proposal({}, "", {"agent_id": "", "name": "", "title": ""}, None)
+    proposal |= {"kind": "choice", "options": options}
+    await _save_proposal(session, member, reply or CHOOSE, proposal)
+
+
+async def approve(
+    session: AsyncSession, member: CurrentMember, message_id: str, via: str = ""
+) -> None:
     """Buat tugas dari usulan. Baris dikunci agar satu usulan hanya menjadi satu tugas."""
     if member.access_role == "viewer":
         raise ConflictException(VIEWER)
     message = await _pending(session, member, message_id)
+    if _is_choice(message.proposal):
+        raise ConflictException(CHOOSE)
     proposal = {"new_roles": [], "steps": [], "flow_id": None, "inputs": []} | message.proposal
     # Diimpor di sini: layanan tugas mengimpor mesin yang ikut memuat modul lain
     from app.api.v1.endpoints.admin.tugas import service as tugas  # noqa: PLC0415
     from app.api.v1.endpoints.admin.tugas.schema import TaskCreate  # noqa: PLC0415
+    from app.api.v1.endpoints.admin.tugas_rutin import service as tugas_rutin  # noqa: PLC0415
+    from app.api.v1.endpoints.admin.tugas_rutin.schema import ScheduleRequest  # noqa: PLC0415
 
     limits = await budget.read_settings(session, member.organization_id)
     row_id = message.id
+    repeat = proposal.get("routine")
     try:
-        flow_id = None
-        if proposal["new_roles"] or (proposal["steps"] and not proposal["flow_id"]):
+        flow_id = schedule_id = item = None
+        if repeat and repeat["action"] != "create":
+            # Ikut tersimpan bersama perubahan jadwalnya
+            message.proposal = {**proposal, "status": "done"}
+            said, schedule_id = await routine.apply(session, member, proposal)
+            agent_id = None
+        elif proposal["new_roles"] or (proposal["steps"] and not proposal["flow_id"]):
             # Role, alur, dan tugas tersimpan bersama; bila tugasnya ditolak, semuanya batal
             await lock_organization(session, member.organization_id)
             agent_id, flow_id = await plan.create(session, member, _plan_of(proposal))
@@ -179,37 +257,59 @@ async def approve(session: AsyncSession, member: CurrentMember, message_id: str)
             agent_id, flow_id = uuid.UUID(found["steps"][0]["agent_id"]), uuid.UUID(found["id"])
         else:
             agent_id = uuid.UUID(proposal["agent_id"])
-        account = await _account(session, agent_id)
-        body = TaskCreate(
-            title=proposal["title"],
-            brief=proposal["brief"],
-            entry_agent_id=str(agent_id),
-            inputs={i["key"]: i["value"] for i in proposal["inputs"]},
-            budget_limit=limits.default_task_budget,
-            app_account_id=str(account.id) if account else None,
-        )
-        # Ikut tersimpan bersama tugasnya
-        message.proposal = {**proposal, "status": "done"}
-        item = await tugas.create_task(session, member, body, flow_id=flow_id)
+        if agent_id is not None:
+            account = await _account(session, agent_id)
+            fields = {
+                "title": proposal["title"],
+                "brief": proposal["brief"],
+                "entry_agent_id": str(agent_id),
+                "inputs": {i["key"]: i["value"] for i in proposal["inputs"]},
+                "budget_limit": limits.default_task_budget,
+                "app_account_id": str(account.id) if account else None,
+            }
+            # Ikut tersimpan bersama tugasnya
+            message.proposal = {**proposal, "status": "done"}
+            if repeat:
+                body = ScheduleRequest(**fields, rule=repeat["rule"])
+                saved = await tugas_rutin.create_schedule(
+                    session, member, body, flow_id=flow_id, access_by=member.membership.id
+                )
+                schedule_id = saved.id
+                said = (
+                    f"Tugas rutin dibuat untuk {proposal['agent_name']}: {proposal['title']}. "
+                    f"{saved.rule_text}"
+                )
+            else:
+                item = await tugas.create_task(
+                    session, member, TaskCreate(**fields), flow_id=flow_id
+                )
+                said = f"Tugas dibuat untuk {proposal['agent_name']}: {proposal['title']}."
     except (AppException, ValidationError) as exc:
         await session.rollback()
         reason = exc.message if isinstance(exc, AppException) else "Isian tugas belum lengkap."
+        menu = "Tugas rutin" if repeat else "Tugas"
         # Rollback membuat objek kedaluwarsa; dibaca ulang
         await session.refresh(member.membership)
         await session.refresh(member.user)
         message = await session.get(ManagerMessage, row_id)
         message.proposal = {**proposal, "status": "failed", "message": reason[:300]}
         session.add(
-            _message(member, "out", f"Tugas belum bisa dibuat: {reason} Buat lewat menu Tugas.")
+            _message(member, "out", f"Belum bisa dijalankan: {reason} Coba lewat menu {menu}.")
         )
         await session.commit()
         return
     message = await session.get(ManagerMessage, row_id)
-    message.proposal = {**proposal, "status": "done", "task_id": item.id}
-    session.add(
-        _message(
-            member, "out", f"Tugas dibuat untuk {proposal['agent_name']}: {proposal['title']}."
-        )
+    done = {**proposal, "status": "done", "task_id": item.id if item else None}
+    if repeat:
+        done["routine"] = {**repeat, "schedule_id": schedule_id}
+    message.proposal = done
+    session.add(_message(member, "out", said))
+    audit.add_entry(
+        session,
+        action="rutin.ubah" if repeat else "tugas.buat",
+        organization_id=member.organization_id,
+        user=member.user,
+        target=f"{proposal['title'][:120]} lewat {via or 'Manajer'}",
     )
     await session.commit()
 
@@ -269,11 +369,13 @@ async def _propose(
         if entry is not None:
             await _offer(session, member, entry, data, reply, title, found)
         else:
-            await _save_proposal(
+            await _scheduled(
                 session,
                 member,
                 reply or f"Saya usulkan alur {found['name']}.",
                 _proposal(data, title, first, found),
+                data,
+                None,
             )
         return
     wanted = str(data.get("role") or "").strip().lower()
@@ -321,13 +423,40 @@ async def _offer(
     first = {"agent_id": str(agent.id), "name": agent.name, "title": agent.title}
     proposal = _proposal(data, title, first, found)
     proposal |= {"inputs": inputs, "app_name": account.name if account else None}
-    await _save_proposal(
-        session, member, reply or f"Saya usulkan dikerjakan {agent.name}.", proposal
+    await _scheduled(
+        session, member, reply or f"Saya usulkan dikerjakan {agent.name}.", proposal, data, account
     )
+
+
+async def _scheduled(
+    session: AsyncSession,
+    member: CurrentMember,
+    reply: str,
+    proposal: dict,
+    data: dict,
+    account: VaultAccount | None,
+) -> None:
+    """Permintaan berjadwal menjadi usulan tugas rutin, lengkap dengan putaran berikutnya."""
+    sentence = str(data.get("schedule") or "").strip()
+    if sentence:
+        try:
+            repeat = await routine.build_new(session, member, sentence, proposal["agent_id"])
+        except routine.Invalid as exc:
+            session.add(_message(member, "out", str(exc)))
+            return
+        if account is not None:
+            repeat["permission"] = await routine.permission(
+                session, member, proposal["agent_id"], account
+            )
+        proposal |= {"kind": "routine", "routine": repeat}
+    await _save_proposal(session, member, reply, proposal)
 
 
 def _proposal(data: dict, title: str, first: dict, found: dict | None) -> dict:
     return {
+        "kind": "task",
+        "routine": None,
+        "options": [],
         "status": "pending",
         "agent_id": first["agent_id"] or "",
         "agent_name": first["name"],
@@ -379,6 +508,10 @@ def _message(
     )
 
 
+def _is_choice(proposal: dict | None) -> bool:
+    return bool(proposal) and proposal.get("kind") == "choice" and proposal["status"] == "pending"
+
+
 def _sure(data: dict) -> bool:
     try:
         return float(data.get("confidence") or 0) >= MIN_CONFIDENCE
@@ -427,6 +560,8 @@ async def _prompt(
     lines = ["Role aktif:"]
     for r in roles:
         lines.append(f"- {r.name} | {r.title} | {r.goal[:200]}")
+        if r.instructions:
+            lines.append(f"    cara kerja: {' '.join(r.instructions.split())[:400]}")
         lines += [
             f"    isian {s['key']}: {s['label']}{' (wajib)' if s.get('required') else ''}"
             for s in r.input_spec
@@ -438,6 +573,8 @@ async def _prompt(
         f"- {f['name']}: {f['description'][:200]} | {plan.describe(f)}"
         for f in await plan.saved(session, organization_id)
     ] or ["- (belum ada)"]
+    lines.append("\nTUGAS RUTIN:")
+    lines += await routine.lines(session, organization_id)
     rows = await session.execute(
         select(Task.title, Task.status, Task.created_at, Agent.name)
         .join(Agent, Agent.id == Task.entry_agent_id)
@@ -464,10 +601,20 @@ async def _prompt(
             for m in before[-CONTEXT_MESSAGES:]
         ]
     last = next((m for m in reversed(before) if m.direction == "out"), None)
-    if last and (last.proposal or {}).get("status") == "pending":
+    if last and _is_choice(last.proposal):
+        lines.append("\nPILIHAN YANG MENUNGGU dijawab:")
+        lines += [
+            f"{n}. {o['label']}: {o['description']}"
+            for n, o in enumerate(last.proposal["options"], start=1)
+        ]
+    elif last and (last.proposal or {}).get("status") == "pending":
         p = last.proposal
         lines.append(f"\nUSULAN YANG MENUNGGU: {p['title']} untuk {p['agent_name']}.")
         lines.append(f"Arahan usulan: {p['brief'][:800]}")
+        if p.get("routine"):
+            lines.append(
+                f"Usulan tugas rutin ({p['routine']['action']}): {p['routine']['rule_text']}"
+            )
         if p.get("steps"):
             lines.append(f"Alur usulan {p['flow_name']}: {plan.describe(p)}")
         for role in p.get("new_roles") or []:

@@ -19,6 +19,8 @@ from app.models import (
     Approval,
     BrowserRun,
     Membership,
+    Schedule,
+    ScheduleRun,
     Task,
     TaskStep,
     VaultAccount,
@@ -108,6 +110,12 @@ def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) ->
     learn = bool((task.app or {}).get("learn"))
     if learn:
         command = f"{LEARN_COMMAND}\n{command}"
+    inputs = {"perintah": command[:MAX_COMMAND], "bahan": material[:MAX_MATERIAL]}
+    memory = {"learn": True} if learn else {}
+    # Izin sekali dari tugas rutin (PLANNING 0.23): akses dan menyimpan tidak ditanya lagi
+    if access_by := task.app.get("access_by"):
+        inputs[accounts.ACCESS_OK] = access_by
+        memory["change_granted"] = True
     return BrowserRun(
         id=uuid.uuid4(),
         organization_id=task.organization_id,
@@ -116,9 +124,9 @@ def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) ->
         task_id=task.id,
         step_id=step.id,
         status="queued",
-        inputs={"perintah": command[:MAX_COMMAND], "bahan": material[:MAX_MATERIAL]},
+        inputs=inputs,
         outputs=[],
-        memory={"learn": True} if learn else None,
+        memory=memory or None,
         created_by_member_id=task.created_by_member_id,
     )
 
@@ -276,6 +284,7 @@ async def decide(
     if access:
         # Satu izin untuk seluruh putaran; tombol yang mengubah data tetap mengikuti brankas
         accounts.allow_access(run, member.id)
+        await _keep_access(session, task, run, member)
         await records.add_event(session, run, f"Akses diizinkan {name}.", "done")
         _resume(task, run, {**_with_extra(run.memory or {}, extra), "change_granted": True})
         return
@@ -288,6 +297,27 @@ async def decide(
         run,
         {**_with_extra(run.memory, extra), "approved": approved, "change_granted": True},
     )
+
+
+async def _keep_access(
+    session: AsyncSession, task: Task, run: BrowserRun, member: Membership
+) -> None:
+    """Izin penanggung jawab atas putaran tugas rutin berlaku juga untuk putaran berikutnya."""
+    schedule = await session.scalar(
+        select(Schedule)
+        .join(ScheduleRun, ScheduleRun.schedule_id == Schedule.id)
+        .where(ScheduleRun.task_id == task.id)
+    )
+    agent = await session.get(Agent, run.agent_id)
+    if (
+        schedule is None
+        or schedule.app is None
+        or schedule.app["account_id"] != str(run.account_id)
+        or (schedule.title, schedule.brief) != (task.title, task.brief)
+        or agent.owner_member_id != member.id
+    ):
+        return
+    schedule.app = {**schedule.app, "access_by": str(member.id)}
 
 
 async def _save_note(

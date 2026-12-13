@@ -50,6 +50,10 @@ class Schedule(Base):
         nullable=False,
         index=True,
     )
+    # Alur manajer yang dipakai tiap putaran (PLANNING 0.23l)
+    flow_id = Column(
+        UUID(as_uuid=True), ForeignKey("manager_flows.id", ondelete="SET NULL"), nullable=True
+    )
     title = Column(String(150), nullable=False)
     brief = Column(String(4000), nullable=False, default="")
     inputs = Column(JSONB, nullable=False, default=dict)

@@ -29,7 +29,7 @@ def needs_access(account: VaultAccount, run: BrowserRun) -> bool:
     return account.access_mode != "auto" and not (run.inputs or {}).get(ACCESS_OK)
 
 
-def ask_access(run: BrowserRun, account: VaultAccount, task: Task) -> str:
+def ask_access(run: BrowserRun, account: VaultAccount, task: Task, routine: bool = False) -> str:
     """Putaran menunggu izin akses; satu kali izin berlaku untuk seluruh putaran."""
     plan = ((run.inputs or {}).get(PLAN) or "").strip()
     question = (
@@ -37,6 +37,12 @@ def ask_access(run: BrowserRun, account: VaultAccount, task: Task) -> str:
         + (f"Rencana saya:\n{plan}\n" if plan else "")
         + "Sesudah diizinkan, saya masuk sendiri dan menyimpan isian untuk tugas ini tanpa "
         "bertanya lagi. Menghapus tetap saya tanyakan."
+        + (
+            " Ini tugas rutin: izin dari penanggung jawab akun berlaku juga untuk putaran "
+            "berikutnya."
+            if routine
+            else ""
+        )
         + (" Balas ya, atau tulis koreksi Anda." if plan else "")
     )
     run.status = "waiting_approval"

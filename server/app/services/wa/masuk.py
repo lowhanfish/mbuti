@@ -622,6 +622,13 @@ async def _process(
     confirmed = await manajer.confirm(session, number, member, inbound.text)
     if confirmed:
         return confirmed
+    # Tugas rutin diurus manajer, sekalipun menyebut role atau role sedang bertanya
+    if (
+        manajer.about_routine(inbound.text)
+        and not parse.TAG.search(inbound.text)
+        and not await _replies_to_work(session, inbound)
+    ):
+        return await manajer.forward(session, number, member, inbound.text)
     # Jawaban atas pertanyaan role yang sedang bekerja di aplikasi
     asked = await jawab.find(session, member.id, number.phone, inbound)
     if asked:

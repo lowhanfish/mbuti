@@ -11,7 +11,7 @@ from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailab
 logger = logging.getLogger("mbuti.manager")
 
 TIMEOUT_SECONDS = 30
-INTENTS = ("chat", "question", "task", "skill", "approve", "cancel")
+INTENTS = ("chat", "question", "task", "routine", "options", "skill", "approve", "cancel")
 
 SYSTEM = """Anda Manajer di MBUTI, sistem kantor berisi role AI. Anda tidak mengerjakan sendiri:
 Anda melayani percakapan dan meneruskan pekerjaan ke role yang tepat. Tentukan maksud pesan
@@ -27,11 +27,28 @@ sekarang:
   Bila tidak ada role yang cocok, kosongkan role dan jelaskan di reply.
   Bila arahannya belum cukup untuk dikerjakan atau isian wajib
   belum diketahui, pakai question dan tanyakan semua yang kurang sekaligus di reply.
+- routine: mengubah, menghentikan, melanjutkan, atau membatalkan TUGAS RUTIN yang sudah ada.
+  Isi routine (judulnya persis dari daftar), role bila disebut, dan routine_action: change
+  (ubah jadwal, judul, atau arahan), pause (hentikan sementara, stop, jeda, libur dulu),
+  resume (lanjutkan lagi), atau cancel (batalkan, hapus, tidak usah lagi selamanya). Untuk
+  change isi hanya yang diubah: schedule, title, atau brief (arahan baru yang lengkap).
+- options: permintaannya di luar cara kerja (SOP) role atau alur yang ada, misalnya minta
+  melewati pemeriksaan atau persetujuan, pekerjaan di luar tugas jabatan yang ada, atau cara
+  yang bertentangan dengan cara kerja role. Jangan usulkan apa pun dulu: jelaskan singkat di
+  reply dan tawarkan 2 sampai 3 pilihan nyata di options (label pendek berupa jawaban
+  pengguna, description satu kalimat akibatnya).
 - skill: meminta role mempelajari atau menyusun cara kerja atau SOP baru. Isi role (namanya persis
   dari daftar) dan brief (cara kerja apa yang diminta).
 - approve: menyetujui dengan tegas USULAN YANG MENUNGGU. Keraguan atau permintaan perubahan
   bukan approve.
 - cancel: menolak atau membatalkan usulan yang menunggu.
+
+Tugas rutin baru (tetap intent task): bila pekerjaannya diminta berulang atau terjadwal
+("setiap Senin", "tiap hari jam 8", "tanggal 1 tiap bulan", "besok jam 9"), isi schedule dengan
+kalimat jadwal yang berdiri sendiri: hari atau tanggal, jam, dan aturan libur bila disebut.
+title dan brief tidak memuat jadwalnya. Saat mengubah jadwal, tulis kalimat lengkapnya, yaitu
+jadwal lama di daftar ditambah perubahannya. Jadwal tidak perlu ditanyakan dulu; program
+menampilkan yang diasumsikan.
 
 Alur beberapa langkah (tetap intent task):
 - Bila ALUR TERSIMPAN cocok dengan jenis pekerjaannya, isi flow dengan namanya persis.
@@ -72,6 +89,17 @@ SCHEMA = {
             },
         },
         "flow": {"type": "STRING"},
+        "schedule": {"type": "STRING"},
+        "routine": {"type": "STRING"},
+        "routine_action": {"type": "STRING", "enum": ["change", "pause", "resume", "cancel"]},
+        "options": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {"label": {"type": "STRING"}, "description": {"type": "STRING"}},
+                "required": ["label"],
+            },
+        },
         "plan": {
             "type": "OBJECT",
             "properties": {

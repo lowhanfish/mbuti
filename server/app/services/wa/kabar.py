@@ -12,7 +12,7 @@ Kabar keadaan tugas lewat WhatsApp:
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -21,6 +21,7 @@ from app.models import (
     Approval,
     ManagerMessage,
     Membership,
+    ScheduleRun,
     Task,
     TaskStep,
     User,
@@ -144,15 +145,22 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
         latest[(request.member_id, request.number_id)] = request
     # Tugas yang diminta lewat manajer di WhatsApp dikabarkan ke nomor itu
     ordered = []
+    # Begitu juga putaran tugas rutin yang disetujui lewat nomor itu
+    routine = await session.scalar(
+        select(ScheduleRun.schedule_id).where(ScheduleRun.task_id == task.id).limit(1)
+    )
+    asked = ManagerMessage.proposal["task_id"].astext == str(task.id)
+    if routine:
+        asked = or_(asked, ManagerMessage.proposal["routine"]["schedule_id"].astext == str(routine))
     for message in await session.scalars(
         select(ManagerMessage).where(
             ManagerMessage.organization_id == task.organization_id,
-            ManagerMessage.proposal["task_id"].astext == str(task.id),
+            asked,
             ManagerMessage.proposal["number_id"].astext.is_not(None),
         )
     ):
         number_id = uuid.UUID(message.proposal["number_id"])
-        if (message.member_id, number_id) not in latest:
+        if (message.member_id, number_id) not in latest and number_id not in ordered:
             ordered.append(number_id)
     if not latest and not ordered:
         return

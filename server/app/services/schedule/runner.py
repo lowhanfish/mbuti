@@ -151,6 +151,10 @@ async def _create_task(
         raise _Blocked("Tidak ada anggota aktif yang bisa menerima tugas.")
     member_id, user_id, name, _ = creator
     who = name if actor_member_id else "penjadwal"
+    app = schedule.app
+    # Izin sekali gugur bila penanggung jawab akunnya sudah berganti
+    if app and app.get("access_by") not in (None, str(agent.owner_member_id)):
+        app = {k: v for k, v in app.items() if k != "access_by"}
     return await intake.open_task(
         session,
         agent,
@@ -164,7 +168,8 @@ async def _create_task(
         budget_limit=min(schedule.budget_limit, monthly),
         web_search=schedule.web_search,
         compose_mode=schedule.compose_mode,
-        app=schedule.app,
+        app=app,
+        flow_id=schedule.flow_id,
         created_by_member_id=member_id,
         created_by=user_id,
     )

@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.api.v1.common import RequestModel
+from app.services.schedule.rules import ScheduleRule
 
 
 class MessageRequest(RequestModel):
@@ -32,7 +33,26 @@ class ProposalStep(BaseModel):
     action: Literal["work", "review"]
 
 
+class ProposalRoutine(BaseModel):
+    action: Literal["create", "change", "pause", "resume", "cancel"]
+    schedule_id: str | None
+    rule: ScheduleRule | None
+    rule_text: str
+    next: list[str]
+    notes: list[str]
+    permission: str
+
+
+class ProposalOption(BaseModel):
+    label: str
+    description: str = ""
+
+
 class ProposalInfo(BaseModel):
+    # Usulan yang tersimpan sebelum tahap 3 tidak punya tiga bidang ini
+    kind: Literal["task", "routine", "choice"] = "task"
+    routine: ProposalRoutine | None = None
+    options: list[ProposalOption] = []
     status: Literal["pending", "done", "cancelled", "failed"]
     agent_id: str
     agent_name: str

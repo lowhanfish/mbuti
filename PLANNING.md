@@ -1688,6 +1688,29 @@ jadi, revisi, dan melihat hasil. Pengguna menyatakan cukup untuk tahap ini. Dipe
 Manajer, format pesan, draf tampil bersama catatan pemeriksa, gambar WhatsApp menjadi kop, dan kop berupa logo.
 Sesudahnya tugas, role, alur, dan riwayat akun uji dihapus. Modelnya `gemini-3.5-flash-lite`.
 
+**Tahap 3 selesai (13 Desember 2026):** tugas rutin dibuat, diubah, dihentikan, dilanjutkan, dan dibatalkan lewat
+Manajer (web dan WhatsApp), selalu sebagai usulan yang disetujui dulu; boleh memakai alur beberapa role
+(`schedules.flow_id`, migrasi sudah diterapkan ke database pengembangan). *Batalkan* mengakhiri jadwal tanpa menghapus
+riwayatnya. Di luar cara kerja, manajer menawarkan 2 sampai 3 pilihan. Izin akun aplikasi cukup sekali per tugas rutin
+dan gugur bila isi pekerjaannya atau penanggung jawabnya berubah (kontrak bagian 25). Uji:
+`tests/integration/test_manager_routine.py`. Belum dicoba lewat halaman dengan backend sungguhan, dengan model
+sungguhan, dan dengan penjadwal sungguhan.
+
+Ditafsirkan Claude, belum ditegaskan pengguna: "ditanya lagi bila ada perubahan data yang harus diisi" berarti izin
+diminta lagi bila judul, arahan, isian, role, atau akunnya diubah.
+
+**Langkah uji penjadwal sungguhan (0.24 nomor 2)**, di akun `lowhanfish`:
+
+1. Jalankan ulang semua worker Celery dan `beat` agar memakai kode baru (perintahnya di README bagian menjalankan).
+2. Di halaman Manajer, atau WhatsApp: "Setiap hari pukul HH.MM, buatkan caption harian", dengan HH.MM lima menit dari
+   sekarang. Periksa jadwal dan putaran berikutnya pada usulan, lalu setujui.
+3. Tunggu lewat jamnya (penjadwal memeriksa tiap menit). Jangan menekan *Jalankan sekarang*.
+4. Buka Tugas rutin: harus ada satu putaran dengan tugas "dibuat oleh penjadwal", dan jadwal berikutnya bergeser ke
+   besok. Bila disetujui lewat WhatsApp, kabar selesai masuk ke nomor itu.
+5. Lewat Manajer: ubah jamnya, hentikan, lanjutkan, lalu batalkan; sesudah dibatalkan tidak boleh ada putaran baru.
+6. Bila punya akun aplikasi *tanya dulu* (mis. e-Kinerja, isian bertanda UJI COBA): sesudah usulan disetujui
+   penanggung jawab akun, putaran tidak boleh meminta izin masuk lagi.
+
 **Diputuskan:**
 
 - Alur disimpan per jenis pekerjaan sebagai milik manajer dan ditempelkan hanya ke tugas yang cocok; relasi lama
@@ -1716,14 +1739,14 @@ terpisah dari nomor pribadi pemilik, dan bagaimana tenant yang belum punya nomor
 **Akan dikerjakan.** Keputusan pengguna (13 Desember): **mulai dari manajer**, karena ia gerbangnya. Urutan sesudahnya
 masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
 
-- [ ] 1. **Manajer satu pintu** (0.23, 0.23c; tahap 1, 2, dan 4 selesai, sisa tahap 3 dan 5): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
+- [ ] 1. **Manajer satu pintu** (0.23, 0.23c; tahap 1 sampai 4 selesai, sisa tahap 5): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
       bisa diganti dan dipilih menurut berat pekerjaan; mengusulkan role, urutan, dan jadwal; disetujui sekali; bisa
       menghentikan, mengubah, dan membatalkan tugas rutin; di luar SOP menawarkan pilihan dulu. Dicoba dengan alur
       surat (susun, periksa, setujui), memakai role, relasi, dan dokumen yang sudah ada. Termasuk mulai tanpa
       menyiapkan apa pun dan menggabungkan role (0.23k).
-- [ ] 2. Uji tugas rutin yang dipicu penjadwal sungguhan (wajib).
+- [ ] 2. Uji tugas rutin yang dipicu penjadwal sungguhan (wajib). Langkahnya di 0.23l; menunggu pengguna.
 - [ ] 3. Unggah SOP sebagai skill (0.19) dan pasang skill lewat manajer (0.23b).
-- [ ] 4. Izin cukup sekali; pilihan konfirmasi atau otomatis per role (0.23f).
+- [ ] 4. Izin cukup sekali (untuk tugas rutin sudah, lihat 0.23l); pilihan konfirmasi atau otomatis per role (0.23f).
 - [ ] 5. Video dan rantai tim Multimedia dibenahi; skill Remotion ditambahkan (lisensi: lihat 0.23).
 - [ ] 6. Sambungan ke aplikasi lain (MCP/API). Syarat: uji OTP authenticator dinyatakan tuntas oleh pengguna.
 - [ ] 7. Masuk dengan Google (0.23j). Harus selesai sebelum engine bersama.

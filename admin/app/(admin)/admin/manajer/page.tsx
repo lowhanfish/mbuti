@@ -8,12 +8,25 @@ import { fieldClasses } from "../../_components/ui/field";
 import { useDecideProposal, useResponseMessages, useSendMessage } from "./hooks/crud";
 import type { ManagerMessage, ManagerProposal } from "./types";
 
-const EXAMPLES = ["Tugas apa yang sedang berjalan?", "Siapa yang bisa membuat surat?", "Buatkan caption untuk acara besok"];
+const EXAMPLES = [
+  "Tugas apa yang sedang berjalan?",
+  "Siapa yang bisa membuat surat?",
+  "Buatkan caption untuk acara besok",
+  "Setiap hari kerja jam 8, buatkan caption",
+];
 
 const STATUS = {
   done: "Tugas dibuat",
   cancelled: "Tidak dipakai",
   failed: "Gagal dibuat",
+} as const;
+
+const ROUTINE = {
+  create: { heading: "Usulan tugas rutin baru", done: "Tugas rutin dibuat" },
+  change: { heading: "Usulan perubahan tugas rutin", done: "Tugas rutin diubah" },
+  pause: { heading: "Usulan menghentikan sementara", done: "Tugas rutin dihentikan" },
+  resume: { heading: "Usulan melanjutkan", done: "Tugas rutin dilanjutkan" },
+  cancel: { heading: "Usulan membatalkan tugas rutin", done: "Tugas rutin dibatalkan" },
 } as const;
 
 export default function ManajerPage() {
@@ -69,7 +82,13 @@ export default function ManajerPage() {
               </div>
             )}
             {List.map((message) => (
-              <Bubble key={message.id} message={message} busy={busy} onDecide={(action) => decide.mutate({ id: message.id, action })} />
+              <Bubble
+                key={message.id}
+                message={message}
+                busy={busy}
+                onDecide={(action) => decide.mutate({ id: message.id, action })}
+                onChoose={submit}
+              />
             ))}
             {sending && (
               <>
@@ -118,18 +137,33 @@ export default function ManajerPage() {
   );
 }
 
-function Bubble({ message, busy, onDecide }: { message: ManagerMessage; busy: boolean; onDecide: (action: "setujui" | "batal") => void }) {
+interface BubbleProps {
+  message: ManagerMessage;
+  busy: boolean;
+  onDecide: (action: "setujui" | "batal") => void;
+  onChoose: (label: string) => void;
+}
+
+function Bubble({ message, busy, onDecide, onChoose }: BubbleProps) {
   const mine = message.direction === "in";
   const proposal = message.proposal;
+  const routine = proposal?.routine;
   return (
     <div className={`flex flex-col gap-2 max-w-[85%] ${mine ? "self-end items-end" : "self-start items-start"}`}>
       <p className={`rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap break-words ${mine ? "bg-brand text-white" : "bg-brand-soft text-ink"}`}>
         {message.body}
       </p>
-      {proposal && (
+      {proposal?.kind === "choice" && (
+        <Choices proposal={proposal} busy={busy} onChoose={onChoose} onCancel={() => onDecide("batal")} />
+      )}
+      {proposal && proposal.kind !== "choice" && (
         <div className="w-full rounded-2xl border border-brand/25 bg-surface p-4 space-y-2">
           <p className="text-xs font-semibold text-muted">
-            {proposal.steps?.length ? `Usulan alur: ${proposal.flow_name}` : `Usulan tugas untuk ${proposal.agent_name} · ${proposal.agent_title}`}
+            {routine
+              ? `${ROUTINE[routine.action].heading} · ${proposal.steps?.length ? proposal.flow_name : proposal.agent_name}`
+              : proposal.steps?.length
+                ? `Usulan alur: ${proposal.flow_name}`
+                : `Usulan tugas untuk ${proposal.agent_name} · ${proposal.agent_title}`}
           </p>
           <p className="text-sm font-bold text-ink">{proposal.title}</p>
           {proposal.brief && <p className="text-sm text-muted whitespace-pre-wrap break-words">{proposal.brief}</p>}
@@ -144,6 +178,23 @@ function Bubble({ message, busy, onDecide }: { message: ManagerMessage; busy: bo
               ))}
             </dl>
           )}
+          {routine && (
+            <div className="text-sm space-y-1">
+              <p className="text-ink">
+                <span className="font-semibold">Jadwal: </span>
+                {routine.rule_text}
+              </p>
+              {routine.next.length > 0 && <p className="text-muted">Berikutnya: {routine.next.join(", ")}</p>}
+              {routine.notes.map((note) => (
+                <p key={note} className="text-muted">
+                  Catatan: {note}
+                </p>
+              ))}
+              {routine.permission && proposal.status === "pending" && (
+                <p className="rounded-xl bg-brand-soft/60 px-3 py-2 text-ink">{routine.permission}</p>
+              )}
+            </div>
+          )}
           {proposal.app_name && <Badge variant="accent">Dikerjakan di aplikasi: {proposal.app_name}</Badge>}
           {proposal.status === "pending" ? (
             <div className="flex gap-2 pt-1">
@@ -156,7 +207,15 @@ function Bubble({ message, busy, onDecide }: { message: ManagerMessage; busy: bo
             </div>
           ) : (
             <p className="text-xs font-semibold text-muted">
-              {STATUS[proposal.status]}
+              {routine && proposal.status === "done" ? ROUTINE[routine.action].done : STATUS[proposal.status]}
+              {proposal.status === "done" && routine?.schedule_id && (
+                <>
+                  {" · "}
+                  <Link href={`/admin/tugas/rutin/${routine.schedule_id}`} className="text-brand underline">
+                    Lihat tugas rutin
+                  </Link>
+                </>
+              )}
               {proposal.task_id && (
                 <>
                   {" · "}
@@ -168,6 +227,28 @@ function Bubble({ message, busy, onDecide }: { message: ManagerMessage; busy: bo
             </p>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+function Choices({ proposal, busy, onChoose, onCancel }: { proposal: ManagerProposal; busy: boolean; onChoose: (label: string) => void; onCancel: () => void }) {
+  const pending = proposal.status === "pending";
+  return (
+    <div className="w-full rounded-2xl border border-brand/25 bg-surface p-4 space-y-2">
+      <p className="text-xs font-semibold text-muted">{pending ? "Pilih salah satu, atau tulis yang Anda inginkan" : "Pilihan yang ditawarkan"}</p>
+      {proposal.options?.map((option) => (
+        <div key={option.label} className="flex flex-col items-start gap-1">
+          <Button size="sm" variant="outline" disabled={busy || !pending} onClick={() => onChoose(option.label)}>
+            {option.label}
+          </Button>
+          {option.description && <p className="text-sm text-muted">{option.description}</p>}
+        </div>
+      ))}
+      {pending && (
+        <Button size="sm" variant="outline" disabled={busy} onClick={onCancel}>
+          Tidak jadi
+        </Button>
       )}
     </div>
   );

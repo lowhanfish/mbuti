@@ -15,7 +15,6 @@ from app.api.deps import CurrentMember
 from app.core.exceptions import AppException
 from app.models import ManagerMessage, Membership, User, WaNumber, WaRequest
 from app.models.base import utcnow
-from app.services import audit
 from app.services.manager import chat
 from app.services.wa import permintaan
 
@@ -25,6 +24,12 @@ YES = {"ya", "iya", "yes", "ok", "oke", "okay", "boleh", "lanjut", "jalankan", "
 NO = {"batal", "batalkan", "tidak", "jangan", "gak", "nggak", "enggak", "ga", "tak"}
 # Balasan konfirmasi harus pendek; kalimat panjang dibaca manajer sebagai pesan biasa
 MAX_CONFIRM_WORDS = 4
+ROUTINE_WORDS = {"rutin", "jadwal"}
+ABOUT_ROUTINE = re.compile(
+    r"\btugas rutin\b|\bjadwalkan\b|"
+    r"\b(hentikan|stop|jeda|batalkan|ubah|ganti|lanjutkan)\b.*\b(rutin|jadwal)",
+    re.I,
+)
 
 
 async def _latest(session: AsyncSession, member_id: uuid.UUID) -> ManagerMessage | None:
@@ -70,11 +75,30 @@ async def confirm(
     words = set(re.findall(r"[a-z]+", text.lower()))
     if not words or len(words) > MAX_CONFIRM_WORDS or not words & (YES | NO):
         return None
+    # "batalkan tugas rutin ..." adalah perintah, bukan jawaban atas usulan
+    if words & ROUTINE_WORDS:
+        return None
     message = await _latest(session, member.id)
     if message is None or (message.proposal or {}).get("status") != "pending":
         return None
-    act = chat.cancel if words & NO else chat.approve
-    return await _run(session, number, member, lambda who: act(session, who, str(message.id)))
+    if words & NO:
+
+        def act(who):
+            return chat.cancel(session, who, str(message.id))
+
+    elif message.proposal.get("kind") == "choice":
+        return None
+    else:
+
+        def act(who):
+            return chat.approve(session, who, str(message.id), via="WhatsApp")
+
+    return await _run(session, number, member, act)
+
+
+def about_routine(text: str) -> bool:
+    """Tugas rutin diurus manajer, sekalipun pesannya menyebut nama role."""
+    return bool(ABOUT_ROUTINE.search(text))
 
 
 async def forward(
@@ -107,16 +131,18 @@ async def _run(
             row.proposal = {**row.proposal, "number_id": number_id}
         if status == "done" and before.get(row.id) == "pending":
             row.proposal = {**row.proposal, "number_id": number_id}
-            audit.add_entry(
-                session,
-                action="tugas.buat",
-                organization_id=who.organization_id,
-                user=who.user,
-                target=f"{row.proposal['title'][:120]} lewat WhatsApp",
-            )
         if row.id not in before and row.direction == "out" and row.member_id == member_id:
             replies.append(_render(row))
     return "\n\n".join(replies) or chat.BUSY, "manager"
+
+
+ROUTINE_HEADINGS = {
+    "create": "Tugas rutin baru",
+    "change": "Ubah tugas rutin",
+    "pause": "Hentikan sementara",
+    "resume": "Lanjutkan",
+    "cancel": "Batalkan tugas rutin",
+}
 
 
 def _render(message: ManagerMessage) -> str:
@@ -124,10 +150,27 @@ def _render(message: ManagerMessage) -> str:
     proposal = message.proposal or {}
     if proposal.get("status") != "pending":
         return message.body
-    lines = [message.body, "", f"*{proposal['title']}*"]
+    if proposal.get("kind") == "choice":
+        lines = [message.body, ""]
+        lines += [
+            f"{n}. *{o['label']}*" + (f": {o['description']}" if o["description"] else "")
+            for n, o in enumerate(proposal["options"], start=1)
+        ]
+        lines += ["", "Balas dengan nomor pilihan, tulis yang Anda inginkan, atau *batal*."]
+        return "\n".join(lines)
+    repeat = proposal.get("routine")
+    heading = f"{ROUTINE_HEADINGS[repeat['action']]}: " if repeat else ""
+    lines = [message.body, "", f"{heading}*{proposal['title']}*"]
     if proposal["brief"]:
         lines.append(f"Arahan: {proposal['brief'][:600]}")
     lines += [f"{i['label']}: {i['value'][:200]}" for i in proposal["inputs"]]
+    if repeat:
+        lines.append(f"Jadwal: {repeat['rule_text']}")
+        if repeat["next"]:
+            lines.append(f"Berikutnya: {', '.join(repeat['next'])}")
+        lines += [f"Catatan: {note}" for note in repeat["notes"]]
+        if repeat["permission"]:
+            lines.append(repeat["permission"])
     if proposal["new_roles"]:
         lines.append("Role baru:")
         lines += [f"- {r['name']}, {r['title']}" for r in proposal["new_roles"]]
@@ -141,5 +184,10 @@ def _render(message: ManagerMessage) -> str:
             lines.append(f"{len(proposal['steps']) + 1}. Anda menyetujui hasil akhirnya")
     else:
         lines.append(f"Dikerjakan: {proposal['agent_name']}, {proposal['agent_title']}")
-    lines += ["", "Balas *ya* untuk memulai, *batal* untuk membatalkan, atau tulis perbaikannya."]
+    goal = (
+        "memulai, *batal* untuk membatalkan"
+        if not repeat or repeat["action"] == "create"
+        else "menyetujui, *batal* untuk tidak jadi"
+    )
+    lines += ["", f"Balas *ya* untuk {goal}, atau tulis perbaikannya."]
     return "\n".join(lines)

@@ -51,6 +51,7 @@ NOT_ALLOWED = "Anda tidak dapat mengubah tugas rutin ini."
 OWN_ROLES_ONLY = "Anggota hanya dapat menjadwalkan role yang ia tanggung jawabi."
 WRONG_STATE = "Tindakan ini tidak berlaku untuk keadaan sekarang."
 RUN_NOT_FOUND = "Putaran tidak ditemukan."
+ENDED = "Tugas rutinnya dibatalkan."
 CAN_BACKFILL = ("missed", "failed", "stopped_budget")
 MAX_RUNS = 100
 MAX_UPCOMING = 20
@@ -222,7 +223,7 @@ async def _get(session: AsyncSession, organization_id: uuid.UUID, value: str) ->
     return schedule
 
 
-async def _managed(session: AsyncSession, actor: CurrentMember, value: str) -> Schedule:
+async def managed(session: AsyncSession, actor: CurrentMember, value: str) -> Schedule:
     """Jadwal yang boleh diubah pengguna ini; organisasi dikunci sampai transaksi selesai."""
     await lock_organization(session, actor.organization_id)
     schedule = await _get(session, actor.organization_id, value)
@@ -250,7 +251,11 @@ async def read_schedule(
 
 
 async def _apply(
-    session: AsyncSession, actor: CurrentMember, schedule: Schedule, body: ScheduleRequest
+    session: AsyncSession,
+    actor: CurrentMember,
+    schedule: Schedule,
+    body: ScheduleRequest,
+    access_by: uuid.UUID | None = None,
 ) -> None:
     """Periksa isian lalu pasang pada jadwal beserta putaran berikutnya."""
     organization_id = actor.organization_id
@@ -291,6 +296,15 @@ async def _apply(
         if isinstance(account, str):
             raise UnprocessableEntityException(account)
         chosen_app = {"account_id": str(account.id), "name": account.name}
+        granted = _kept_access(schedule, agent, chosen_app, body, inputs)
+        # Izin sekali: hanya penanggung jawab akun yang bisa memberikannya
+        if access_by is not None and access_by == agent.owner_member_id:
+            granted = str(access_by)
+        if granted:
+            chosen_app["access_by"] = granted
+    # Alur manajer hanya berlaku untuk role pertamanya
+    if schedule.entry_agent_id != agent.id:
+        schedule.flow_id = None
     schedule.entry_agent_id = agent.id
     schedule.title = body.title
     schedule.brief = body.brief
@@ -307,6 +321,21 @@ async def _apply(
     plan_next(schedule, calendar)
 
 
+def _kept_access(
+    schedule: Schedule, agent: Agent, chosen_app: dict, body: ScheduleRequest, inputs: dict
+) -> str | None:
+    """Izin yang sudah diberikan tetap berlaku selama isi pekerjaannya tidak berubah."""
+    old = schedule.app or {}
+    same = (
+        old.get("account_id") == chosen_app["account_id"]
+        and schedule.entry_agent_id == agent.id
+        and schedule.title == body.title
+        and schedule.brief == body.brief
+        and schedule.inputs == inputs
+    )
+    return old.get("access_by") if same else None
+
+
 def _require_shift(calendar: OrganizationCalendar, rule: ScheduleRule) -> uuid.UUID | None:
     """ID shift milik organisasi untuk jadwal terkait shift; 422 bila tidak ditemukan."""
     if rule.time_mode == "fixed":
@@ -317,7 +346,11 @@ def _require_shift(calendar: OrganizationCalendar, rule: ScheduleRule) -> uuid.U
 
 
 async def create_schedule(
-    session: AsyncSession, actor: CurrentMember, body: ScheduleRequest
+    session: AsyncSession,
+    actor: CurrentMember,
+    body: ScheduleRequest,
+    flow_id: uuid.UUID | None = None,
+    access_by: uuid.UUID | None = None,
 ) -> ScheduleItem:
     await lock_organization(session, actor.organization_id)
     schedule = Schedule(
@@ -326,29 +359,34 @@ async def create_schedule(
         created_by_member_id=actor.membership.id,
         created_by=actor.user.id,
     )
-    await _apply(session, actor, schedule, body)
+    await _apply(session, actor, schedule, body, access_by)
+    schedule.flow_id = flow_id
     session.add(schedule)
     await session.commit()
     return await _item(session, actor, schedule)
 
 
 async def update_schedule(
-    session: AsyncSession, actor: CurrentMember, schedule_id: str, body: ScheduleRequest
+    session: AsyncSession,
+    actor: CurrentMember,
+    schedule_id: str,
+    body: ScheduleRequest,
+    access_by: uuid.UUID | None = None,
 ) -> ScheduleItem:
-    schedule = await _managed(session, actor, schedule_id)
-    await _apply(session, actor, schedule, body)
+    schedule = await managed(session, actor, schedule_id)
+    await _apply(session, actor, schedule, body, access_by)
     await session.commit()
     return await _item(session, actor, schedule)
 
 
 async def delete_schedule(session: AsyncSession, actor: CurrentMember, schedule_id: str) -> None:
-    schedule = await _managed(session, actor, schedule_id)
+    schedule = await managed(session, actor, schedule_id)
     await session.delete(schedule)
     await session.commit()
 
 
 async def pause(session: AsyncSession, actor: CurrentMember, schedule_id: str) -> ScheduleDetail:
-    schedule = await _managed(session, actor, schedule_id)
+    schedule = await managed(session, actor, schedule_id)
     if schedule.status != "active":
         raise ConflictException(WRONG_STATE)
     schedule.status = "paused"
@@ -358,7 +396,7 @@ async def pause(session: AsyncSession, actor: CurrentMember, schedule_id: str) -
 
 
 async def resume(session: AsyncSession, actor: CurrentMember, schedule_id: str) -> ScheduleDetail:
-    schedule = await _managed(session, actor, schedule_id)
+    schedule = await managed(session, actor, schedule_id)
     if schedule.status not in ("paused", "draft"):
         raise ConflictException(WRONG_STATE)
     schedule.status = "active"
@@ -367,10 +405,27 @@ async def resume(session: AsyncSession, actor: CurrentMember, schedule_id: str) 
     return await _detail(session, actor, schedule)
 
 
+async def end(session: AsyncSession, actor: CurrentMember, schedule_id: str) -> None:
+    """Batalkan lewat manajer: tidak jalan lagi, riwayat putarannya tetap ada."""
+    schedule = await managed(session, actor, schedule_id)
+    if schedule.status == "ended":
+        raise ConflictException(WRONG_STATE)
+    schedule.status = "ended"
+    schedule.next_run_at = schedule.check_at = schedule.cursor_at = None
+    # Susulan dan coba ulang yang menunggu tidak dijalankan
+    for run in await session.scalars(
+        select(ScheduleRun).where(
+            ScheduleRun.schedule_id == schedule.id, ScheduleRun.due_at.is_not(None)
+        )
+    ):
+        run.status, run.reason, run.due_at = "skipped", ENDED, None
+    await session.commit()
+
+
 async def run_now(
     session: AsyncSession, actor: CurrentMember, schedule_id: str
 ) -> tuple[ScheduleDetail, str]:
-    schedule = await _managed(session, actor, schedule_id)
+    schedule = await managed(session, actor, schedule_id)
     run, outbox = await runner.run_now(session, schedule, actor.membership.id)
     return await _after_run(session, actor, schedule, run, outbox, "Tugas dibuat.")
 
@@ -378,7 +433,7 @@ async def run_now(
 async def backfill(
     session: AsyncSession, actor: CurrentMember, schedule_id: str, run_id: str
 ) -> tuple[ScheduleDetail, str]:
-    schedule = await _managed(session, actor, schedule_id)
+    schedule = await managed(session, actor, schedule_id)
     old = await session.scalar(
         select(ScheduleRun).where(
             ScheduleRun.id == parse_id(run_id, RUN_NOT_FOUND),

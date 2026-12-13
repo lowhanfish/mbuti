@@ -26,6 +26,7 @@ from app.models import (
     AppNote,
     BrowserRun,
     Membership,
+    ScheduleRun,
     Task,
     TaskStep,
     User,
@@ -342,7 +343,10 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID, holder: bool = False) ->
             email = await notice(session, run, reason)
             await session.commit()
         elif accounts.needs_access(account, run):
-            question = accounts.ask_access(run, account, task)
+            routine = await session.scalar(
+                select(ScheduleRun.id).where(ScheduleRun.task_id == task.id).limit(1)
+            )
+            question = accounts.ask_access(run, account, task, routine=bool(routine))
             await add_event(session, run, "Menunggu izin akses ke akun brankas.", "waiting")
             await app_work.sync(session, task, run)
             email = await notice(session, run, question)
@@ -354,9 +358,10 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID, holder: bool = False) ->
                 member = await session.get(Membership, run.created_by_member_id)
                 user_id = member.user_id if member else None
             memory = run.memory
-            if memory is None:
+            # Izin sekali saja belum berarti putarannya sudah pernah berjalan
+            if not set(memory or {}) - {"change_granted"}:
                 path = await paths.find(session, run)
-                memory = {"path": path.steps} if path else None
+                memory = {**(memory or {}), "path": path.steps} if path else memory
             notes = list(
                 await session.scalars(
                     select(AppNote)
