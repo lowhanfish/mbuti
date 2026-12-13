@@ -1681,7 +1681,12 @@ sungguhan, dan belum lewat WhatsApp (tahap 4).
 **Tahap 4 selesai (13 Desember 2026), dikerjakan sebelum tahap 3 atas permintaan pengguna:** WhatsApp memakai
 layanan dan riwayat Manajer yang sama; jalur perintah lama (`perintah.py`, tabel `wa_commands`) dihapus. Rute
 pesannya di kontrak bagian 25. Permintaan sambungan ke aplikasi lain tidak lagi dicatat. Pertanyaan umum tanpa
-menyebut nama role dijawab Manajer, yang belum bisa mencari di internet. Belum dicoba dengan akun `lowhanfish`.
+menyebut nama role dijawab Manajer, yang belum bisa mencari di internet.
+
+**Diuji di akun `lowhanfish` lewat WhatsApp (13 Desember 2026):** usul role dan alur, ganti nama lewat balasan, surat
+jadi, revisi, dan melihat hasil. Pengguna menyatakan cukup untuk tahap ini. Diperbaiki selama uji: balasan geser ke
+Manajer, format pesan, draf tampil bersama catatan pemeriksa, gambar WhatsApp menjadi kop, dan kop berupa logo.
+Sesudahnya tugas, role, alur, dan riwayat akun uji dihapus. Modelnya `gemini-3.5-flash-lite`.
 
 **Diputuskan:**
 
