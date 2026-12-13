@@ -18,7 +18,8 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
       Hasil 14 Desember: berhasil dengan alur surat tersimpan sesudah perbaikan (ef86760); usul role **baru** belum diuji.
 - [x] A2. Ngobrol biasa dan bertanya (mis. "apa saja role saya?"). Harapan: dijawab, tidak menjadi tugas.
       Hasil 14 Desember: berhasil.
-- [ ] A3. Minta tugas ke role yang sudah ada. Harapan: role yang dipilih benar, berjalan sesudah disetujui.
+- [x] A3. Minta tugas ke role yang sudah ada. Harapan: role yang dipilih benar, berjalan sesudah disetujui.
+      Hasil 14 Desember: berhasil (balasan 33 detik karena model utama gagal lebih dulu).
 
 ## B. Tugas rutin (tahap 3)
 
