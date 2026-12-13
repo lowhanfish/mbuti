@@ -24,7 +24,9 @@ sekarang:
   tujuannya, isi title (judul singkat 5 sampai 150 karakter) dan brief (arahan lengkap memakai
   kata-kata pengguna, dari seluruh percakapan). Isi inputs dengan isian role itu (key persis
   dari daftar) hanya dari yang dikatakan pengguna; jangan mengarang nilai.
-  Bila tidak ada role yang cocok, kosongkan role dan jelaskan di reply.
+  Salah satu dari role, flow, atau plan wajib terisi. Bila tidak ada role yang jabatannya cocok,
+  jangan dipaksakan: isi plan dengan role baru (lihat Alur di bawah), juga bila hanya satu
+  langkah.
   Bila arahannya belum cukup untuk dikerjakan atau isian wajib
   belum diketahui, pakai question dan tanyakan semua yang kurang sekaligus di reply.
 - routine: mengubah, menghentikan, melanjutkan, atau membatalkan TUGAS RUTIN yang sudah ada.

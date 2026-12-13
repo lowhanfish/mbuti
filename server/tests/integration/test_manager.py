@@ -239,3 +239,14 @@ async def test_conversation_is_loaded_in_parts(world, sign_in, monkeypatch):
     assert newest["has_more"] is True
     everything = (await member.get(f"{URL}/pesan?limit=4")).json()
     assert len(everything["data"]) == 4 and everything["has_more"] is False
+
+
+async def test_no_proposal_never_sounds_like_one(world, sign_in, database, monkeypatch):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    llm = ScriptedLlm(say("task", "Baik, saya buatkan.", title="Caption harian", role=""))
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+
+    last = (await send(member, "buatkan caption harian"))[-1]
+    assert last["proposal"] is None
+    assert last["body"].startswith("Belum ada yang saya usulkan")

@@ -390,11 +390,12 @@ async def _propose(
     wanted = str(data.get("role") or "").strip().lower()
     agent = next((r for r in roles if r.name.lower() == wanted), None)
     if agent is None:
-        if not roles:
-            text = "Belum ada role aktif. Buat dulu di menu Role, lalu beri tugas lewat saya."
-        else:
-            listed = ", ".join(f"{r.name} ({r.title})" for r in roles)
-            text = reply or f"Belum ada role yang cocok. Role aktif: {listed}."
+        # Kalimat model tidak diteruskan: ia sering berbunyi seolah usulannya sudah dibuat
+        listed = ", ".join(f"{r.name} ({r.title})" for r in roles) or "belum ada"
+        text = (
+            f"Belum ada yang saya usulkan, karena belum ada role yang cocok. Role aktif: {listed}. "
+            "Sebutkan siapa yang mengerjakan, atau minta saya menyusun role baru untuk ini."
+        )
         session.add(_message(member, "out", text[:4000]))
         return
     title, data = _completed(title, data, "", asked)
