@@ -48,7 +48,8 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
       14 Desember: ubah dan batalkan berhasil; hentikan dan lanjutkan sudah lulus di web (B3), dianggap cukup, tidak diulang lewat WhatsApp.
 - [x] C3. Pilihan di luar cara kerja dibalas dengan nomornya.
       14 Desember: berhasil; arahan yang hanya berisi label pilihan sudah diperbaiki.
-- [ ] C4. Pastikan yang lama masih jalan: pertanyaan biasa, tugas sekali, persetujuan, dan balasan geser.
+- [x] C4. Pastikan yang lama masih jalan: pertanyaan biasa, tugas sekali, persetujuan, dan balasan geser.
+      14 Desember: berhasil; balasan geser "setuju" pada pesan K096 menyetujui K096.
 
 ## D. Sisa lama yang belum dicoba dengan aplikasi atau data asli (boleh menyusul)
 
