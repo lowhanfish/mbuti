@@ -60,7 +60,8 @@ Alur beberapa langkah (tetap intent task):
   name (jenis pekerjaan, mis. Surat undangan), description, steps berurutan {role, action work
   atau review}, final_approval (true bila pengguna perlu menyetujui hasil akhir), dan new_roles
   untuk role yang belum ada {name: nama panggilan orang Indonesia yang belum dipakai, title:
-  jabatan, goal, instructions: cara kerja singkat dan jelas}.
+  jabatan, goal, instructions: cara kerja singkat dan jelas untuk seluruh bidang pekerjaan
+  jabatan itu, bukan hanya untuk dokumen atau permintaan yang sekarang}.
 - Pakai role yang sudah ada bila cocok, dan role baru sesedikit mungkin. Pemeriksa harus role
   lain dari pembuatnya. Satu role hanya satu langkah. Persetujuan manusia bukan role.
 - Arahan yang cukup untuk hasil pertama tidak perlu ditanyakan sampai rinci; bagian yang belum

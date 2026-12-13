@@ -78,6 +78,7 @@ def test_date_and_zone_follow_the_organisation():
 
 def test_system_prompt_states_the_fixed_rules():
     text = system_prompt(role())
+    assert "Jenis hasilnya adalah pekerjaan yang disebut di <tugas>" in text
 
     assert "not_in_documents" in text and "- Bahasa resmi" in text
 
