@@ -78,6 +78,12 @@ def clean_text(value: object, limit: int) -> str:
     return _CONTROL.sub("", value).strip()[:limit] if isinstance(value, str) else ""
 
 
+def _attachments(value) -> str:
+    """Hanya isi lampirannya; "-" atau baris Perihal yang ikut tertulis model dibuang."""
+    text = re.split(r"\b(?:Perihal|Hal)\s*:", _line(value, 200))[0].strip(" -–:;,.")
+    return text[:120]
+
+
 def _line(value: object, limit: int) -> str:
     return " ".join(clean_text(value, limit * 2).split())[:limit]
 
@@ -169,7 +175,7 @@ def clean_letter(data: object) -> dict | None:
     return {
         "letter_type": letter_type[:1].upper() + letter_type[1:],
         "nature": _line(data.get("nature"), 60),
-        "attachments": _line(data.get("attachments"), 120),
+        "attachments": _attachments(data.get("attachments")),
         "subject": _line(data.get("subject"), 300),
         "recipients": _lines(data.get("recipients"), 30, 200),
         "blocks": blocks,

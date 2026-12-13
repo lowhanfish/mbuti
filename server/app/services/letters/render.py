@@ -13,6 +13,7 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
+from PIL import Image
 
 from app.core.config import settings
 from app.services.letters.spec import PAPERS
@@ -24,11 +25,14 @@ MONTHS = (
 ).split()
 MAC_SOFFICE = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
 MAX_LETTERHEAD_HEIGHT_CM = 5
+# Gambar yang lebarnya kurang dari ini kali tingginya adalah logo, bukan kop utuh
+BANNER_RATIO = 2.5
+LOGO_HEIGHT_CM = 2.4
 
 
 @dataclass
 class Head:
-    """Kop: gambar bila ada, selain itu baris teks."""
+    """Kop: gambar kop utuh, atau logo di samping baris teks, atau baris teks saja."""
 
     image: bytes | None = None
     lines: tuple[str, ...] = ()
@@ -111,8 +115,29 @@ class _Writer:
             self.grid(block["rows"])
         self.line()
 
+    def logo_head(self, head: Head) -> None:
+        """Logo di kiri, nama dan alamat instansi di tengah sisanya."""
+        table = self.document.add_table(rows=1, cols=2)
+        left, right = table.rows[0].cells
+        side = 3.0
+        table.autofit = False
+        # LibreOffice membaca lebar kolom dari grid tabel, Word dari selnya
+        for column, width in zip(table.columns, (side, self.width - side), strict=True):
+            column.width = Cm(width)
+        left.width, right.width = Cm(side), Cm(self.width - side)
+        picture = left.paragraphs[0].add_run().add_picture(io.BytesIO(head.image))
+        ratio = min(Cm(LOGO_HEIGHT_CM) / picture.height, Cm(side - 0.4) / picture.width)
+        picture.width, picture.height = int(picture.width * ratio), int(picture.height * ratio)
+        for number, text in enumerate(head.lines):
+            paragraph = right.paragraphs[0] if number == 0 else right.add_paragraph()
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            paragraph.paragraph_format.space_after = 0
+            paragraph.add_run(text).bold = number == 0
+
     def head(self, head: Head) -> None:
-        if head.image:
+        if head.image and head.lines and _is_logo(head.image):
+            self.logo_head(head)
+        elif head.image:
             picture = self.document.add_picture(io.BytesIO(head.image), width=Cm(self.width))
             if picture.height > Cm(MAX_LETTERHEAD_HEIGHT_CM):
                 ratio = Cm(MAX_LETTERHEAD_HEIGHT_CM) / picture.height
@@ -126,6 +151,11 @@ class _Writer:
                 self.line(text, "center", bold=number == 0)
         if head.image or head.lines:
             _bottom_border(self.line("", "center"))
+
+
+def _is_logo(data: bytes) -> bool:
+    with Image.open(io.BytesIO(data)) as image:
+        return image.width < image.height * BANNER_RATIO
 
 
 def _bottom_border(paragraph) -> None:

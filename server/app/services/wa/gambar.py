@@ -125,8 +125,8 @@ async def _set_letterhead(
         await documents.render_files(session, document)
         codes.append(code)
     reply = (
-        "Gambar dipasang sebagai kop surat organisasi. Gambarnya dipakai utuh sebagai kop: bila "
-        "isinya hanya logo, nama dan alamat instansi tidak ikut tercetak di kop."
+        "Gambar dipasang sebagai kop surat organisasi. Gambar yang berupa logo diletakkan di "
+        "samping nama instansi; gambar kop lengkap dipakai utuh."
     )
     if codes:
         reply += "".join(f"\nSurat {c} dibuat ulang; lihat dengan #LIHAT-{c}." for c in codes)

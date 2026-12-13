@@ -132,6 +132,13 @@ async def assign_number(session: AsyncSession, document: ResultDocument) -> None
     document.needs_render = True
 
 
+async def _lines(session: AsyncSession, document: ResultDocument) -> tuple[str, ...]:
+    organization = await session.get(Organization, document.organization_id)
+    website = organization.website.split("://", 1)[-1].rstrip("/")
+    lines = (organization.name.upper(), organization.address, website)
+    return tuple(line for line in lines if line)
+
+
 async def _head(
     session: AsyncSession, document: ResultDocument, note: LetterFormat | None
 ) -> render.Head:
@@ -146,16 +153,15 @@ async def _head(
     chosen = (by_unit.get(agent.unit_id) if agent and agent.unit_id else None) or by_unit.get(None)
     if chosen:
         data = await asyncio.to_thread(storage.path_of(chosen.path).read_bytes)
-        return render.Head(image=data)
+        # Barisnya dipakai bila gambarnya hanya logo
+        return render.Head(image=data, lines=await _lines(session, document))
     if note and any(s["kind"] == "sample" for s in note.sources):
         sample = await formats.find_sample(session, document.organization_id, note.name)
         if sample:
             _, head = await formats.read_sample_file(sample.path)
             if head.image or head.lines:
                 return head
-    organization = await session.get(Organization, document.organization_id)
-    lines = (organization.name.upper(), organization.address, organization.website)
-    return render.Head(lines=tuple(line for line in lines if line))
+    return render.Head(lines=await _lines(session, document))
 
 
 def _checks(document: ResultDocument, note: LetterFormat, has_pdf: bool) -> list[dict]:

@@ -153,3 +153,21 @@ def test_libreoffice_makes_a_pdf():
     )
 
     assert render.to_pdf(data).startswith(b"%PDF")
+
+
+def test_a_logo_is_placed_beside_the_name_and_attachment_noise_is_dropped():
+    from PIL import Image
+
+    from app.services.letters import content
+
+    picture = io.BytesIO()
+    Image.new("RGB", (100, 100), "blue").save(picture, "PNG")
+    writer = render._Writer(DEFAULT_SPEC)
+    writer.head(render.Head(image=picture.getvalue(), lines=("DINAS CONTOH",)))
+    buffer = io.BytesIO()
+    writer.document.save(buffer)
+    [table] = Document(io.BytesIO(buffer.getvalue())).tables
+    assert table.rows[0].cells[1].text == "DINAS CONTOH"
+
+    assert content._attachments("- Perihal: Undangan Rapat") == ""
+    assert content._attachments("1 (satu) berkas") == "1 (satu) berkas"
