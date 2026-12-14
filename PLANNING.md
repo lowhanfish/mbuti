@@ -1841,6 +1841,21 @@ bersama menampilkan label terakhir; Gemini masih tier gratis sehingga dokumen in
 
 ---
 
+### 0.25 Kerja di aplikasi: pastikan dulu, periksa sebelum selesai (15 Desember 2026)
+
+Temuan uji: diminta rencana aksi bulan ini, program membuka periode Triwulan I lalu melaporkannya sebagai hasil.
+Perbaikan dibuat umum, tanpa aturan khusus aplikasi tertentu:
+
+1. Instruksi kerja: cocokkan yang tertulis di layar dengan yang diminta sebelum membaca atau mengisi; jawaban
+   menyebut sumbernya.
+2. Sebelum dinyatakan selesai, model menilai ulang hasilnya. Tidak sesuai: dikembalikan, paling banyak 2 kali;
+   sesudah itu dilaporkan dengan keterangan "Perlu dicek".
+3. Jalur yang lolos pemeriksaan disimpan sebagai catatan aplikasi per akun (paling banyak 5).
+
+Belum diuji dengan model dan aplikasi sungguhan.
+
+---
+
 ## 1. Prinsip
 
 1. **Frontend dulu, backend kemudian.** Seluruh layar dibangun dan disepakati dengan data contoh. Bentuk data di frontend menjadi kontrak API yang kemudian diikuti backend.

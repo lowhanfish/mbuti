@@ -64,6 +64,9 @@ class ScriptedModel:
         return int(found.group(1))
 
     async def __call__(self, system: str, user: str, schema: dict, images=None) -> dict:
+        # Pemeriksaan jawaban tidak memakai giliran naskah
+        if "sesuai" in schema.get("properties", {}):
+            return {"sesuai": True, "alasan": ""}
         self.prompts.append(user)
         self.images.append(bool(images))
         if not self.script:

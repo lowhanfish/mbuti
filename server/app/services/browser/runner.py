@@ -866,6 +866,8 @@ async def _finish(
                 )
                 if (run.memory or {}).get("learn") or (job.memory or {}).get("learn"):
                     await app_work.save_guide(session, run, outcome.message)
+                elif outcome.how:
+                    await app_work.save_how(session, run, outcome.how)
                 saved = await paths.save(session, run, outcome.path) if outcome.path else None
                 if saved:
                     engine.log(session, task, "app_done", saved, step.id)

@@ -84,6 +84,8 @@ LEARN_COMMAND = (
     "kolom wajib, urutan mengisi, dan tombol yang menyimpan. Hanya yang benar-benar kamu lihat."
 )
 MAX_GUIDE_NOTES = 5
+MAX_LEARNED_NOTES = 5
+LEARNED = "Cara (dipelajari sendiri): "
 
 
 async def save_guide(session: AsyncSession, run: BrowserRun, text: str) -> None:
@@ -103,6 +105,33 @@ async def save_guide(session: AsyncSession, run: BrowserRun, text: str) -> None:
                 text=f"Panduan {number + 1}:\n{text[start : start + 950]}"[:1000],
             )
         )
+
+
+async def save_how(session: AsyncSession, run: BrowserRun, how: str) -> None:
+    """Jalur yang terbukti benar diingat per akun; yang terlama dibuang agar tidak menumpuk."""
+    if run.account_id is None or not how.strip():
+        return
+    text = f"{LEARNED}{how.strip()}"[:1000]
+    notes = list(
+        await session.scalars(
+            select(AppNote)
+            .where(AppNote.account_id == run.account_id, AppNote.text.startswith(LEARNED))
+            .order_by(AppNote.updated_at)
+        )
+    )
+    if any(note.text == text for note in notes):
+        return
+    for note in notes[: max(0, len(notes) - MAX_LEARNED_NOTES + 1)]:
+        await session.delete(note)
+    session.add(
+        AppNote(
+            organization_id=run.organization_id,
+            agent_id=run.agent_id,
+            account_id=run.account_id,
+            kind="how",
+            text=text,
+        )
+    )
 
 
 def new_run(task: Task, step: TaskStep, account: VaultAccount, material: str) -> BrowserRun:

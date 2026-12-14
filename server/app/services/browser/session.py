@@ -224,6 +224,8 @@ class Outcome:
     mismatch: bool = False
     # Kerja di aplikasi yang berhasil: langkah untuk jalan pintas berikutnya
     path: list[dict] | None = None
+    # Kerja di aplikasi yang lolos pemeriksaan: cara yang layak diingat untuk akun ini
+    how: str = ""
 
 
 class Session:
