@@ -32,6 +32,11 @@ from app.services.vault.secrets import Credentials
 
 logger = logging.getLogger("mbuti.browser")
 
+# Peramban di dalam folder proyek bila ada, supaya tidak ikut terhapus pembersih cache
+BROWSERS = Path(__file__).resolve().parents[3] / ".peramban"
+if BROWSERS.is_dir():
+    os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(BROWSERS))
+
 PAGE_SCRIPT = (Path(__file__).parent / "page.js").read_text(encoding="utf-8")
 VIEWPORT = {"width": 1280, "height": 800}
 SHOT_WIDTH = 1280

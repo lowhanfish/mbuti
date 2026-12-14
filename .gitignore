@@ -36,3 +36,5 @@ server/.periksa-status.json
 server/.akun-uji-alur
 log/
 server/ruang-kerja/
+# Peramban otomatis (Playwright), di luar folder cache macOS
+server/.peramban/
