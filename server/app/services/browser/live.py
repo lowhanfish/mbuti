@@ -520,9 +520,12 @@ def user_prompt(
     opened: frozenset[str] = frozenset(),
     plan: str = "",
     guidance: str = "",
+    today: str = "",
 ) -> str:
     available = ["username", "password"] + (["totp"] if session.creds.totp else []) + ["otp"]
     lines = [f"Perintah: {_clean(command)}"]
+    if today:
+        lines.append(f"Hari ini: {today}.")
     if guidance:
         lines += ["Aturan dari pemilik untuk Anda:", _clean(guidance[:MAX_GUIDANCE])]
     if material:
@@ -596,8 +599,10 @@ class Work:
         memory: dict,
         auto_change: bool = False,
         guidance: str = "",
+        today: str = "",
     ):
         self.guidance = guidance
+        self.today = today
         # Isi formulir tombol yang sedang ditimbang
         self.form: list = []
         self.errors = 0
@@ -1693,6 +1698,7 @@ class Work:
                 frozenset(memory["opened"]),
                 memory["plan"],
                 self.guidance,
+                self.today,
             )
             picture = await session.screenshot()
             asked = time.monotonic()
@@ -1736,6 +1742,7 @@ async def work(
     auto_change: bool = False,
     guidance: str = "",
     held: bool = False,
+    today: str = "",
 ) -> Outcome:
     """
     `Outcome.message` berisi jawaban role atau pertanyaannya, `Outcome.note` catatan tentang
@@ -1752,6 +1759,7 @@ async def work(
         {**new_memory(), **(memory or {})},
         auto_change,
         guidance,
+        today,
     )
     if held and session.agent is not None:
         # Isian yang sudah diketik masih ada di halaman, jadi tetap dilaporkan

@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from app.services.browser import accounts, runner
+from app.services.browser import accounts, live, runner
 
 
 def test_the_plan_is_shown_with_the_access_question():
@@ -31,3 +31,12 @@ def test_the_approved_plan_follows_the_command():
         "Isi e-Kinerja.\nRencana yang disetujui pemilik (ikuti):\n1. Rapat"
     )
     assert runner.with_plan("Isi e-Kinerja.", None) == "Isi e-Kinerja."
+
+
+def test_the_working_prompt_names_todays_date():
+    session = SimpleNamespace(creds=SimpleNamespace(totp=None), redact=lambda text: text)
+    observation = {"url": "", "title": "", "text": "", "elements": [], "readables": []}
+    prompt = live.user_prompt(
+        session, observation, "Isi kegiatan hari ini.", "", [], [], [], today="14 Desember 2026"
+    )
+    assert "Hari ini: 14 Desember 2026." in prompt
