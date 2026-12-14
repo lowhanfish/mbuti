@@ -8,10 +8,14 @@ from functools import lru_cache
 from typing import Protocol
 from urllib.parse import urlparse
 
+import httpx
+import httpx2
 from google.genai import errors, types
 
 from app.core.config import settings
 from app.services.llm.gemini_keys import GeminiUnavailable, KeyPool
+
+TRANSPORT_ERRORS = (httpx.TransportError, httpx2.TransportError)
 
 
 class ModelUnavailable(RuntimeError):
@@ -82,6 +86,9 @@ class GeminiLlm:
             response = await self._pool.run(model, call, settings.GENERATION_TIMEOUT_SECONDS * 3)
         except GeminiUnavailable as exc:
             raise ModelUnavailable(str(exc)) from exc
+        except TRANSPORT_ERRORS as exc:
+            # Sambungan putus di tengah jalan: cadangan dicoba, bukan putaran yang digagalkan
+            raise ModelUnavailable("Sambungan ke model terputus.") from exc
         except errors.APIError as exc:
             if exc.code == 404:
                 raise ModelUnavailable(f"Model {model} tidak tersedia.") from exc
@@ -140,6 +147,9 @@ class GeminiLlm:
             response = await self._pool.run(model, call, settings.GENERATION_TIMEOUT_SECONDS)
         except GeminiUnavailable as exc:
             raise ModelUnavailable(str(exc)) from exc
+        except TRANSPORT_ERRORS as exc:
+            # Sambungan putus di tengah jalan: cadangan dicoba, bukan putaran yang digagalkan
+            raise ModelUnavailable("Sambungan ke model terputus.") from exc
         except errors.APIError as exc:
             # Model yang dihentikan Google dijawab 404; cadangan masih bisa dipakai
             if exc.code == 404:
@@ -186,6 +196,9 @@ class GeminiLlm:
             )
         except GeminiUnavailable as exc:
             raise ModelUnavailable(str(exc)) from exc
+        except TRANSPORT_ERRORS as exc:
+            # Sambungan putus di tengah jalan: cadangan dicoba, bukan putaran yang digagalkan
+            raise ModelUnavailable("Sambungan ke model terputus.") from exc
         except errors.APIError as exc:
             if exc.code == 404:
                 raise ModelUnavailable(f"Model {model} tidak tersedia.") from exc
