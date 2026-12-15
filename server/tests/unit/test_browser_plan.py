@@ -40,3 +40,11 @@ def test_the_working_prompt_names_todays_date():
         session, observation, "Isi kegiatan hari ini.", "", [], [], [], today="14 Desember 2026"
     )
     assert "Hari ini: 14 Desember 2026." in prompt
+
+
+def test_read_only_access_does_not_offer_to_save():
+    run = SimpleNamespace(inputs={accounts.PLAN: "Baca daftar", accounts.READ_ONLY: True})
+
+    question = accounts.ask_access(run, SimpleNamespace(name="A"), SimpleNamespace(title="T"))
+
+    assert "hanya membaca" in question and "menyimpan isian" not in question

@@ -634,8 +634,13 @@ PICK_SYSTEM = """Anda akan mengerjakan tugas di aplikasi. Sebutkan alamat web di
 berisi data yang perlu dibaca untuk menyusun rencana (mis. lembar kerja atau berkas rencana). Boleh
 memakai bentuk lain dari alamat yang sama yang lebih mudah dibaca, mis. ekspor CSV. Kosongkan
 bila tidak ada. Jangan menyebut alamat aplikasi tujuan."""
-PLAN_SYSTEM = """Anda {name}. Sebelum masuk ke aplikasi, tunjukkan kepada pemilik DATA yang akan
-Anda isi atau kerjakan, bukan langkah membuka aplikasi. Satu baris per isian, paling banyak 8
+PLAN_SYSTEM = """Anda {name}. Sebelum masuk ke aplikasi, tunjukkan kepada pemilik apa yang akan
+Anda kerjakan, bukan langkah membuka aplikasi.
+Pahami dulu maksud perintahnya. Bila hanya meminta melihat, mendaftar, memeriksa, mengunduh, atau
+melaporkan, isi hanya_baca = true dan rencana berisi apa yang akan dibaca (jenis data, periode,
+orang atau unit) tanpa mengusulkan isian apa pun.
+Bila meminta mengisi atau mengubah data, hanya_baca = false dan rencana berisi datanya: satu baris
+per isian, paling banyak 8
 baris, Bahasa Indonesia, berisi nilai yang akan diketik apa adanya: mis. teks kegiatan lengkap,
 tanggal, jam, jumlah dan satuan, tautan bukti. Ambil dari perintah dan sumber data. Nilai yang
 tidak tertulis di keduanya Anda usulkan sendiri yang wajar dan tandai (usulan); yang tertulis
@@ -702,20 +707,29 @@ async def plan_ahead(sessions: Sessions, run_id: uuid.UUID, llm: LlmProvider) ->
                 )
             except (sources.SourceError, httpx.HTTPError) as exc:
                 found.append(f"Sumber {url} tidak bisa dibaca: {exc}")
-        schema = {"type": "OBJECT", "properties": {"rencana": {"type": "STRING"}}}
+        schema = {
+            "type": "OBJECT",
+            "properties": {"hanya_baca": {"type": "BOOLEAN"}, "rencana": {"type": "STRING"}},
+            "required": ["hanya_baca", "rencana"],
+        }
         data = await ask(
             PLAN_SYSTEM.format(name=name),
             "\n\n".join([f"Hari ini: {today}.", f"Perintah:\n{command}", *found]),
             schema,
         )
         plan = str(data.get("rencana") or "").strip()[:1500]
+        read_only = data.get("hanya_baca") is True
     except (Stop, OperationalError) as exc:
         logger.warning("Rencana awal putaran %s dilewati: %s", run_id, type(exc).__name__)
         return
     async with sessions() as session:
         run = await lock_run(session, run_id)
         if run is not None and run.status == "queued":
-            run.inputs = {**(run.inputs or {}), accounts.PLAN: plan}
+            run.inputs = {
+                **(run.inputs or {}),
+                accounts.PLAN: plan,
+                accounts.READ_ONLY: read_only,
+            }
         await session.commit()
 
 

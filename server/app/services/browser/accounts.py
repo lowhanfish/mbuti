@@ -22,6 +22,8 @@ BLOCKED = (
 ACCESS_OK = "izin_akses"
 # Rencana kerja yang disusun sebelum masuk, ditampilkan bersama permintaan izin
 PLAN = "rencana"
+# Perintahnya hanya meminta dibaca: izin akses tidak ikut mengizinkan menyimpan
+READ_ONLY = "hanya_baca"
 
 
 def needs_access(account: VaultAccount, run: BrowserRun) -> bool:
@@ -35,8 +37,12 @@ def ask_access(run: BrowserRun, account: VaultAccount, task: Task, routine: bool
     question = (
         f'Boleh saya akses {account.name} untuk mengerjakan tugas "{task.title}"? '
         + (f"Rencana saya:\n{plan}\n" if plan else "")
-        + "Sesudah diizinkan, saya masuk sendiri dan menyimpan isian untuk tugas ini tanpa "
-        "bertanya lagi. Menghapus tetap saya tanyakan."
+        + (
+            "Saya hanya membaca. Kalau ternyata ada yang perlu disimpan, saya tanya dulu."
+            if (run.inputs or {}).get(READ_ONLY)
+            else "Sesudah diizinkan, saya masuk sendiri dan menyimpan isian untuk tugas ini "
+            "tanpa bertanya lagi. Menghapus tetap saya tanyakan."
+        )
         + (
             " Ini tugas rutin: izin dari penanggung jawab akun berlaku juga untuk putaran "
             "berikutnya."

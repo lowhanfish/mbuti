@@ -315,7 +315,8 @@ async def decide(
         accounts.allow_access(run, member.id)
         await _keep_access(session, task, run, member)
         await records.add_event(session, run, f"Akses diizinkan {name}.", "done")
-        _resume(task, run, {**_with_extra(run.memory or {}, extra), "change_granted": True})
+        granted = not (run.inputs or {}).get(accounts.READ_ONLY)
+        _resume(task, run, {**_with_extra(run.memory or {}, extra), "change_granted": granted})
         return
     approved = {k: pending[k] for k in ("key", "values", "target")}
     approved["form"] = pending.get("form")
