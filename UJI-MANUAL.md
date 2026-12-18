@@ -36,6 +36,10 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
 - [x] B5. Minta sesuatu di luar cara kerja role (mis. minta kirim sendiri hasilnya). Harapan: 2 sampai 3 pilihan, baru
       dikerjakan sesudah dipilih.
       Hasil 14 Desember: berhasil (dua pilihan ditawarkan; sesudah dipilih baru diusulkan).
+- Catatan 15–16 Desember (uji e-Kinerja sungguhan): login dengan kode authenticator berhasil sesudah kunci diganti; isian
+      "(UJI COBA)" tersimpan; tugas baca "rencana aksi bulan ini" sempat salah periode (Triwulan I), lalu benar sesudah
+      pemeriksaan jawaban (15 butir, Bulanan Desember 2026). Rencana izin untuk perintah baca tidak lagi mengusulkan isian.
+      Putaran terputus berkali-kali oleh Mac tidur dan database jauh yang tak terjangkau, bukan oleh kode.
 - [ ] B6. Izin sekali: tugas rutin memakai akun aplikasi *tanya dulu* (mis. e-Kinerja, isian wajib bertulisan
       **(UJI COBA)**). Harapan: sesudah disetujui penanggung jawab akun, putaran berikutnya tidak meminta izin masuk lagi.
 - [ ] B7. Ubah isi pekerjaan tugas B6. Harapan: izin diminta lagi. (Tafsiran Claude; pastikan memang ini maksudnya.)
