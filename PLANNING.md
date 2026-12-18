@@ -1852,7 +1852,13 @@ Perbaikan dibuat umum, tanpa aturan khusus aplikasi tertentu:
    sesudah itu dilaporkan dengan keterangan "Perlu dicek".
 3. Jalur yang lolos pemeriksaan disimpan sebagai catatan aplikasi per akun (paling banyak 5).
 
-Belum diuji dengan model dan aplikasi sungguhan.
+4. Perintah yang hanya meminta membaca: rencana izin tidak mengusulkan isian dan izin akses tidak ikut mengizinkan
+   menyimpan.
+5. Pertanyaan pilihan lewat WhatsApp: balasan bebas ("1. tombol itu hanya pindah halaman") dipahami model, hanya bila
+   yakin; kalau tidak, pemilik diminta membalas nomornya.
+
+Teruji dengan e-Kinerja sungguhan 16 Desember: daftar rencana aksi Bulanan Desember 2026 (15 butir) benar. Poin 5 baru
+diuji dengan tes unit.
 
 ---
 
