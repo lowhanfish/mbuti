@@ -78,3 +78,32 @@ async def test_a_new_request_is_told_apart_from_a_decision():
     data = {"intent": "request", "code": "", "note": "", "confidence": 0.5}
     intent = await pahami.understand("buatkan caption", JOBS, [], None, Scripted(data))
     assert intent.kind == "request"
+
+
+LABELS = {
+    1: "Hanya pencarian atau cetak",
+    2: "Mengubah data: minta persetujuan",
+    3: "Jangan ditekan",
+}
+
+
+async def test_free_reply_picks_the_choice_it_means():
+    llm = Scripted({"pilihan": 1, "confidence": 0.95})
+    reply = '1. Tombol "Kembali" hanya untuk pindah halaman'
+    assert await pahami.pick(reply, "Apa fungsinya?", LABELS, llm) == 1
+    assert "Hanya pencarian atau cetak" in llm.prompts[0]
+
+
+async def test_unsure_or_unknown_choice_is_not_taken():
+    for data in (
+        {"pilihan": 1, "confidence": 0.5},
+        {"pilihan": 0, "confidence": 0.9},
+        {"pilihan": 7, "confidence": 0.9},
+        {"pilihan": "x", "confidence": 0.9},
+    ):
+        assert await pahami.pick("mungkin", "Apa fungsinya?", LABELS, Scripted(data)) is None
+
+
+async def test_model_failure_leaves_the_choice_to_the_owner():
+    llm = Scripted(error=ModelUnavailable("penuh"))
+    assert await pahami.pick("yang pertama", "Apa fungsinya?", LABELS, llm) is None

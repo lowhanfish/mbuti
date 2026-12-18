@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppException
 from app.models import Agent, Approval, User, WaMessage, WaRequest
-from app.services.wa import parse, permintaan
+from app.services.wa import pahami, parse, permintaan
 
 ANSWER_TAG = re.compile(
     r"#\s*jawab\s*[-_:]?\s*(k\d{3,})\s*[:\-]?\s*(.*)", re.IGNORECASE | re.DOTALL
@@ -93,6 +93,10 @@ async def apply(
     picked = NUMBER.fullmatch(text)
     if picked and int(picked.group(1)) in labels:
         choice, text = int(picked.group(1)), ""
+    if follow.get("question_kind") == "button" and choice is None and text:
+        # Balasan bebas dipahami model; hanya bila yakin, kalau tidak pemilik diminta memilih nomor
+        choice = await pahami.pick(text, approval.question or "", labels)
+        text = "" if choice is not None else text
     if follow.get("question_kind") == "button" and choice is None:
         options = "\n".join(f"{no}. {label}" for no, label in labels.items())
         return f"Untuk {code}, balas dengan nomor pilihannya:\n{options}", "clarify"

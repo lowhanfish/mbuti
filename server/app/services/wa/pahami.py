@@ -134,6 +134,46 @@ async def generate(llm: LlmProvider, system: str, prompt: str, schema: dict, tim
     raise failure
 
 
+PICK_SYSTEM = """Pemilik membalas pertanyaan pilihan dari sistem. Tentukan pilihan nomor berapa
+yang dimaksud balasannya, walau tidak hanya berupa angka (mis. "1. tombol itu hanya pindah
+halaman", "yang pertama", "boleh, itu cuma melihat"). pilihan = 0 bila balasannya bertanya balik,
+ragu, meminta hal lain, atau tidak jelas mengacu ke satu pilihan. confidence: 0 sampai 1.
+Jangan menebak."""
+PICK_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {"pilihan": {"type": "INTEGER"}, "confidence": {"type": "NUMBER"}},
+    "required": ["pilihan", "confidence"],
+}
+
+
+async def pick(
+    text: str, question: str, labels: dict[int, str], llm: LlmProvider | None = None
+) -> int | None:
+    """Nomor pilihan yang dimaksud balasan bebas, atau None bila tidak yakin atau model gagal."""
+    llm = llm or get_llm_provider()
+    prompt = "\n".join(
+        [
+            f"Pertanyaan: {question[:500]}",
+            "Pilihan:",
+            *[f"{no}. {label}" for no, label in labels.items()],
+            f"Balasan pemilik:\n{text[:500]}",
+        ]
+    )
+    try:
+        generation, _ = await generate(llm, PICK_SYSTEM, prompt, PICK_SCHEMA, TIMEOUT_SECONDS)
+    except (ModelUnavailable, ModelFailed, TimeoutError) as exc:
+        logger.warning("Model tidak bisa membaca pilihan WhatsApp: %s", exc)
+        return None
+    try:
+        number, confidence = (
+            int(generation.data.get("pilihan")),
+            float(generation.data.get("confidence") or 0),
+        )
+    except (TypeError, ValueError):
+        return None
+    return number if number in labels and confidence >= MIN_CONFIDENCE else None
+
+
 def to_intent(data: dict, jobs: list[Job]) -> Intent:
     meaning = " ".join(str(data.get("utuh") or "").split())[:1000]
     return replace(_intent(data, jobs), standalone=meaning)
