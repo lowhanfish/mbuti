@@ -271,3 +271,17 @@ export const FINDING_KIND_LABEL: Record<FindingKind, string> = {
 
 /** Revisi yang masih disusun (belum Final, belum dibuang). */
 export const isOpenRevision = (status: RevisionStatus) => ["draft", "analyzing", "questioning", "ready"].includes(status);
+
+export interface UploadedSkillInterface {
+  id: string;
+  name: string;
+  description: string;
+  body: string;
+  filename: string;
+  version: string;
+  license: string;
+  flags: { text: string; why: string }[];
+  status: "draft" | "active";
+  created_at: string;
+  approved_at: string | null;
+}

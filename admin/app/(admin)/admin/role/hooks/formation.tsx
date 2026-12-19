@@ -12,6 +12,7 @@ import type {
   FormationInterface,
   MaterialsRequest,
   SkillProposalInterface,
+  UploadedSkillInterface,
   ToolRequestInterface,
   VersionDetailInterface,
   VersionInterface,
@@ -143,6 +144,31 @@ export const useDecideSkill = (id: string) => {
   return useMutation({
     mutationFn: ({ proposalId, ...body }: { proposalId: string; decision: "approved" | "revise" | "rejected"; note?: string }) =>
       fetchData<ApiResponse<SkillProposalInterface>>(`${url}${BASE}/${id}/pembentukan/usulan/${proposalId}/putuskan`, { method: "POST", body }),
+    onSuccess: (res) => {
+      invalidate();
+      swallAlert(res.message ?? "tersimpan", "success");
+    },
+    onError: (err: Error) => swallAlert(`gagal: ${err.message}`, "error"),
+  });
+};
+
+export const useUploadedSkills = (id: string) => {
+  const url = useUrlStore((state) => state.URL.APP);
+  const { data, isLoading } = useQuery({
+    queryFn: () => fetchData<ApiResponse<UploadedSkillInterface[]>>(`${url}${BASE}/${id}/skill`),
+    queryKey: ["role", "skill", id],
+    enabled: Boolean(id),
+  });
+  return { Skills: data?.data ?? [], isLoading };
+};
+
+/** Unggah, setujui, atau hapus skill. */
+export const useSkillAction = (id: string) => {
+  const url = useUrlStore((state) => state.URL.APP);
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ path, method, body }: { path: string; method: "POST" | "DELETE"; body?: { filename: string; content: string } }) =>
+      fetchData<ApiResponse<UploadedSkillInterface | null>>(`${url}${BASE}/${id}/skill${path}`, { method, body }),
     onSuccess: (res) => {
       invalidate();
       swallAlert(res.message ?? "tersimpan", "success");

@@ -30,7 +30,10 @@ Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
    dipahami.
 4. **D2.** Periksa e-Kinerja: isian (UJI COBA) ganda atau keliru (termasuk tautan bukti dari kegiatan lain, 15
    Desember), lalu rapikan.
-5. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
+5. **Skill unggahan:** Role → pilih role → tab *Skill* → unggah berkas `.md` berisi cara kerja singkat, baca, lalu
+   *Setujui*. Beri role tugas yang sesuai. **Lulus** bila hasilnya mengikuti isi skill. Coba juga berkas berisi
+   `password: contoh123`; harus ditolak.
+6. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
 
 ## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
 

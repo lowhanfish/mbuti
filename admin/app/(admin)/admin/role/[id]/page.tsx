@@ -21,6 +21,7 @@ import TabPembentukan from "./components/TabPembentukan";
 import TabVersi from "./components/TabVersi";
 import TabBrankas from "./components/TabBrankas";
 import TabAplikasi from "./components/TabAplikasi";
+import TabSkill from "./components/TabSkill";
 import ResponsibilityNotice from "./components/ResponsibilityNotice";
 import { buttonClasses } from "../../../_components/ui/button-classes";
 import { REVISION_STATUS_LABEL } from "../formation-types";
@@ -30,6 +31,7 @@ const TABS = [
   { key: "pembentukan", label: "Pembentukan", icon: "sparkles" },
   { key: "instruksi", label: "Instruksi", icon: "task" },
   { key: "dokumen", label: "Dokumen", icon: "book" },
+  { key: "skill", label: "Skill", icon: "sparkles" },
   { key: "brankas", label: "Brankas", icon: "lock" },
   { key: "aplikasi", label: "Aplikasi", icon: "flow" },
   { key: "relasi", label: "Relasi", icon: "flow" },
@@ -185,6 +187,7 @@ function RoleDetail() {
           <TabInstruksi key={Role.updated_at} role={Role} canEdit={canEdit} saving={updateMutation.isPending} onSave={save} />
         )}
         {tab === "dokumen" && <TabDokumen role={Role} canEdit={canEdit} />}
+        {tab === "skill" && <TabSkill roleId={Role.id} />}
         {tab === "brankas" && <TabBrankas role={Role} />}
         {tab === "aplikasi" && <TabAplikasi role={Role} />}
         {tab === "relasi" && <TabRelasi role={Role} />}
