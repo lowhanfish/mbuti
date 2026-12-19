@@ -280,6 +280,7 @@ export interface UploadedSkillInterface {
   filename: string;
   version: string;
   license: string;
+  app_origin: string | null;
   flags: { text: string; why: string }[];
   status: "draft" | "active";
   created_at: string;

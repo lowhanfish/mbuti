@@ -152,23 +152,25 @@ export const useDecideSkill = (id: string) => {
   });
 };
 
-export const useUploadedSkills = (id: string) => {
+/** Skill satu role, atau (`roleId` kosong) skill organisasi. */
+const skillBase = (roleId: string | null) => (roleId ? `${BASE}/${roleId}/skill` : "/api/v1/admin/skill");
+
+export const useUploadedSkills = (roleId: string | null) => {
   const url = useUrlStore((state) => state.URL.APP);
-  const { data, isLoading } = useQuery({
-    queryFn: () => fetchData<ApiResponse<UploadedSkillInterface[]>>(`${url}${BASE}/${id}/skill`),
-    queryKey: ["role", "skill", id],
-    enabled: Boolean(id),
+  const { data, isLoading, error } = useQuery({
+    queryFn: () => fetchData<ApiResponse<UploadedSkillInterface[]>>(`${url}${skillBase(roleId)}`),
+    queryKey: ["role", "skill", roleId ?? "organisasi"],
   });
-  return { Skills: data?.data ?? [], isLoading };
+  return { Skills: data?.data ?? [], isLoading, error };
 };
 
 /** Unggah, setujui, atau hapus skill. */
-export const useSkillAction = (id: string) => {
+export const useSkillAction = (roleId: string | null) => {
   const url = useUrlStore((state) => state.URL.APP);
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ path, method, body }: { path: string; method: "POST" | "DELETE"; body?: { filename: string; content: string } }) =>
-      fetchData<ApiResponse<UploadedSkillInterface | null>>(`${url}${BASE}/${id}/skill${path}`, { method, body }),
+    mutationFn: ({ path, method, body }: { path: string; method: "POST" | "DELETE"; body?: { filename: string; content: string; app_url?: string } }) =>
+      fetchData<ApiResponse<UploadedSkillInterface | null>>(`${url}${skillBase(roleId)}${path}`, { method, body }),
     onSuccess: (res) => {
       invalidate();
       swallAlert(res.message ?? "tersimpan", "success");

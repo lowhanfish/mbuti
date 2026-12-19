@@ -33,7 +33,9 @@ Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
 5. **Skill unggahan:** Role → pilih role → tab *Skill* → unggah berkas `.md` berisi cara kerja singkat, baca, lalu
    *Setujui*. Beri role tugas yang sesuai. **Lulus** bila hasilnya mengikuti isi skill. Coba juga berkas berisi
    `password: contoh123`; harus ditolak.
-6. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
+6. **Skill organisasi:** menu *Skill* → isi alamat aplikasi (sama dengan di Brankas) → unggah `.md` → *Setujui*. Beri
+   tugas aplikasi pada role yang punya akun itu. **Lulus** bila caranya diikuti, tanpa mengunggah ke role.
+7. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
 
 ## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
 

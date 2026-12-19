@@ -9,6 +9,7 @@ import { Button, Card, EmptyState, Skeleton } from "../../../_components/ui";
 import { Icon } from "../../../_components/admin-icons";
 import { Avatar2D } from "../../../_components/agent/avatar-2d";
 import { AgentStatusBadge } from "../components/RoleParts";
+import { useFormation } from "../hooks/formation";
 import { useDeleteRole, useResponseDetailRole, useUpdateRole } from "../hooks/crud";
 import { MODEL_PROFILE_LABEL, OUTPUT_FORMAT_LABEL } from "../types";
 import TabInstruksi from "./components/TabInstruksi";
@@ -21,7 +22,7 @@ import TabPembentukan from "./components/TabPembentukan";
 import TabVersi from "./components/TabVersi";
 import TabBrankas from "./components/TabBrankas";
 import TabAplikasi from "./components/TabAplikasi";
-import TabSkill from "./components/TabSkill";
+import SkillPanel from "../../../_components/skill-panel";
 import ResponsibilityNotice from "./components/ResponsibilityNotice";
 import { buttonClasses } from "../../../_components/ui/button-classes";
 import { REVISION_STATUS_LABEL } from "../formation-types";
@@ -52,6 +53,7 @@ function RoleDetail() {
   const { Role, isLoading, isError, error } = useResponseDetailRole(id);
   const updateMutation = useUpdateRole(id);
   const deleteMutation = useDeleteRole();
+  const { Formation } = useFormation(id);
 
   if (isError) {
     return (
@@ -187,7 +189,7 @@ function RoleDetail() {
           <TabInstruksi key={Role.updated_at} role={Role} canEdit={canEdit} saving={updateMutation.isPending} onSave={save} />
         )}
         {tab === "dokumen" && <TabDokumen role={Role} canEdit={canEdit} />}
-        {tab === "skill" && <TabSkill roleId={Role.id} />}
+        {tab === "skill" && <SkillPanel roleId={Role.id} canEdit={Boolean(Formation?.can_edit)} />}
         {tab === "brankas" && <TabBrankas role={Role} />}
         {tab === "aplikasi" && <TabAplikasi role={Role} />}
         {tab === "relasi" && <TabRelasi role={Role} />}

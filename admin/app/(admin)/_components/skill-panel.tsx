@@ -1,24 +1,27 @@
 "use client";
 
-import React, { useRef } from "react";
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "../../../../_components/ui";
-import { Icon } from "../../../../_components/admin-icons";
+import React, { useRef, useState } from "react";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input } from "./ui";
+import { Icon } from "./admin-icons";
 import { confirmAlert, swallAlert } from "@/lib/show_swall";
-import { useFormation, useSkillAction, useUploadedSkills } from "../../hooks/formation";
+import { useSkillAction, useUploadedSkills } from "../admin/role/hooks/formation";
 
-/** Skill berupa berkas .md (PLANNING 0.19): diunggah, ditinjau, baru dipakai sesudah disetujui. */
-export default function TabSkill({ roleId }: { roleId: string }) {
-  const { Skills, isLoading } = useUploadedSkills(roleId);
-  const { Formation } = useFormation(roleId);
+/**
+ * Skill berupa berkas .md (PLANNING 0.19): diunggah, ditinjau, baru dipakai sesudah disetujui.
+ * Tanpa `roleId`: skill organisasi, yang berlaku per alamat aplikasi.
+ */
+export default function SkillPanel({ roleId, canEdit }: { roleId: string | null; canEdit: boolean }) {
+  const { Skills, isLoading, error } = useUploadedSkills(roleId);
   const action = useSkillAction(roleId);
   const input = useRef<HTMLInputElement>(null);
-  const canEdit = Boolean(Formation?.can_edit);
+  const [appUrl, setAppUrl] = useState("");
 
   const upload = async (file: File | undefined) => {
     if (input.current) input.current.value = "";
     if (!file) return;
     if (file.size > 30_000) return swallAlert("Berkas terlalu besar; paling banyak sekitar 20.000 huruf.", "error");
-    action.mutate({ path: "", method: "POST", body: { filename: file.name, content: await file.text() } });
+    const body = { filename: file.name, content: await file.text(), ...(roleId ? {} : { app_url: appUrl.trim() }) };
+    action.mutate({ path: "", method: "POST", body });
   };
 
   const remove = async (id: string, name: string) => {
@@ -30,11 +33,11 @@ export default function TabSkill({ roleId }: { roleId: string }) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-3">
-        <CardTitle>Skill unggahan</CardTitle>
+        <CardTitle>{roleId ? "Skill unggahan" : "Skill organisasi"}</CardTitle>
         {canEdit && (
           <>
             <input ref={input} type="file" accept=".md" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-            <Button size="sm" icon={<Icon name="book" size={14} />} loading={action.isPending} onClick={() => input.current?.click()}>
+            <Button size="sm" icon={<Icon name="book" size={14} />} loading={action.isPending} disabled={!roleId && !appUrl.trim()} onClick={() => input.current?.click()}>
               Unggah berkas .md
             </Button>
           </>
@@ -45,7 +48,15 @@ export default function TabSkill({ roleId }: { roleId: string }) {
           Tulis cara kerja dalam satu berkas .md. Isinya hanya dibaca, tidak dijalankan, dan dibaca utuh setiap role bekerja sesudah disetujui. Skill bukan
           izin: mengirim dan menghapus tetap mengikuti persetujuan. Jangan menulis password, OTP, atau NIP; akun disimpan di Brankas.
         </p>
-        {!isLoading && Skills.length === 0 && <p className="text-sm text-faint">Belum ada skill.</p>}
+        {!roleId && canEdit && (
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-muted">Alamat aplikasi (isi dulu sebelum mengunggah)</span>
+            <Input value={appUrl} onChange={(e) => setAppUrl(e.target.value)} placeholder="https://ekinerja.instansi.go.id" />
+            <span className="block text-[11px] text-faint">Dipakai semua role yang punya akun aplikasi ini. Bila bertentangan dengan skill role, skill role menang.</span>
+          </label>
+        )}
+        {error && <p className="text-sm text-rose-600">{error.message}</p>}
+        {!isLoading && !error && Skills.length === 0 && <p className="text-sm text-faint">Belum ada skill.</p>}
         {Skills.map((s) => (
           <div key={s.id} className="rounded-2xl border border-line bg-surface/80 p-3.5 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -55,6 +66,7 @@ export default function TabSkill({ roleId }: { roleId: string }) {
               </Badge>
             </div>
             <p className="text-[11px] text-faint">
+              {s.app_origin ? `${s.app_origin} · ` : ""}
               {s.filename}
               {s.version ? ` · versi ${s.version}` : ""}
               {s.license ? ` · lisensi ${s.license}` : ""}

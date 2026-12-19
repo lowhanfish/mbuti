@@ -7,6 +7,7 @@
   { "title": "Role", "path": "/admin/role", "icon": "agent", "children": null },
   { "title": "Peta Relasi", "path": "/admin/relasi", "icon": "flow", "children": null },
   { "title": "Pengetahuan", "path": "/admin/pengetahuan", "icon": "book", "children": null },
+  { "title": "Skill", "path": "/admin/skill", "icon": "sparkles", "children": null },
   {
     "title": "Organisasi",
     "path": null,
