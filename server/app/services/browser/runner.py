@@ -396,7 +396,12 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID, holder: bool = False) ->
                 rules={n.button_key: n.verdict for n in notes if n.button_key},
                 auto_change=account.change_mode == "auto",
                 guidance=(agent.instructions or "").strip(),
-                skills=unggahan.as_text(await unggahan.active(session, agent.id)),
+                skills=unggahan.for_work(
+                    await unggahan.for_apps(
+                        session, run.organization_id, accounts.credentials(account).origins
+                    ),
+                    await unggahan.active(session, agent.id),
+                ),
                 today=await _today(session, run.organization_id),
             )
             await session.commit()

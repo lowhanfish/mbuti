@@ -2,9 +2,12 @@
 
 # ruff: noqa: F811  (fixture `office` diimpor dari test_tasks)
 
+import uuid
+
 import pytest
 
 from app.core.exceptions import UnprocessableEntityException
+from app.models import UploadedSkill
 from app.services.formation import unggahan
 from tests.integration.tasks import ScriptedLlm, create_task, run, work
 from tests.integration.test_tasks import office  # noqa: F401
@@ -52,3 +55,38 @@ async def test_a_skill_is_used_only_after_it_is_approved(database, office):
     assert "Kinerja Harian" in await prompt()
     assert (await admin.delete(f"{base}/{draft['id']}")).status_code == 200
     assert (await admin.get(base)).json()["data"] == []
+
+
+async def test_an_organisation_skill_is_managed_by_admins_only(database, office, sign_in):
+    admin = office["client"]
+    body = {
+        "filename": "ekinerja.md",
+        "content": SKILL,
+        "app_url": "https://kinerja.contoh.test/masuk",
+    }
+    assert (
+        await (await sign_in("a_member")).post("/api/v1/admin/skill", json=body)
+    ).status_code == 403
+    admin = await sign_in("a_owner")
+    response = await admin.post("/api/v1/admin/skill", json=body)
+    assert response.status_code == 201, response.text
+    skill = response.json()["data"]
+    assert skill["app_origin"] == "https://kinerja.contoh.test"
+    # Bukan milik role mana pun
+    assert (await admin.get(f"/api/v1/admin/role/{office['rani']}/skill")).json()["data"] == []
+
+    async def used(origin: str) -> list:
+        async with database() as session:
+            row = await session.get(UploadedSkill, uuid.UUID(skill["id"]))
+            return await unggahan.for_apps(session, row.organization_id, frozenset({origin}))
+
+    assert await used("https://kinerja.contoh.test") == []
+    assert (await admin.post(f"/api/v1/admin/skill/{skill['id']}/setujui")).status_code == 200
+    assert [n for n, _ in await used("https://kinerja.contoh.test")] == ["Isi E-Kinerja"]
+    assert await used("https://lain.contoh.test") == []
+    assert (await admin.delete(f"/api/v1/admin/skill/{skill['id']}")).status_code == 200
+
+
+def test_the_role_skill_wins_over_the_organisation_skill():
+    text = unggahan.for_work([("Umum", "a")], [("Saya", "b")])
+    assert text.index("Umum") < text.index("Saya") and "ikuti yang ini" in text

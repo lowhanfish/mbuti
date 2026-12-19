@@ -20,6 +20,7 @@ from app.api.v1.endpoints.admin.pengguna.route import router as pengguna_router
 from app.api.v1.endpoints.admin.persetujuan.route import router as persetujuan_router
 from app.api.v1.endpoints.admin.relasi.route import router as relasi_router
 from app.api.v1.endpoints.admin.role.route import router as role_router
+from app.api.v1.endpoints.admin.skill.route import router as skill_router
 from app.api.v1.endpoints.admin.surat.route import documents_router, settings_router
 from app.api.v1.endpoints.admin.tugas.route import router as tugas_router
 from app.api.v1.endpoints.admin.tugas_rutin.route import router as rutin_router
@@ -39,6 +40,7 @@ admin_router.include_router(pengguna_router)
 admin_router.include_router(cuti_router)
 admin_router.include_router(pembentukan_router)
 admin_router.include_router(role_router)
+admin_router.include_router(skill_router)
 admin_router.include_router(brankas_router)
 admin_router.include_router(kerja_aplikasi_router)
 admin_router.include_router(tools_router)

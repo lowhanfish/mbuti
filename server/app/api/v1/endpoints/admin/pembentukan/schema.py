@@ -173,6 +173,10 @@ class SkillUpload(RequestModel):
     content: str = Field(min_length=1, max_length=30_000)
 
 
+class OrgSkillUpload(SkillUpload):
+    app_url: str = Field(min_length=4, max_length=300)
+
+
 class UploadedSkillItem(BaseModel):
     id: str
     name: str
@@ -181,6 +185,7 @@ class UploadedSkillItem(BaseModel):
     filename: str
     version: str
     license: str
+    app_origin: str | None
     flags: list[dict]
     status: str
     created_at: datetime.datetime

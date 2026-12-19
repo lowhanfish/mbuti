@@ -193,12 +193,18 @@ class ToolRequest(Base):
 
 class UploadedSkill(Base):
     """
-    Skill berupa berkas `.md` yang diunggah manusia untuk sebuah role (PLANNING 0.19). Dibaca
-    tanpa dijalankan, ditinjau dulu, dan setelah aktif dibaca utuh setiap role bekerja. Bukan izin.
+    Skill berupa berkas `.md` yang diunggah manusia (PLANNING 0.19). Dibaca tanpa dijalankan,
+    ditinjau dulu, dan setelah aktif dibaca utuh saat bekerja. Bukan izin.
+
+    Skill role punya `agent_id`. Skill organisasi punya `app_origin`, dan dipakai semua role
+    yang punya akun aplikasi itu.
     """
 
     __tablename__ = "uploaded_skills"
-    __table_args__ = (CheckConstraint("status IN ('draft', 'active')", name="status"),)
+    __table_args__ = (
+        CheckConstraint("status IN ('draft', 'active')", name="status"),
+        CheckConstraint("(agent_id IS NULL) <> (app_origin IS NULL)", name="scope"),
+    )
 
     id = uuid_pk()
     organization_id = Column(
@@ -208,8 +214,10 @@ class UploadedSkill(Base):
         index=True,
     )
     agent_id = Column(
-        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    # `skema://host[:port]` aplikasi, untuk skill organisasi
+    app_origin = Column(String(300), nullable=True)
     name = Column(String(120), nullable=False)
     description = Column(String(600), nullable=False, default="")
     body = Column(Text, nullable=False)
