@@ -11,6 +11,22 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
 - [ ] Akun itu masih berisi role Evin, Guniatin, dan alur "Surat Undangan Rapat Dinas" dari uji sebelumnya. A1
       memakai alur itu; untuk menguji usul role baru, minta pekerjaan jenis lain (mis. caption kegiatan).
 
+## Daftar uji yang perlu Anda kerjakan (19 Desember)
+
+Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
+
+1. **B6, izin sekali.** Tugas rutin "Isian kegiatan e-Kinerja (UJI COBA)" sudah dibuat (dijeda). Nyalakan
+   `./jalankan.sh --wa`, buka Tugas → Tugas rutin, tekan *Jalankan sekarang*. Balas `ya` saat diminta izin. Tunggu
+   selesai, lalu tekan *Jalankan sekarang* sekali lagi. **Lulus** bila putaran kedua tidak meminta izin masuk lagi.
+   (Sudah ada satu putaran dari uji otomatis yang menunggu izin; boleh dijawab `ya` sebagai putaran pertama.)
+2. **B7, isi pekerjaan diubah.** Ubah arahan tugas rutin itu (mis. jamnya), *Jalankan sekarang*. **Lulus** bila izin
+   diminta lagi. Sesudahnya jeda atau hapus tugas rutinnya.
+3. **Balasan bebas WhatsApp** (kalau muncul pertanyaan pilihan): balas dengan kalimat, bukan angka. **Lulus** bila
+   dipahami.
+4. **D2.** Periksa e-Kinerja: isian (UJI COBA) ganda atau keliru (termasuk tautan bukti dari kegiatan lain, 15
+   Desember), lalu rapikan.
+5. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
+
 ## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
 
 - [x] A1. Minta pekerjaan yang belum ada rolenya, mis. "buatkan surat undangan rapat, periksa dulu sebelum jadi".
