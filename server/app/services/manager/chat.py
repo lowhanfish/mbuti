@@ -106,7 +106,9 @@ async def send(
         else:
             await approve(session, member, str(pending.id))
         return
-    if intent == "skill":
+    if intent == "result":
+        await _result(session, member, data, number)
+    elif intent == "skill":
         await _skill(session, member, roles, data, number)
     elif intent == "task":
         await _propose(session, member, roles, data, reply, meant)
@@ -651,6 +653,30 @@ def _plan_of(proposal: dict) -> dict:
         "new_roles": proposal["new_roles"],
         "steps": proposal["steps"],
     }
+
+
+async def _result(
+    session: AsyncSession, member: CurrentMember, data: dict, number: WaNumber | None
+) -> None:
+    """Hasil tugas milik anggota ini: dikirim di WhatsApp, atau ditunjukkan tautannya di web."""
+    from app.services.wa import kabar, lihat  # noqa: PLC0415 - menghindari impor melingkar
+
+    title = str(data.get("title") or "").strip()
+    task = await lihat.finished_task(session, member.membership.id, title)
+    if task is None:
+        body = "Belum ada hasil dari tugas Anda" + (f' berjudul "{title}".' if title else ".")
+    elif number is None:
+        body = f'Hasil "{task.title}" beserta berkasnya ada di sini: {kabar.task_link(task)}'
+    else:
+        wanted = data.get("format")
+        body = await lihat.send_task(
+            session,
+            number,
+            member.membership,
+            task,
+            wanted if wanted in ("pdf", "docx", "xlsx") else None,
+        )
+    session.add(_message(member, "out", body))
 
 
 async def _save_proposal(

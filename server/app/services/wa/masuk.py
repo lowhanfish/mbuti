@@ -664,6 +664,12 @@ async def _process(
         if chatted:
             return chatted
     if intent.kind == "view":
+        if not intent.code and not inbound.reply_to_ref:
+            current, _ = await _current(session, member_id, number.id, viewing=True)
+            task = await lihat.newer_task(session, member_id, current)
+            if task is not None:
+                sent = await lihat.send_task(session, number, member, task, intent.wanted)
+                return sent, "view"
         if request is None:
             request, choices = await _current(session, member_id, number.id, viewing=True)
             if request is None:

@@ -183,8 +183,7 @@ async def on_task_finished(session: AsyncSession, task: Task, status: str, reaso
         number = await session.get(WaNumber, number_id)
         if number is None or number.status != "verified" or number.phone == replying:
             continue
-        # Hasil hanya bisa diminta lewat pekerjaan berkode K; di sini cukup tautannya
-        outbox.queue(session, task.organization_id, number.phone, tampilan.notice(title, *blocks))
+        outbox.queue(session, task.organization_id, number.phone, text)
     for request in latest.values():
         number = await session.get(WaNumber, request.number_id)
         if number is None or number.status != "verified" or number.phone == replying:

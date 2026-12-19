@@ -11,7 +11,7 @@ from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailab
 logger = logging.getLogger("mbuti.manager")
 
 TIMEOUT_SECONDS = 30
-INTENTS = ("chat", "question", "task", "routine", "options", "skill", "approve", "cancel")
+INTENTS = ("chat", "question", "task", "routine", "options", "skill", "result", "approve", "cancel")
 
 SYSTEM = """Anda Manajer di MBUTI, sistem kantor berisi role AI. Anda tidak mengerjakan sendiri:
 Anda melayani percakapan dan meneruskan pekerjaan ke role yang tepat. Tentukan maksud pesan
@@ -42,6 +42,11 @@ sekarang:
   pengguna, description satu kalimat akibatnya).
 - skill: meminta role mempelajari atau menyusun cara kerja atau SOP baru. Isi role (namanya persis
   dari daftar) dan brief (cara kerja apa yang diminta).
+- result: ingin melihat atau dikirimi HASIL tugas yang sudah selesai, sebagai teks atau berkas
+  ("coba lihat hasilnya", "kirim pdf-nya", "mana suratnya"). Isi title dengan judul persis dari
+  Tugas terbaru bila jelas yang mana, kosongkan bila yang dimaksud tugas yang terakhir. Isi
+  format: pdf, docx (Word), xlsx (Excel), atau text bila tidak disebut bentuknya. Berkasnya
+  bisa dikirim program; jangan katakan tidak bisa.
 - approve: menyetujui dengan tegas USULAN YANG MENUNGGU. Keraguan atau permintaan perubahan
   bukan approve.
 - cancel: menolak atau membatalkan usulan yang menunggu.
@@ -94,6 +99,7 @@ SCHEMA = {
             },
         },
         "flow": {"type": "STRING"},
+        "format": {"type": "STRING", "enum": ["text", "pdf", "docx", "xlsx"]},
         "schedule": {"type": "STRING"},
         "routine": {"type": "STRING"},
         "routine_action": {"type": "STRING", "enum": ["change", "pause", "resume", "cancel"]},

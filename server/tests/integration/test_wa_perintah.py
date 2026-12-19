@@ -1,5 +1,6 @@
 """WhatsApp memakai otak yang sama dengan halaman Manajer (PLANNING 0.23l tahap 4)."""
 
+import datetime
 import io
 import uuid
 
@@ -12,9 +13,11 @@ from app.models import (
     ManagerMessage,
     SkillProposal,
     Task,
+    TaskStep,
     WaMessage,
     WaRequest,
 )
+from app.models.base import utcnow
 from app.services.manager import chat
 from app.services.wa import diskusi, kabar, masuk, pahami
 from app.services.wa.channel import Inbound
@@ -241,3 +244,44 @@ async def test_a_member_cannot_change_the_letterhead(world, sign_in, database, m
     inbound = Inbound(NORM, "jadikan kop", uuid.uuid4().hex, None, "image", png.getvalue())
     reply = await masuk.handle(database, inbound, "mock")
     assert "pemilik atau admin" in reply, reply
+
+
+async def test_result_of_a_finished_task_is_sent_without_a_work_code(
+    world, sign_in, database, queued_tasks, monkeypatch
+):
+    await add_agents(world, "a", "Rani")
+    member = await sign_in("a_member")
+    await verified(member, database)
+    asked = answer("result", format="pdf", title="")
+    brains(
+        monkeypatch,
+        ScriptedLlm(wants(), asked),
+        ScriptedLlm(REQUEST, {"intent": "view", "code": "", "format": "text", "confidence": 0.9}),
+    )
+    await say(database, "tolong buatkan caption acara besok")
+    await say(database, "ya")
+    # Selesai tanpa persetujuan: tidak ada kode pekerjaan yang bisa dipakai memintanya
+    async with database() as session:
+        task = await session.scalar(select(Task))
+        step = await session.scalar(select(TaskStep).where(TaskStep.task_id == task.id))
+        step.status, step.output = "done", "Caption siap dipakai."
+        task.status, task.completed_at = "completed", utcnow()
+        await session.commit()
+
+    reply = await say(database, "coba lihat hasil pdfnya?")
+    assert reply.startswith("*PDF: Caption acara besok*"), reply
+    async with database() as session:
+        files = [
+            m.attachment
+            for m in await session.scalars(select(WaMessage))
+            if m.attachment is not None
+        ]
+    assert [f["media"] for f in files] == ["application/pdf"], files
+
+    # Sesudah percakapan dengan manajer basi, jalur lihat hasil tetap menemukan tugasnya
+    async with database() as session:
+        for message in await session.scalars(select(ManagerMessage)):
+            message.created_at -= datetime.timedelta(hours=2)
+        await session.commit()
+    reply = await say(database, "kirim hasilnya")
+    assert "Caption siap dipakai." in reply, reply
