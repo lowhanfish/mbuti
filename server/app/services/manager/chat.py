@@ -16,12 +16,14 @@ from app.services.engine import compose
 from app.services.formation import unggahan, usulan
 from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.generation import LlmProvider, get_llm_provider
-from app.services.manager import brain, plan, routine
+from app.services.manager import brain, gabung, plan, routine
 from app.services.organisation import lock_organization
 
 HISTORY = 100
 CONTEXT_MESSAGES = 12
 CONTEXT_TASKS = 15
+# Cukup dijawab model ringan bila ia yakin; maksud lain diulang model cerdas (PLANNING 0.23c)
+LIGHT_INTENTS = ("chat", "question", "result")
 # Persetujuan lewat kalimat hanya diterima bila model yakin
 MIN_CONFIDENCE = 0.8
 KIND = "manager"
@@ -73,20 +75,14 @@ async def send(
 
     llm = llm or get_llm_provider()
     models = (await budget.read_settings(session, organization_id)).models
-    # Yang paling cerdas dulu, lalu cadangan bila penuh (PLANNING 0.23c)
-    order = list(dict.fromkeys([models["thorough"], models["balanced"]]))
     roles = await _roles(session, organization_id)
     prompt = await _prompt(session, organization_id, roles, before, meant)
     await session.commit()
-    started = time.monotonic()
-    answer = await brain.think(llm, order, prompt)
-    if answer is None:
+    data = await _read_message(session, member, llm, models, prompt)
+    if data is None:
         session.add(_message(member, "out", BUSY))
         await session.commit()
         return
-    generation, model = answer
-    _record_call(session, member, llm, model, generation, started)
-    data = generation.data
     intent = data.get("intent")
     reply = str(data.get("reply") or "").strip()[:4000]
     last = next((m for m in reversed(before) if m.direction == "out"), None)
@@ -108,6 +104,8 @@ async def send(
         return
     if intent == "result":
         await _result(session, member, data, number)
+    elif intent == "merge":
+        await _merge(session, member, roles, data)
     elif intent == "skill":
         await _skill(session, member, roles, data, number)
     elif intent == "task":
@@ -122,6 +120,33 @@ async def send(
             reply = "Saya belum yakin yang Anda maksud. Pakai tombol pada usulan, atau jelaskan."
         session.add(_message(member, "out", reply or "Maaf, saya belum paham. Bisa diulang?"))
     await session.commit()
+
+
+async def _read_message(
+    session: AsyncSession, member: CurrentMember, llm, models: dict, prompt: str
+) -> dict | None:
+    """
+    Model ringan membaca dulu. Tugas, persetujuan, perubahan, atau keraguan diulang model cerdas;
+    bila model cerdas penuh, bacaan ringan dipakai, kecuali persetujuan yang tidak boleh ditebak.
+    """
+    light = list(dict.fromkeys([models["fast"], models["balanced"]]))
+    strong = list(dict.fromkeys([models["thorough"], models["balanced"]]))
+    started = time.monotonic()
+    first = await brain.think(llm, light, prompt)
+    if first is not None:
+        _record_call(session, member, llm, first[1], first[0], started)
+        data = first[0].data
+        if data.get("intent") in LIGHT_INTENTS and _sure(data):
+            return data
+    started = time.monotonic()
+    second = await brain.think(llm, strong, prompt)
+    if second is not None:
+        _record_call(session, member, llm, second[1], second[0], started)
+        return second[0].data
+    if first is None:
+        return None
+    data = first[0].data
+    return {**data, "confidence": 0} if data.get("intent") in ("approve", "cancel") else data
 
 
 def _record_call(session, member: CurrentMember, llm, model: str, generation, started) -> None:
@@ -374,6 +399,9 @@ async def approve(
         raise ConflictException(CHOOSE)
     if message.proposal.get("kind") == "skill":
         await _install_skill(session, member, message)
+        return
+    if message.proposal.get("kind") == "merge":
+        await _apply_merge(session, member, message)
         return
     proposal = {"new_roles": [], "steps": [], "flow_id": None, "inputs": []} | message.proposal
     # Diimpor di sini: layanan tugas mengimpor mesin yang ikut memuat modul lain
@@ -677,6 +705,57 @@ async def _result(
             wanted if wanted in ("pdf", "docx", "xlsx") else None,
         )
     session.add(_message(member, "out", body))
+
+
+async def _merge(
+    session: AsyncSession, member: CurrentMember, roles: list[Agent], data: dict
+) -> None:
+    """Usul menggabungkan dua role; diperiksa sekarang, dan sekali lagi saat disetujui."""
+    named = {r.name.lower(): r for r in roles}
+    source = named.get(str(data.get("role") or "").strip().lower())
+    target = named.get(str(data.get("into") or "").strip().lower())
+    if source is None or target is None:
+        text = "Role mana yang digabung ke role mana? Sebutkan kedua namanya."
+        session.add(_message(member, "out", text))
+        return
+    try:
+        moved = await gabung.check(session, member, source, target)
+    except ConflictException as exc:
+        session.add(_message(member, "out", exc.message))
+        return
+    first = {"agent_id": str(target.id), "name": target.name, "title": target.title}
+    title = f"Gabungkan {source.name} ke {target.name}"
+    proposal = _proposal({"brief": "\n".join(moved)}, title, first, None)
+    proposal |= {"kind": "merge", "source_id": str(source.id)}
+    reply = f"Saya usulkan {source.name} dilebur ke {target.name}. Periksa dulu yang akan pindah."
+    await _save_proposal(session, member, reply, proposal)
+
+
+async def _apply_merge(
+    session: AsyncSession, member: CurrentMember, message: ManagerMessage
+) -> None:
+    proposal, row_id = message.proposal, message.id
+    await lock_organization(session, member.organization_id)
+    source = await session.get(Agent, uuid.UUID(proposal["source_id"]))
+    target = await session.get(Agent, uuid.UUID(proposal["agent_id"]))
+    try:
+        await gabung.merge(session, member, source, target)
+    except ConflictException as exc:
+        message.proposal = {**proposal, "status": "failed", "message": exc.message[:300]}
+        session.add(_message(member, "out", f"Belum bisa digabung: {exc.message}"))
+    else:
+        message = await session.get(ManagerMessage, row_id)
+        message.proposal = {**proposal, "status": "done"}
+        said = f"{source.name} sudah digabung ke {target.name}."
+        session.add(_message(member, "out", said))
+        audit.add_entry(
+            session,
+            action="role.gabung",
+            organization_id=member.organization_id,
+            user=member.user,
+            target=f"{source.name} ke {target.name}",
+        )
+    await session.commit()
 
 
 async def _save_proposal(

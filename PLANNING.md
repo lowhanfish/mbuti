@@ -1698,6 +1698,15 @@ jadi, revisi, dan melihat hasil. Pengguna menyatakan cukup untuk tahap ini. Dipe
 Manajer, format pesan, draf tampil bersama catatan pemeriksa, gambar WhatsApp menjadi kop, dan kop berupa logo.
 Sesudahnya tugas, role, alur, dan riwayat akun uji dihapus. Modelnya `gemini-3.5-flash-lite`.
 
+**Tahap 5 selesai (19 Desember 2026):** *Gabung role:* lewat Manajer ("gabungkan Tegar ke Rani"), hanya pemilik atau
+admin, diusulkan lalu disetujui. Ditolak bila penanggung jawabnya berbeda, bila keduanya saling memeriksa, atau bila
+salah satunya masih bertugas. Cara kerja, akun aplikasi, dokumen, tugas rutin, skill, alur, dan relasi pindah; izin
+masuk tugas rutinnya diminta lagi; riwayat tetap atas nama role yang dilebur. *Model menurut berat:* model ringan
+membaca pesan dulu dan menjawab sendiri obrolan, pertanyaan, serta permintaan lihat hasil bila yakin; tugas,
+persetujuan, perubahan, atau keraguan dibaca ulang model cerdas. Belum dicoba dengan model sungguhan. Belum dibuat:
+manajer menyarankan penggabungan tanpa diminta, serta kuota dan perkiraan pemakaian (0.23k butir 6 sampai 11,
+menyusul bersama paket).
+
 **Tahap 3 selesai (13 Desember 2026):** tugas rutin dibuat, diubah, dihentikan, dilanjutkan, dan dibatalkan lewat
 Manajer (web dan WhatsApp), selalu sebagai usulan yang disetujui dulu; boleh memakai alur beberapa role
 (`schedules.flow_id`, migrasi sudah diterapkan ke database pengembangan). *Batalkan* mengakhiri jadwal tanpa menghapus
@@ -1749,7 +1758,7 @@ terpisah dari nomor pribadi pemilik, dan bagaimana tenant yang belum punya nomor
 **Akan dikerjakan.** Keputusan pengguna (13 Desember): **mulai dari manajer**, karena ia gerbangnya. Urutan sesudahnya
 masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
 
-- [ ] 1. **Manajer satu pintu** (0.23, 0.23c; tahap 1 sampai 4 selesai, sisa tahap 5): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
+- [x] 1. **Manajer satu pintu** (0.23, 0.23c; tahap 1 sampai 5 selesai 19 Desember): dari web dan WhatsApp; membedakan ngobrol, bertanya, dan tugas; model
       bisa diganti dan dipilih menurut berat pekerjaan; mengusulkan role, urutan, dan jadwal; disetujui sekali; bisa
       menghentikan, mengubah, dan membatalkan tugas rutin; di luar SOP menawarkan pilihan dulu. Dicoba dengan alur
       surat (susun, periksa, setujui), memakai role, relasi, dan dokumen yang sudah ada. Termasuk mulai tanpa

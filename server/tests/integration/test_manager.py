@@ -1,5 +1,7 @@
 """Manajer satu pintu, tahap 1: obrolan bukan tugas, dan tugas dibuat hanya sesudah disetujui."""
 
+import uuid
+
 from sqlalchemy import select
 
 from app.models import Agent, LlmCall, Task
@@ -10,6 +12,7 @@ from tests.integration.tasks import (
     decide,
     detail,
     pending,
+    relate,
     review,
     run,
     shape,
@@ -79,7 +82,8 @@ async def test_chat_is_not_a_task_and_approval_creates_one(
     assert (await member.post(f"{URL}/usulan/{second['id']}/setujui")).status_code == 409
     assert await count_tasks(database) == 1
     async with database() as session:
-        assert (await session.scalars(select(LlmCall.kind))).all() == ["manager"] * 4
+        # Obrolan sekali; tiga lainnya dibaca ulang model cerdas, dan keduanya tercatat
+        assert (await session.scalars(select(LlmCall.kind))).all() == ["manager"] * 7
 
 
 async def test_clear_yes_creates_and_viewer_cannot(
@@ -264,3 +268,48 @@ async def test_brief_keeps_the_request_after_a_choice(world, sign_in, database, 
     assert proposal["brief"] == (
         "buatkan caption acara besok tanpa diperiksa\nPilihan saya: Langsung jadi"
     )
+
+
+async def test_merging_two_roles_moves_what_they_own(world, sign_in, database, monkeypatch):
+    rani, tegar = await add_agents(world, "a", "Rani", "Tegar")
+    await set_agent(world, rani, instructions="Susun.")
+    await set_agent(world, tegar, instructions="Cetak rangkap dua.")
+    owner = await sign_in("a_owner")
+    asked = say("merge", role="Tegar", into="Rani")
+    llm = ScriptedLlm(asked)
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+
+    messages = await send(owner, "gabungkan Tegar ke Rani")
+    proposal = messages[-1]
+    assert proposal["proposal"]["kind"] == "merge", proposal
+    # Bukan urusan ringan: dibaca ulang oleh model cerdas
+    assert len(llm.repeats) == 1 and llm.repeats[0] != llm.calls[0][0]
+
+    response = await owner.post(f"{URL}/usulan/{proposal['id']}/setujui")
+    assert response.status_code == 200, response.text
+    async with database() as session:
+        kept = await session.get(Agent, uuid.UUID(rani))
+        gone = await session.get(Agent, uuid.UUID(tegar))
+    assert gone.deleted_at is not None and kept.deleted_at is None
+    assert "Cetak rangkap dua." in kept.instructions
+
+
+async def test_maker_and_checker_are_never_merged(world, sign_in, database, monkeypatch):
+    rani, tegar = await add_agents(world, "a", "Rani", "Tegar")
+    await relate(world, rani, "review", tegar)
+    owner = await sign_in("a_owner")
+    llm = ScriptedLlm(say("merge", role="Tegar", into="Rani"))
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+
+    messages = await send(owner, "gabungkan Tegar ke Rani")
+    assert messages[-1]["proposal"] is None and "saling memeriksa" in messages[-1]["body"]
+
+
+async def test_small_talk_stays_on_the_light_model(world, sign_in, monkeypatch):
+    member = await sign_in("a_member")
+    llm = ScriptedLlm(say("chat", "Halo juga."))
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+
+    await send(member, "halo")
+    assert len(llm.calls) == 1 and llm.repeats == []
+

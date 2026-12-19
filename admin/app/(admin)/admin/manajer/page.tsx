@@ -241,7 +241,9 @@ function Bubble({ message, busy, onDecide, onChoose }: BubbleProps) {
       {proposal && proposal.kind !== "choice" && (
         <div className="w-full rounded-2xl border border-brand/25 bg-surface p-4 space-y-2">
           <p className="text-xs font-semibold text-muted">
-            {proposal.kind === "skill"
+            {proposal.kind === "merge"
+              ? "Usulan gabung role"
+              : proposal.kind === "skill"
               ? `Usulan skill untuk ${proposal.agent_name} · ${proposal.agent_title}`
               : routine
               ? `${ROUTINE[routine.action].heading} · ${proposal.steps?.length ? proposal.flow_name : proposal.agent_name}`
@@ -300,7 +302,11 @@ function Bubble({ message, busy, onDecide, onChoose }: BubbleProps) {
             <p className="text-xs font-semibold text-muted">
               {routine && proposal.status === "done"
                 ? ROUTINE[routine.action].done
-                : proposal.kind === "skill" && proposal.status !== "cancelled"
+                : proposal.kind === "merge" && proposal.status !== "cancelled"
+                  ? proposal.status === "done"
+                    ? "Role digabung"
+                    : "Gagal digabung"
+                  : proposal.kind === "skill" && proposal.status !== "cancelled"
                   ? proposal.status === "done"
                     ? "Skill dipasang"
                     : "Gagal dipasang"

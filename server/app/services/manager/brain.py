@@ -11,7 +11,10 @@ from app.services.llm.generation import LlmProvider, ModelFailed, ModelUnavailab
 logger = logging.getLogger("mbuti.manager")
 
 TIMEOUT_SECONDS = 30
-INTENTS = ("chat", "question", "task", "routine", "options", "skill", "result", "approve", "cancel")
+INTENTS = (
+    *("chat", "question", "task", "routine", "options", "skill", "result", "merge"),
+    *("approve", "cancel"),
+)
 
 SYSTEM = """Anda Manajer di MBUTI, sistem kantor berisi role AI. Anda tidak mengerjakan sendiri:
 Anda melayani percakapan dan meneruskan pekerjaan ke role yang tepat. Tentukan maksud pesan
@@ -47,6 +50,12 @@ sekarang:
   Tugas terbaru bila jelas yang mana, kosongkan bila yang dimaksud tugas yang terakhir. Isi
   format: pdf, docx (Word), xlsx (Excel), atau text bila tidak disebut bentuknya. Berkasnya
   bisa dikirim program; jangan katakan tidak bisa.
+- merge: meminta dua role digabung, atau kemampuan satu role dipindahkan ke role lain (biasanya
+  untuk menghemat slot). Isi role dengan yang dilebur (nanti hilang) dan into dengan yang
+  menerima; keduanya namanya persis dari daftar. Bila belum jelas mana yang dilebur, tanyakan
+  (question). Bila pengguna hanya bertanya cara menghemat role, jawab (question) dan boleh
+  menyarankan pasangan yang pekerjaannya berdekatan; jangan menyarankan menggabungkan pembuat
+  dengan pemeriksanya.
 - approve: menyetujui dengan tegas USULAN YANG MENUNGGU. Keraguan atau permintaan perubahan
   bukan approve.
 - cancel: menolak atau membatalkan usulan yang menunggu.
@@ -88,6 +97,7 @@ SCHEMA = {
         "intent": {"type": "STRING", "enum": list(INTENTS)},
         "reply": {"type": "STRING"},
         "role": {"type": "STRING"},
+        "into": {"type": "STRING"},
         "title": {"type": "STRING"},
         "brief": {"type": "STRING"},
         "inputs": {

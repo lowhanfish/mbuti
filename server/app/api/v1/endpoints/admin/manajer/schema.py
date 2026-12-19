@@ -56,7 +56,7 @@ class ProposalOption(BaseModel):
 
 class ProposalInfo(BaseModel):
     # Usulan yang tersimpan sebelum tahap 3 tidak punya tiga bidang ini
-    kind: Literal["task", "routine", "choice", "skill"] = "task"
+    kind: Literal["task", "routine", "choice", "skill", "merge"] = "task"
     # Hanya skill: kalimat yang perlu diperiksa sebelum disetujui
     notes: list[str] = []
     routine: ProposalRoutine | None = None

@@ -7,6 +7,7 @@ from app.services.engine.execution import Providers, advance
 from app.services.knowledge.ingest import ingest_version
 from app.services.llm.embedding import MockEmbedding
 from app.services.llm.generation import Generation
+from app.services.manager import brain
 from tests.integration.world import World
 
 TASKS = "/api/v1/admin/tugas"
@@ -25,15 +26,24 @@ class ScriptedLlm:
     def __init__(self, *behaviours):
         self.behaviours = list(behaviours)
         self.calls: list[tuple[str, str, str, dict]] = []
+        # Manajer mengulang pesan yang sama ke model cerdas; jawabannya sama dan tidak dihitung
+        self.repeats: list[str] = []
+        self._manager: tuple[str, object] | None = None
 
     async def generate(self, model, system, user, schema):
+        if system == brain.SYSTEM and self._manager and self._manager[0] == user:
+            self.repeats.append(model)
+            return self._manager[1]
         self.calls.append((model, system, user, schema))
         behaviour = self.behaviours.pop(0)
         if callable(behaviour):
             behaviour = await behaviour()
         if isinstance(behaviour, Exception):
             raise behaviour
-        return Generation(behaviour, 1000, 500)
+        generation = Generation(behaviour, 1000, 500)
+        if system == brain.SYSTEM:
+            self._manager = (user, generation)
+        return generation
 
     def prompt(self, number: int) -> str:
         return self.calls[number][2]

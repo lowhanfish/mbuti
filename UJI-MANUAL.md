@@ -38,6 +38,9 @@ Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
 7. **Skill lewat manajer dan WhatsApp:** di halaman Manajer tekan *Skill .md*; lalu kirim berkas `.md` lain ke nomor
    WhatsApp MBUTI (`./jalankan.sh --wa`). **Lulus** bila role yang diusulkan masuk akal dan *ya* memasangnya.
 8. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
+9. **Gabung role:** buat dua role percobaan, lalu di Manajer tulis "gabungkan <yang dilebur> ke <penerima>". Baca daftar
+   yang akan pindah, *Setujui*. **Lulus** bila satu role hilang dan cara kerjanya ada pada penerima. Jangan memakai
+   role yang masih dibutuhkan: penggabungan tidak bisa dibatalkan.
 
 ## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
 

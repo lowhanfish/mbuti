@@ -181,6 +181,11 @@ def _render(message: ManagerMessage) -> str:
             lines += ["", "Periksa dulu:", *[f"- {note}" for note in proposal["notes"]]]
         lines += ["", "Balas *ya* untuk memasang, *batal* untuk tidak jadi."]
         return "\n".join(lines)
+    if proposal.get("kind") == "merge":
+        lines = [message.body, "", f"*{proposal['title']}*"]
+        lines += [f"- {line}" for line in proposal["brief"].split("\n")]
+        lines += ["", "Balas *ya* untuk menggabungkan, *batal* untuk tidak jadi."]
+        return "\n".join(lines)
     repeat = proposal.get("routine")
     heading = f"{ROUTINE_HEADINGS[repeat['action']]}: " if repeat else ""
     lines = [message.body, "", f"{heading}*{proposal['title']}*"]
