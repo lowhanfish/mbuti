@@ -13,6 +13,11 @@ butirnya apa yang terjadi. Rincian rancangan ada di `PLANNING.md` (bagian 0.23l 
 
 ## Daftar uji yang perlu Anda kerjakan (19 Desember)
 
+**Hasil uji otomatis 19 Desember (nomor 1 dan 2 tidak perlu Anda ulangi):** B6: putaran kedua langsung berjalan tanpa
+meminta izin, lalu saya batalkan sebelum menyimpan, jadi isian putaran kedua sampai selesai tidak diuji. B7: arahan
+diubah, izin diminta lagi. Tidak ada kiriman baru ke e-Kinerja hari itu. Tugas rutinnya dijeda, dengan arahan jam
+08.00 sampai 09.30. Putaran pertama berhenti bertanya tautan bukti dukung dan tidak mengarang.
+
 Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
 
 1. **B6, izin sekali.** Tugas rutin "Isian kegiatan e-Kinerja (UJI COBA)" sudah dibuat (dijeda). Nyalakan
@@ -56,9 +61,9 @@ Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
       "(UJI COBA)" tersimpan; tugas baca "rencana aksi bulan ini" sempat salah periode (Triwulan I), lalu benar sesudah
       pemeriksaan jawaban (15 butir, Bulanan Desember 2026). Rencana izin untuk perintah baca tidak lagi mengusulkan isian.
       Putaran terputus berkali-kali oleh Mac tidur dan database jauh yang tak terjangkau, bukan oleh kode.
-- [ ] B6. Izin sekali: tugas rutin memakai akun aplikasi *tanya dulu* (mis. e-Kinerja, isian wajib bertulisan
+- [x] B6. Izin sekali: tugas rutin memakai akun aplikasi *tanya dulu* (mis. e-Kinerja, isian wajib bertulisan
       **(UJI COBA)**). Harapan: sesudah disetujui penanggung jawab akun, putaran berikutnya tidak meminta izin masuk lagi.
-- [ ] B7. Ubah isi pekerjaan tugas B6. Harapan: izin diminta lagi. (Tafsiran Claude; pastikan memang ini maksudnya.)
+- [x] B7. Ubah isi pekerjaan tugas B6. Harapan: izin diminta lagi. (Tafsiran Claude; pastikan memang ini maksudnya.)
 
 ## C. WhatsApp
 
