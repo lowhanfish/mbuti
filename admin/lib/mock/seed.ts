@@ -338,9 +338,10 @@ function unit(
 }
 
 const agent = (
-  fields: Omit<MockAgent, "organization_id" | "created_at" | "updated_at" | "web_search" | "compose_mode" | "active_revision_id"> & { web_search?: boolean; compose_mode?: MockAgent["compose_mode"] }
+  fields: Omit<MockAgent, "organization_id" | "created_at" | "updated_at" | "web_search" | "compose_mode" | "auto_approve" | "active_revision_id"> & { web_search?: boolean; compose_mode?: MockAgent["compose_mode"] }
 ): MockAgent => ({
   web_search: false,
+  auto_approve: false,
   compose_mode: "data",
   active_revision_id: null,
   ...fields,

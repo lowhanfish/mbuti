@@ -41,6 +41,8 @@ Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
 9. **Gabung role:** buat dua role percobaan, lalu di Manajer tulis "gabungkan <yang dilebur> ke <penerima>". Baca daftar
    yang akan pindah, *Setujui*. **Lulus** bila satu role hilang dan cara kerjanya ada pada penerima. Jangan memakai
    role yang masih dibutuhkan: penggabungan tidak bisa dibatalkan.
+10. **Role bebas:** halaman role → tab *Instruksi* → *Persetujuan* → *Bebas*, simpan. Beri tugas yang biasanya meminta
+    "Boleh lanjut ke ...?". **Lulus** bila langsung diteruskan tanpa bertanya. Kembalikan ke *Sesuai aturan* sesudahnya.
 
 ## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
 

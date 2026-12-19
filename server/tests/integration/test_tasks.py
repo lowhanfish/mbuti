@@ -589,3 +589,19 @@ async def test_abandoned_step_is_taken_again(world, database, office):
         await session.commit()
     await run(database, task_id, ScriptedLlm(work()))
     assert (await detail(client, task_id))["status"] == "completed"
+
+
+async def test_free_role_continues_without_approval(
+    world, sign_in, database, office, queued_tasks
+):
+    client = office["client"]
+    await set_agent(world, office["rani"], auto_approve=True)
+    await relate(
+        world, office["rani"], "handoff", office["tegar"], requires_approval=True, label="Teruskan"
+    )
+    task_id = await create_task(client, office["rani"])
+    await run(database, task_id, ScriptedLlm(work("Draf awal [1]."), work("Draf rapi [1].")))
+
+    task = await detail(client, task_id)
+    assert pending(task) == [] and task["status"] == "completed", task["status"]
+    assert shape(task) == [("Rani", "work", "done"), ("Tegar", "work", "done")]

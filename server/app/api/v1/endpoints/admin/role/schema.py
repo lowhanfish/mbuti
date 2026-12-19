@@ -99,6 +99,7 @@ class RoleUpdate(RoleChecks):
     owner_member_id: str | None = None
     avatar: Avatar = Field(default=None)
     web_search: bool = Field(default=None)
+    auto_approve: bool = Field(default=None)
     compose_mode: Literal["data", "complete", "free"] = Field(default=None)
 
     @field_validator("input_spec")
@@ -143,6 +144,7 @@ class RoleItem(BaseModel):
     avatar: dict[str, str]
     web_search: bool
     compose_mode: str
+    auto_approve: bool
     active_version_no: int
     revision_status: str | None
     unit_name: str | None

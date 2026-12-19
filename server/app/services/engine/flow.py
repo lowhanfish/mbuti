@@ -113,6 +113,16 @@ async def owner_of(session: AsyncSession, agent_id: uuid.UUID, task: Task) -> uu
     return owner or task.created_by_member_id
 
 
+async def is_free(session: AsyncSession, agent_id: uuid.UUID | None) -> bool:
+    """
+    Role "bebas": persetujuan atas hasilnya sendiri tidak diminta. Pertanyaan, langkah persetujuan
+    pada alur, batas revisi, dan akun aplikasi tidak ikut dilewati.
+    """
+    if agent_id is None:
+        return False
+    return bool(await session.scalar(select(Agent.auto_approve).where(Agent.id == agent_id)))
+
+
 async def request_approval(
     session: AsyncSession,
     task: Task,
@@ -244,6 +254,8 @@ async def _ask_about_composed(session: AsyncSession, task: Task) -> bool:
         ):
             continue
         name = await agent_name(session, step.agent_id)
+        if await is_free(session, step.agent_id):
+            continue
         parts = ", ".join(item["part"] for item in step.composed[:5])
         await request_approval(
             session,

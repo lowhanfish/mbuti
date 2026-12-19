@@ -34,6 +34,8 @@ class Agent(Base):
     acceptance_criteria = Column(JSONB, nullable=False, default=list)
     knowledge_scope = Column(String(14), nullable=False, default="own")
     model_profile = Column(String(10), nullable=False, default="balanced")
+    # Bebas: hasilnya diteruskan tanpa menunggu persetujuan (PLANNING 0.23f)
+    auto_approve = Column(Boolean, nullable=False, default=False, server_default="false")
     owner_member_id = Column(
         UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True
     )

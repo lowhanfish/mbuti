@@ -108,7 +108,8 @@ async def route(
     # Persetujuan yang lahir dari penolakan tidak memicu rute penolakan lagi bila ditolak
     origin = {"from_rejection": True} if trigger == "rejected" else {}
     # Role yang hasilnya harus dilaporkan dulu ke pemiliknya (aturan WhatsApp, bagian 0.3 butir 7)
-    gated = trigger == "complete" and await owner_gate(session, source.agent_id)
+    free = await flow.is_free(session, source.agent_id)
+    gated = not free and trigger == "complete" and await owner_gate(session, source.agent_id)
     for relation in await outgoing(session, source.agent_id, trigger, skip, task.flow_id):
         label = relation.label or relation.relation_type
         if relation.trigger == "on_condition":
@@ -134,6 +135,16 @@ async def route(
                 requested_from=relation.target_member_id,
                 follow_up={"type": "none", **origin},
             )
+        elif relation.requires_approval and free:
+            target = await flow.agent_name(session, relation.target_agent_id)
+            flow.log(
+                session,
+                task,
+                "approval_delegated",
+                f'Dilanjutkan tanpa persetujuan (role disetel bebas): "{label}" ke {target}.',
+                source.id,
+            )
+            await run_relation(session, task, relation, source)
         elif relation.requires_approval or gated:
             target = await flow.agent_name(session, relation.target_agent_id)
             owner = await flow.owner_of(session, source.agent_id, task)

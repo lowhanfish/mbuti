@@ -60,6 +60,8 @@ export interface UpdateInterface extends CreateInterface {
   web_search: boolean;
   /** Mode penyusunan bawaan role (E3c) */
   compose_mode: ComposeMode;
+  /** Hasil diteruskan tanpa menunggu persetujuan */
+  auto_approve: boolean;
 }
 
 export interface ResponseInterface extends UpdateInterface {

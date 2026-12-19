@@ -22,7 +22,7 @@ import { useResponseModelSettings } from "../../../pengaturan/model-ai/hooks/cru
 
 type InstruksiFields = Pick<
   UpdateInterface,
-  "instructions" | "input_spec" | "output_format" | "output_template" | "acceptance_criteria" | "knowledge_scope" | "model_profile" | "web_search" | "compose_mode"
+  "instructions" | "input_spec" | "output_format" | "output_template" | "acceptance_criteria" | "knowledge_scope" | "model_profile" | "web_search" | "compose_mode" | "auto_approve"
 >;
 
 const pick = (r: ResponseInterface): InstruksiFields => ({
@@ -35,6 +35,7 @@ const pick = (r: ResponseInterface): InstruksiFields => ({
   model_profile: r.model_profile,
   web_search: r.web_search,
   compose_mode: r.compose_mode,
+  auto_approve: r.auto_approve,
 });
 
 function OptionCards<T extends string>({
@@ -298,6 +299,26 @@ export default function TabInstruksi({
             }}
             value={form.web_search ? "on" : "off"}
             onChange={(v) => set("web_search", v === "on")}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Persetujuan</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OptionCards<"ask" | "free">
+            label="Sesudah role ini selesai mengerjakan bagiannya"
+            options={{
+              ask: { label: "Sesuai aturan", hint: "Menunggu persetujuan bila relasi, alur, atau aturan WhatsApp memintanya." },
+              free: {
+                label: "Bebas",
+                hint: "Langsung diteruskan tanpa menunggu. Tetap bertanya bila datanya kurang, pada langkah persetujuan di alur, saat batas revisi habis, dan untuk akun aplikasi (diatur di Brankas).",
+              },
+            }}
+            value={form.auto_approve ? "free" : "ask"}
+            onChange={(v) => set("auto_approve", v === "free")}
           />
         </CardContent>
       </Card>

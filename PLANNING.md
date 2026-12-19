@@ -1767,6 +1767,11 @@ masih usulan Claude. Soal nilai jual dikesampingkan dulu; membangun diteruskan.
       Seluruh uji manual yang tertunda dikumpulkan di `UJI-MANUAL.md`.
 - [ ] 3. Unggah SOP sebagai skill (0.19) dan pasang skill lewat manajer (0.23b).
 - [ ] 4. Izin cukup sekali (untuk tugas rutin sudah, lihat 0.23l); pilihan konfirmasi atau otomatis per role (0.23f).
+      **Setelan per role selesai 19 Desember** (keputusan pengguna: lewat setelan, terkadang boleh bebas): di halaman
+      role, tab Instruksi, *Persetujuan: Sesuai aturan* atau *Bebas*. Bebas melewati persetujuan relasi, aturan
+      WhatsApp "lapor dulu", dan tanda "bagian buatan sendiri"; tidak melewati pertanyaan, langkah persetujuan pada
+      alur, batas revisi, data yang kurang, dan akun aplikasi (Brankas). Sisa 0.23f: jabatan bersama, pengganti, dan
+      pilihan saat sibuk atau pergi.
 - [ ] 5. Video dan rantai tim Multimedia dibenahi; skill Remotion ditambahkan (lisensi: lihat 0.23).
 - [ ] 6. Sambungan ke aplikasi lain (MCP/API). Syarat: uji OTP authenticator dinyatakan tuntas oleh pengguna.
 - [ ] 7. Masuk dengan Google (0.23j). Harus selesai sebelum engine bersama.

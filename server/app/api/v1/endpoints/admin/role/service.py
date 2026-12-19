@@ -148,6 +148,7 @@ def _to_item(row) -> RoleItem:
         avatar=agent.avatar,
         web_search=agent.web_search,
         compose_mode=agent.compose_mode,
+        auto_approve=agent.auto_approve,
         active_version_no=row.active_version_no or 0,
         revision_status=row.revision_status,
         unit_name=row.unit_name,

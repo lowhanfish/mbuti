@@ -262,8 +262,9 @@ async def _expand_consults(
 
         current.status = "queued"
         original = current.queue_no
-        gated = [r for r in applicable if r.requires_approval]
-        for number, relation in enumerate(r for r in applicable if not r.requires_approval):
+        free = await flow.is_free(session, current.agent_id)
+        gated = [r for r in applicable if r.requires_approval and not free]
+        for number, relation in enumerate(r for r in applicable if r not in gated):
             await flow.add_step(
                 session,
                 locked,

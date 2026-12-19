@@ -244,6 +244,7 @@ export const roleRoutes: MockRoute[] = [
         owner_member_id: self.id,
         avatar: avatarFromSeed(text(b.name, 60) || "role"),
         web_search: false,
+        auto_approve: false,
         compose_mode: "data",
         active_revision_id: null,
         created_at: nowIso(),
