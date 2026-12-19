@@ -1270,7 +1270,10 @@ bisa ditambah sendiri), dan `SKILL.md` di `server/skills/` hanya dibaca ruang ke
 2. **Selesai 19 Desember.** Skill aktif dibaca utuh oleh role saat bekerja (tugas biasa dan kerja di aplikasi). Bukan izin.
 3. **Selesai 19 Desember** (menu *Skill*). Skill organisasi (diunggah admin, dipakai role yang punya akun aplikasinya
    saat bekerja di aplikasi itu; dicocokkan menurut alamat aplikasi); skill role menang bila bertentangan.
-4. Menyusul: zip atau GitHub, skrip di ruang kerja, dan pasang lewat manajer atau WhatsApp (0.23b).
+4. **Selesai 19 Desember:** pasang lewat manajer (tombol *Skill .md*) atau WhatsApp (kirim berkas `.md`, keterangan
+   boleh menyebut role). Manajer mengusulkan satu role; terpasang sesudah disetujui. Diuji dengan model tiruan.
+5. Menyusul: zip atau GitHub, skrip di ruang kerja, skill besar dibagi ke beberapa role dan bagian tak cocok
+   ditanyakan sekaligus (0.23b butir 2 sampai 4).
 
 ### 0.20 Pilihan konfirmasi di setiap tugas (8 Desember 2026, diminta pengguna)
 

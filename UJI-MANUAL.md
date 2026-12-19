@@ -35,7 +35,9 @@ Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
    `password: contoh123`; harus ditolak.
 6. **Skill organisasi:** menu *Skill* → isi alamat aplikasi (sama dengan di Brankas) → unggah `.md` → *Setujui*. Beri
    tugas aplikasi pada role yang punya akun itu. **Lulus** bila caranya diikuti, tanpa mengunggah ke role.
-7. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
+7. **Skill lewat manajer dan WhatsApp:** di halaman Manajer tekan *Skill .md*; lalu kirim berkas `.md` lain ke nomor
+   WhatsApp MBUTI (`./jalankan.sh --wa`). **Lulus** bila role yang diusulkan masuk akal dan *ya* memasangnya.
+8. **D4 dan D5** (boleh menyusul): surat atau spreadsheet dari berkas asli; pencarian internet.
 
 ## A. Manajer di halaman web (belum pernah dicoba dengan backend dan model sungguhan)
 

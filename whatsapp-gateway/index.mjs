@@ -36,8 +36,11 @@ const sameSecret = (given) => {
   return a.length === b.length && timingSafeEqual(a, b);
 };
 
+const documentOf = (message) =>
+  message?.documentMessage ?? message?.documentWithCaptionMessage?.message?.documentMessage ?? null;
+
 const textOf = (message) =>
-  message?.conversation ?? message?.extendedTextMessage?.text ?? message?.imageMessage?.caption ?? "";
+  message?.conversation ?? message?.extendedTextMessage?.text ?? message?.imageMessage?.caption ?? documentOf(message)?.caption ?? "";
 
 const replyOf = (message) => message?.extendedTextMessage?.contextInfo?.stanzaId ?? null;
 
@@ -97,7 +100,20 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MAX_IMAGE_BYTES = 2_000_000;
 const OTHER_MEDIA = ["documentMessage", "documentWithCaptionMessage", "videoMessage", "audioMessage", "stickerMessage"];
 
+// Hanya berkas skill (.md) yang diteruskan isinya; dokumen lain dijawab belum bisa dibaca.
+const MAX_SKILL_BYTES = 60_000;
+
 async function mediaOf(msg) {
+  const file = documentOf(msg.message);
+  if (file?.fileName?.toLowerCase().endsWith(".md") && Number(file.fileLength ?? 0) <= MAX_SKILL_BYTES) {
+    try {
+      const data = await downloadMediaMessage(msg, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage });
+      return { kind: "document", name: file.fileName, data: data.toString("base64") };
+    } catch (error) {
+      console.warn(`Berkas gagal diambil: ${error.message}`);
+      return { kind: "failed" };
+    }
+  }
   const image = msg.message?.imageMessage;
   if (!image) return OTHER_MEDIA.some((kind) => msg.message?.[kind]) ? { kind: "other" } : null;
   if (Number(image.fileLength ?? 0) > MAX_IMAGE_BYTES) return { kind: "too_large" };

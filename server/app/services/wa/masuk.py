@@ -614,6 +614,8 @@ async def _process(
     answered = await _otp(session, member, inbound)
     if answered:
         return answered
+    if inbound.media == "document":
+        return await manajer.forward_skill(session, number, member, inbound)
     # Gambar, atau perintah memakai gambar yang baru dikirim
     pictured = await gambar.handle(session, member, inbound, message)
     if pictured:

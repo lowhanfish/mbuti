@@ -201,6 +201,8 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
     ),
     # Obrolan tidak dicatat; tugas yang dibuat darinya dicatat sebagai tugas biasa
     ("POST", "/manajer/pesan"): None,
+    # Dicatat di layanan, karena baru ada yang tersimpan bila role-nya ketemu
+    ("POST", "/manajer/skill"): None,
     # Dicatat oleh layanan manajer: tugas sekali jalan dan tugas rutin beda jenisnya
     ("POST", "/manajer/usulan/{message_id}/setujui"): None,
     ("POST", "/manajer/usulan/{message_id}/batal"): None,

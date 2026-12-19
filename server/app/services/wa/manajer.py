@@ -110,6 +110,20 @@ async def forward(
     )
 
 
+async def forward_skill(
+    session: AsyncSession, number: WaNumber, member: Membership, inbound
+) -> tuple[str, str]:
+    """Berkas `.md` yang dikirim ke WhatsApp ditawarkan sebagai skill; keterangannya ikut."""
+    return await _run(
+        session,
+        number,
+        member,
+        lambda who: chat.offer_skill(
+            session, who, inbound.file_name, inbound.document, inbound.text[:500]
+        ),
+    )
+
+
 async def _run(
     session: AsyncSession, number: WaNumber, member: Membership, action
 ) -> tuple[str, str]:
@@ -157,6 +171,15 @@ def _render(message: ManagerMessage) -> str:
             for n, o in enumerate(proposal["options"], start=1)
         ]
         lines += ["", "Balas dengan nomor pilihan, tulis yang Anda inginkan, atau *batal*."]
+        return "\n".join(lines)
+    if proposal.get("kind") == "skill":
+        body = proposal["brief"]
+        lines = [message.body, "", f"*{proposal['title']}*", body[:3000]]
+        if len(body) > 3000:
+            lines.append("(terpotong; baca utuh di halaman Manajer sebelum menyetujui)")
+        if proposal.get("notes"):
+            lines += ["", "Periksa dulu:", *[f"- {note}" for note in proposal["notes"]]]
+        lines += ["", "Balas *ya* untuk memasang, *batal* untuk tidak jadi."]
         return "\n".join(lines)
     repeat = proposal.get("routine")
     heading = f"{ROUTINE_HEADINGS[repeat['action']]}: " if repeat else ""

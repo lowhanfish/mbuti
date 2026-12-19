@@ -13,6 +13,12 @@ class MessageRequest(RequestModel):
     text: str = Field(min_length=1, max_length=2000)
 
 
+class SkillFileRequest(RequestModel):
+    filename: str = Field(min_length=4, max_length=160)
+    content: str = Field(min_length=1, max_length=30_000)
+    note: str = Field(default="", max_length=500)
+
+
 class ProposalInput(BaseModel):
     key: str
     label: str
@@ -50,7 +56,9 @@ class ProposalOption(BaseModel):
 
 class ProposalInfo(BaseModel):
     # Usulan yang tersimpan sebelum tahap 3 tidak punya tiga bidang ini
-    kind: Literal["task", "routine", "choice"] = "task"
+    kind: Literal["task", "routine", "choice", "skill"] = "task"
+    # Hanya skill: kalimat yang perlu diperiksa sebelum disetujui
+    notes: list[str] = []
     routine: ProposalRoutine | None = None
     options: list[ProposalOption] = []
     status: Literal["pending", "done", "cancelled", "failed"]

@@ -11,6 +11,7 @@ from app.api.v1.endpoints.admin.manajer.schema import (
     MessageItem,
     MessageRequest,
     ProposalInfo,
+    SkillFileRequest,
 )
 from app.services.manager import chat, notices
 
@@ -69,6 +70,21 @@ async def send_message(
     limit: int = Depends(page),
 ):
     await chat.send(session, member, body.text)
+    return await _conversation(session, member, limit)
+
+
+@router.post(
+    "/skill",
+    response_model=Conversation,
+    dependencies=[limited("manajer", "RATE_MANAGER_PER_MINUTE")],
+)
+async def send_skill(
+    body: SkillFileRequest,
+    member: CurrentMember = Depends(get_current_member),
+    session: AsyncSession = Depends(get_db),
+    limit: int = Depends(page),
+):
+    await chat.offer_skill(session, member, body.filename, body.content, body.note)
     return await _conversation(session, member, limit)
 
 

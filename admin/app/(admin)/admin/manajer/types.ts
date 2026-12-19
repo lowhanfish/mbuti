@@ -28,7 +28,9 @@ export interface ManagerRoutine {
 
 export interface ManagerProposal {
   /** Usulan lama tidak punya tiga bidang pertama */
-  kind?: "task" | "routine" | "choice";
+  kind?: "task" | "routine" | "choice" | "skill";
+  /** Hanya skill: kalimat yang perlu diperiksa */
+  notes?: string[];
   routine?: ManagerRoutine | null;
   options?: { label: string; description: string }[];
   status: "pending" | "done" | "cancelled" | "failed";

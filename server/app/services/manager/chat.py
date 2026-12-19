@@ -1,5 +1,6 @@
 """Percakapan dengan manajer: menyimpan pesan, mengusulkan tugas, dan menjalankannya."""
 
+import contextlib
 import time
 import uuid
 
@@ -12,7 +13,7 @@ from app.core.exceptions import AppException, ConflictException, NotFoundExcepti
 from app.models import Agent, Approval, LlmCall, ManagerMessage, Task, VaultAccount, WaNumber
 from app.services import audit, budget
 from app.services.engine import compose
-from app.services.formation import usulan
+from app.services.formation import unggahan, usulan
 from app.services.llm.catalog import cost_in_rupiah
 from app.services.llm.generation import LlmProvider, get_llm_provider
 from app.services.manager import brain, plan, routine
@@ -84,20 +85,7 @@ async def send(
         await session.commit()
         return
     generation, model = answer
-    session.add(
-        LlmCall(
-            organization_id=organization_id,
-            kind=KIND,
-            provider=llm.name,
-            model=model,
-            input_tokens=generation.input_tokens,
-            output_tokens=generation.output_tokens,
-            cost=cost_in_rupiah(model, generation.input_tokens, generation.output_tokens),
-            latency_ms=int((time.monotonic() - started) * 1000),
-            status="ok",
-            created_by=member.user.id,
-        )
-    )
+    _record_call(session, member, llm, model, generation, started)
     data = generation.data
     intent = data.get("intent")
     reply = str(data.get("reply") or "").strip()[:4000]
@@ -131,6 +119,143 @@ async def send(
         if intent in ("approve", "cancel"):
             reply = "Saya belum yakin yang Anda maksud. Pakai tombol pada usulan, atau jelaskan."
         session.add(_message(member, "out", reply or "Maaf, saya belum paham. Bisa diulang?"))
+    await session.commit()
+
+
+def _record_call(session, member: CurrentMember, llm, model: str, generation, started) -> None:
+    session.add(
+        LlmCall(
+            organization_id=member.organization_id,
+            kind=KIND,
+            provider=llm.name,
+            model=model,
+            input_tokens=generation.input_tokens,
+            output_tokens=generation.output_tokens,
+            cost=cost_in_rupiah(model, generation.input_tokens, generation.output_tokens),
+            latency_ms=int((time.monotonic() - started) * 1000),
+            status="ok",
+            created_by=member.user.id,
+        )
+    )
+
+
+async def offer_skill(
+    session: AsyncSession,
+    member: CurrentMember,
+    filename: str,
+    content: str,
+    note: str = "",
+    llm: LlmProvider | None = None,
+) -> None:
+    """
+    Berkas skill yang dikirim ke manajer (PLANNING 0.23b): ia memilih role yang paling cocok dan
+    mengusulkannya. Skill disimpan sebagai draf, dan baru dipakai sesudah usulannya disetujui.
+    """
+    if member.access_role == "viewer":
+        raise ConflictException(VIEWER)
+    # Ditolak di sini bila memuat rahasia, sebelum apa pun dikirim ke model
+    data = unggahan.parse(filename, content)
+    organization_id = member.organization_id
+    await budget.require_budget(session, organization_id)
+    said = f"Pasang skill: {filename}" + (f"\n{note}" if note else "")
+    session.add(_message(member, "in", said))
+    await session.commit()
+
+    llm = llm or get_llm_provider()
+    models = (await budget.read_settings(session, organization_id)).models
+    order = list(dict.fromkeys([models["thorough"], models["balanced"]]))
+    roles = await _roles(session, organization_id)
+    lines = ["Role aktif:"]
+    lines += [f"- {r.name} | {r.title} | {r.goal[:200]}" for r in roles]
+    lines += [
+        f"\nKeterangan pengguna: {note or '(tidak ada)'}",
+        f"<skill>\nNama: {data['name']}\nUraian: {data['description']}",
+        data["body"][:4000].replace("<", "‹"),
+        "</skill>",
+    ]
+    await session.commit()
+    started = time.monotonic()
+    answer = await brain.think(llm, order, "\n".join(lines), brain.SKILL_SYSTEM, brain.SKILL_SCHEMA)
+    if answer is None:
+        session.add(_message(member, "out", BUSY))
+        await session.commit()
+        return
+    generation, model = answer
+    _record_call(session, member, llm, model, generation, started)
+    wanted = str(generation.data.get("role") or "").strip().lower()
+    agent = next((r for r in roles if r.name.lower() == wanted), None)
+    if agent is None:
+        text = (
+            f'Belum ada role yang cocok untuk skill "{data["name"]}". Kirim lagi dengan '
+            "menyebut nama role di keterangannya, atau minta saya membuat role baru dulu."
+        )
+        session.add(_message(member, "out", text))
+    elif not usulan.can_decide(member.membership, agent):
+        text = f"Skill {agent.name} hanya bisa dipasang pemilik, admin, atau penanggung jawabnya."
+        session.add(_message(member, "out", text))
+    else:
+        skill = await unggahan.store(
+            session,
+            organization_id,
+            member.membership.id,
+            filename,
+            content,
+            agent_id=agent.id,
+        )
+        first = {"agent_id": str(agent.id), "name": agent.name, "title": agent.title}
+        proposal = _proposal({"brief": skill.body}, skill.name, first, None)
+        proposal |= {
+            "kind": "skill",
+            "skill_id": str(skill.id),
+            "notes": [f'"{f["text"]}" ({f["why"]})' for f in skill.flags],
+        }
+        reason = str(generation.data.get("reason") or "").strip()[:600]
+        reply = f"Saya usulkan skill ini dipasang pada {agent.name}. {reason}".strip()
+        await _save_proposal(session, member, reply, proposal)
+        audit.add_entry(
+            session,
+            action="skill.unggah",
+            organization_id=organization_id,
+            user=member.user,
+            target=f"{agent.name}: {skill.name}",
+        )
+    await session.commit()
+
+
+async def _draft_skill(session: AsyncSession, member: CurrentMember, proposal: dict):
+    return await unggahan.find(
+        session,
+        member.organization_id,
+        uuid.UUID(proposal["agent_id"]),
+        uuid.UUID(proposal["skill_id"]),
+    )
+
+
+async def _install_skill(
+    session: AsyncSession, member: CurrentMember, message: ManagerMessage
+) -> None:
+    proposal = message.proposal
+    agent = await session.get(Agent, uuid.UUID(proposal["agent_id"]))
+    if agent is None or not usulan.can_decide(member.membership, agent):
+        raise ConflictException("Anda tidak bisa memasang skill pada role itu.")
+    try:
+        await unggahan.approve(
+            session, await _draft_skill(session, member, proposal), member.membership.id
+        )
+    except (NotFoundException, ConflictException) as exc:
+        message.proposal = {**proposal, "status": "failed", "message": exc.message}
+        session.add(_message(member, "out", f"Belum bisa dipasang: {exc.message}"))
+    else:
+        message.proposal = {**proposal, "status": "done"}
+        said = f'Skill "{proposal["title"]}" sudah dipasang pada {agent.name}.'
+        session.add(_message(member, "out", said))
+        audit.add_entry(
+            session,
+            action="skill.setujui",
+            organization_id=member.organization_id,
+            user=member.user,
+            target=f"{agent.name}: {proposal['title']}",
+        )
     await session.commit()
 
 
@@ -245,6 +370,9 @@ async def approve(
     message = await _pending(session, member, message_id)
     if _is_choice(message.proposal):
         raise ConflictException(CHOOSE)
+    if message.proposal.get("kind") == "skill":
+        await _install_skill(session, member, message)
+        return
     proposal = {"new_roles": [], "steps": [], "flow_id": None, "inputs": []} | message.proposal
     # Diimpor di sini: layanan tugas mengimpor mesin yang ikut memuat modul lain
     from app.api.v1.endpoints.admin.tugas import service as tugas  # noqa: PLC0415
@@ -330,6 +458,12 @@ async def approve(
 
 async def cancel(session: AsyncSession, member: CurrentMember, message_id: str) -> None:
     message = await _pending(session, member, message_id)
+    if message.proposal.get("kind") == "skill":
+        with contextlib.suppress(NotFoundException):
+            draft = await _draft_skill(session, member, message.proposal)
+            # Yang sudah disetujui lewat halaman role tidak ikut terhapus
+            if draft.status == "draft":
+                await session.delete(draft)
     message.proposal = {**message.proposal, "status": "cancelled"}
     session.add(_message(member, "out", "Baik, dibatalkan. Tidak ada yang dibuat."))
     await session.commit()

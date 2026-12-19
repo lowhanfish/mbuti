@@ -5,7 +5,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Badge, Button, Card, EmptyState, PageHeader, SkeletonCard } from "../../_components/ui";
 import { Icon } from "../../_components/admin-icons";
 import { fieldClasses } from "../../_components/ui/field";
-import { useDecideProposal, useResponseMessages, useSendMessage } from "./hooks/crud";
+import { useDecideProposal, useResponseMessages, useSendMessage, useSendSkill } from "./hooks/crud";
 import type { ManagerMessage, ManagerProposal } from "./types";
 
 const EXAMPLES = [
@@ -37,11 +37,13 @@ export default function ManajerPage() {
   const { List, hasMore, loadingOlder, isLoading, isError, error, refetch } = useResponseMessages(limit);
   const send = useSendMessage(limit);
   const decide = useDecideProposal(limit);
+  const skill = useSendSkill(limit);
+  const file = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const sending = send.isPending ? send.variables.text : null;
-  const busy = send.isPending || decide.isPending;
-  const failure = send.error ?? decide.error;
+  const busy = send.isPending || decide.isPending || skill.isPending;
+  const failure = send.error ?? decide.error ?? skill.error;
 
   const box = useRef<HTMLDivElement>(null);
   /** Jarak ke dasar saat pesan lama diminta, agar posisi baca tidak melompat */
@@ -71,6 +73,18 @@ export default function ManajerPage() {
     setText("");
     decide.reset();
     send.mutate({ text: message }, { onError: () => setText(message) });
+  };
+
+  // Teks yang sedang ditulis ikut sebagai keterangan, mis. nama role yang dimaksud
+  const attach = async (chosen: File | undefined) => {
+    if (file.current) file.current.value = "";
+    if (!chosen || busy) return;
+    decide.reset();
+    send.reset();
+    skill.mutate(
+      { filename: chosen.name, content: await chosen.text(), note: text.trim().slice(0, 500) },
+      { onSuccess: () => setText("") }
+    );
   };
 
   return (
@@ -167,6 +181,10 @@ export default function ManajerPage() {
               }}
               className={`${fieldClasses(false)} p-3 resize-none`}
             />
+            <input ref={file} type="file" accept=".md" className="hidden" onChange={(event) => attach(event.target.files?.[0])} />
+            <Button type="button" variant="outline" loading={skill.isPending} disabled={busy} onClick={() => file.current?.click()}>
+              Skill .md
+            </Button>
             <Button type="submit" loading={send.isPending} disabled={!text.trim() || busy}>
               Kirim
             </Button>
@@ -223,14 +241,23 @@ function Bubble({ message, busy, onDecide, onChoose }: BubbleProps) {
       {proposal && proposal.kind !== "choice" && (
         <div className="w-full rounded-2xl border border-brand/25 bg-surface p-4 space-y-2">
           <p className="text-xs font-semibold text-muted">
-            {routine
+            {proposal.kind === "skill"
+              ? `Usulan skill untuk ${proposal.agent_name} · ${proposal.agent_title}`
+              : routine
               ? `${ROUTINE[routine.action].heading} · ${proposal.steps?.length ? proposal.flow_name : proposal.agent_name}`
               : proposal.steps?.length
                 ? `Usulan alur: ${proposal.flow_name}`
                 : `Usulan tugas untuk ${proposal.agent_name} · ${proposal.agent_title}`}
           </p>
           <p className="text-sm font-bold text-ink">{proposal.title}</p>
-          {proposal.brief && <p className="text-sm text-muted whitespace-pre-wrap break-words">{proposal.brief}</p>}
+          {proposal.brief && (
+            <p className={`text-sm text-muted whitespace-pre-wrap break-words ${proposal.kind === "skill" ? "max-h-72 overflow-auto" : ""}`}>{proposal.brief}</p>
+          )}
+          {proposal.notes?.map((note) => (
+            <p key={note} className="text-xs text-amber-700">
+              Periksa: {note}
+            </p>
+          ))}
           {proposal.steps?.length > 0 && <FlowSteps proposal={proposal} />}
           {proposal.inputs?.length > 0 && (
             <dl className="text-sm space-y-1">
@@ -271,7 +298,13 @@ function Bubble({ message, busy, onDecide, onChoose }: BubbleProps) {
             </div>
           ) : (
             <p className="text-xs font-semibold text-muted">
-              {routine && proposal.status === "done" ? ROUTINE[routine.action].done : STATUS[proposal.status]}
+              {routine && proposal.status === "done"
+                ? ROUTINE[routine.action].done
+                : proposal.kind === "skill" && proposal.status !== "cancelled"
+                  ? proposal.status === "done"
+                    ? "Skill dipasang"
+                    : "Gagal dipasang"
+                  : STATUS[proposal.status]}
               {proposal.status === "done" && routine?.schedule_id && (
                 <>
                   {" · "}

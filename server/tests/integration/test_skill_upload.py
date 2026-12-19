@@ -2,6 +2,7 @@
 
 # ruff: noqa: F811  (fixture `office` diimpor dari test_tasks)
 
+import base64
 import uuid
 
 import pytest
@@ -9,6 +10,8 @@ import pytest
 from app.core.exceptions import UnprocessableEntityException
 from app.models import UploadedSkill
 from app.services.formation import unggahan
+from app.services.manager import chat
+from app.services.wa.channel import GatewayChannel
 from tests.integration.tasks import ScriptedLlm, create_task, run, work
 from tests.integration.test_tasks import office  # noqa: F401
 
@@ -90,3 +93,33 @@ async def test_an_organisation_skill_is_managed_by_admins_only(database, office,
 def test_the_role_skill_wins_over_the_organisation_skill():
     text = unggahan.for_work([("Umum", "a")], [("Saya", "b")])
     assert text.index("Umum") < text.index("Saya") and "ikuti yang ini" in text
+
+
+async def test_the_manager_proposes_a_role_and_installs_on_approval(database, office, monkeypatch):
+    admin = office["client"]
+    llm = ScriptedLlm({"role": "Rani", "reason": "Cocok dengan tugasnya."})
+    monkeypatch.setattr(chat, "get_llm_provider", lambda: llm)
+    body = {"filename": "ekinerja.md", "content": SKILL}
+    response = await admin.post("/api/v1/admin/manajer/skill", json=body)
+    assert response.status_code == 200, response.text
+    message = response.json()["data"][-1]
+    assert message["proposal"]["kind"] == "skill" and message["proposal"]["status"] == "pending"
+    base = f"/api/v1/admin/role/{office['rani']}/skill"
+    assert (await admin.get(base)).json()["data"][0]["status"] == "draft"
+    response = await admin.post(f"/api/v1/admin/manajer/usulan/{message['id']}/setujui")
+    assert response.status_code == 200, response.text
+    assert (await admin.get(base)).json()["data"][0]["status"] == "active"
+
+
+def test_the_gateway_document_reaches_the_backend_as_text():
+    payload = {
+        "from": "6281234567890",
+        "text": "untuk Rani",
+        "media": {
+            "kind": "document",
+            "name": "a.md",
+            "data": base64.b64encode(SKILL.encode()).decode(),
+        },
+    }
+    (inbound,) = GatewayChannel.parse(None, payload)
+    assert inbound.document == SKILL and inbound.file_name == "a.md"

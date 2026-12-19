@@ -54,3 +54,15 @@ export const useDecideProposal = (limit: number) => {
     onError: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
   });
 };
+
+/** Berkas skill .md dikirim ke manajer, yang mengusulkan role-nya. */
+export const useSendSkill = (limit: number) => {
+  const url = useUrlStore((state) => state.URL.APP);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { filename: string; content: string; note: string }) =>
+      fetchData<Conversation>(`${url}${BASE}/skill?limit=${limit}`, { method: "POST", body }),
+    onSuccess: (data) => queryClient.setQueryData([...QUERY_KEY, limit], data),
+    onError: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+  });
+};

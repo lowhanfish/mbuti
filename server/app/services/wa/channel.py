@@ -41,6 +41,9 @@ class Inbound:
     # image, atau lampiran yang tidak bisa dibaca: too_large, failed, other
     media: str = ""
     image: bytes | None = None
+    # Hanya berkas skill (.md)
+    document: str = ""
+    file_name: str = ""
 
 
 @dataclass
@@ -227,6 +230,13 @@ class GatewayChannel:
                 image = base64.b64decode(str(media.get("data") or ""), validate=True)
             except ValueError:
                 kind = "failed"
+        document, file_name = "", str(media.get("name") or "")[:160]
+        if kind == "document":
+            try:
+                data = base64.b64decode(str(media.get("data") or ""), validate=True)
+                document = data.decode("utf-8")
+            except ValueError:
+                kind = "failed"
         if not phone or not (payload.get("text") or kind):
             return []
         return [
@@ -237,6 +247,8 @@ class GatewayChannel:
                 payload.get("replyTo") or None,
                 media=kind,
                 image=image,
+                document=document,
+                file_name=file_name,
             )
         ]
 
