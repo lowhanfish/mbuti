@@ -1263,7 +1263,13 @@ bisa ditambah sendiri), dan `SKILL.md` di `server/skills/` hanya dibaca ruang ke
    dari orangnya (mis. role bertanya lewat WhatsApp tiap sore, lalu merapikan jawabannya); role tidak mengarang, dan
    tidak mengisi bila tidak dijawab.
 
-**Status:** belum dikerjakan.
+**Status:** mulai dikerjakan 19 Desember, bertahap (tiap tahap di-commit dan di-push):
+
+1. Unggah satu berkas `.md` pada sebuah role (nama, uraian, petunjuk); dibaca tanpa dijalankan, ditampilkan untuk
+   ditinjau, aktif sesudah disetujui. Berkas yang memuat password, OTP, atau kunci ditolak.
+2. Skill aktif dibaca utuh oleh role saat bekerja (tugas biasa dan kerja di aplikasi). Bukan izin.
+3. Skill organisasi (diunggah admin, dipakai role yang punya akun aplikasinya); skill role menang bila bertentangan.
+4. Menyusul: zip atau GitHub, skrip di ruang kerja, dan pasang lewat manajer atau WhatsApp (0.23b).
 
 ### 0.20 Pilihan konfirmasi di setiap tugas (8 Desember 2026, diminta pengguna)
 
