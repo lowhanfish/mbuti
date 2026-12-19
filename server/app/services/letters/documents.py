@@ -5,6 +5,7 @@ PDF-nya (kontrak 18.1–18.2). Pembuatan berkas berjalan di worker, di luar tran
 
 import asyncio
 import logging
+import re
 import uuid
 from zoneinfo import ZoneInfo
 
@@ -132,10 +133,22 @@ async def assign_number(session: AsyncSession, document: ResultDocument) -> None
     document.needs_render = True
 
 
+REGIONAL = re.compile(
+    r"^(?P<office>(DINAS|BADAN|SEKRETARIAT|INSPEKTORAT|KECAMATAN|SATUAN)\b.*?)\s+"
+    r"(?P<region>(KABUPATEN|KOTA|PROVINSI)\s+.+)$"
+)
+
+
 async def _lines(session: AsyncSession, document: ResultDocument) -> tuple[str, ...]:
     organization = await session.get(Organization, document.organization_id)
     website = organization.website.split("://", 1)[-1].rstrip("/")
-    lines = (organization.name.upper(), organization.address, website)
+    name = organization.name.upper()
+    # Kop dinas: nama pemerintah daerah di baris tersendiri, di atas nama perangkat daerahnya
+    if found := REGIONAL.match(name):
+        name_lines = (f"PEMERINTAH {found['region']}", found["office"])
+    else:
+        name_lines = (name,)
+    lines = (*name_lines, organization.address, website)
     return tuple(line for line in lines if line)
 
 

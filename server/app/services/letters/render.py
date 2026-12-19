@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from docx import Document
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
@@ -27,7 +28,11 @@ MAC_SOFFICE = "/Applications/LibreOffice.app/Contents/MacOS/soffice"
 MAX_LETTERHEAD_HEIGHT_CM = 5
 # Gambar yang lebarnya kurang dari ini kali tingginya adalah logo, bukan kop utuh
 BANNER_RATIO = 2.5
-LOGO_HEIGHT_CM = 2.4
+LOGO_HEIGHT_CM = 2.8
+# Piksel seterang ini pada logo dianggap latar, agar tidak tercetak sebagai kotak abu-abu
+WHITE_FROM = 242
+# Ukuran huruf kop: baris instansi (huruf besar), dan baris alamat di bawahnya
+HEAD_PT, HEAD_NAME_PT, CONTACT_PT = 12.5, 13, 9.5
 
 
 @dataclass
@@ -119,20 +124,20 @@ class _Writer:
         """Logo di kiri, nama dan alamat instansi di tengah sisanya."""
         table = self.document.add_table(rows=1, cols=2)
         left, right = table.rows[0].cells
-        side = 3.0
+        side = 2.6
         table.autofit = False
         # LibreOffice membaca lebar kolom dari grid tabel, Word dari selnya
         for column, width in zip(table.columns, (side, self.width - side), strict=True):
             column.width = Cm(width)
         left.width, right.width = Cm(side), Cm(self.width - side)
-        picture = left.paragraphs[0].add_run().add_picture(io.BytesIO(head.image))
-        ratio = min(Cm(LOGO_HEIGHT_CM) / picture.height, Cm(side - 0.4) / picture.width)
+        for cell in (left, right):
+            cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+        picture = left.paragraphs[0].add_run().add_picture(io.BytesIO(_whitened(head.image)))
+        ratio = min(Cm(LOGO_HEIGHT_CM) / picture.height, Cm(side - 0.6) / picture.width)
         picture.width, picture.height = int(picture.width * ratio), int(picture.height * ratio)
-        for number, text in enumerate(head.lines):
+        for number in range(len(head.lines)):
             paragraph = right.paragraphs[0] if number == 0 else right.add_paragraph()
-            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            paragraph.paragraph_format.space_after = 0
-            paragraph.add_run(text).bold = number == 0
+            _head_line(paragraph, head.lines, number)
 
     def head(self, head: Head) -> None:
         if head.image and head.lines and _is_logo(head.image):
@@ -147,15 +152,45 @@ class _Writer:
                 )
             self.document.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
         else:
-            for number, text in enumerate(head.lines):
-                self.line(text, "center", bold=number == 0)
+            for number in range(len(head.lines)):
+                _head_line(self.document.add_paragraph(), head.lines, number)
         if head.image or head.lines:
-            _bottom_border(self.line("", "center"))
+            border = self.line("", "center")
+            _bottom_border(border)
+            border.paragraph_format.space_after = Pt(8)
 
 
 def _is_logo(data: bytes) -> bool:
     with Image.open(io.BytesIO(data)) as image:
         return image.width < image.height * BANNER_RATIO
+
+
+def _head_line(paragraph, lines: tuple[str, ...], number: int) -> None:
+    """
+    Susunan kop dinas: baris huruf besar di atas adalah nama instansi (yang terbawah paling
+    menonjol), sisanya alamat dan laman dengan huruf kecil.
+    """
+    titles = next((i for i, line in enumerate(lines) if not line.isupper()), len(lines)) or 1
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    paragraph.paragraph_format.space_after = 0
+    paragraph.paragraph_format.line_spacing = 1
+    run = paragraph.add_run(lines[number])
+    run.bold = number < titles
+    last = number == titles - 1
+    run.font.size = Pt(CONTACT_PT if number >= titles else HEAD_NAME_PT if last else HEAD_PT)
+
+
+def _whitened(data: bytes) -> bytes:
+    with Image.open(io.BytesIO(data)) as source:
+        image = source.convert("RGBA")
+    flat = Image.new("RGBA", image.size, "white")
+    flat.alpha_composite(image)
+    flat = flat.convert("RGB")
+    light = flat.convert("L").point(lambda v: 255 if v >= WHITE_FROM else 0)
+    flat.paste("white", mask=light)
+    buffer = io.BytesIO()
+    flat.save(buffer, "PNG")
+    return buffer.getvalue()
 
 
 def _bottom_border(paragraph) -> None:
