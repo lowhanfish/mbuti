@@ -166,3 +166,22 @@ class ProposalCreate(RequestModel):
 class ProposalDecision(RequestModel):
     decision: Literal["approved", "revise", "rejected"]
     note: str = Field(default="", max_length=1000)
+
+
+class SkillUpload(RequestModel):
+    filename: str = Field(min_length=4, max_length=160)
+    content: str = Field(min_length=1, max_length=30_000)
+
+
+class UploadedSkillItem(BaseModel):
+    id: str
+    name: str
+    description: str
+    body: str
+    filename: str
+    version: str
+    license: str
+    flags: list[dict]
+    status: str
+    created_at: datetime.datetime
+    approved_at: datetime.datetime | None

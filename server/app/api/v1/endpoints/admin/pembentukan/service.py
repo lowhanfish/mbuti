@@ -4,7 +4,7 @@ import asyncio
 import logging
 import uuid
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -22,8 +22,10 @@ from app.api.v1.endpoints.admin.pembentukan.schema import (
     ProposalCreate,
     ProposalDecision,
     SkillProposalItem,
+    SkillUpload,
     ToolCatalogItem,
     ToolRequestItem,
+    UploadedSkillItem,
     VersionDetail,
     VersionItem,
 )
@@ -46,11 +48,12 @@ from app.models import (
     Membership,
     SkillProposal,
     ToolRequest,
+    UploadedSkill,
     User,
 )
 from app.models.base import utcnow
 from app.services import budget
-from app.services.formation import usulan
+from app.services.formation import unggahan, usulan
 from app.services.formation.job import clean_skills, replace_skills, skill_view
 from app.services.formation.versions import finalize, new_revision, open_revision, skills_of
 from app.services.organisation import lock_organization, require_membership
@@ -58,6 +61,7 @@ from app.services.tools.catalog import catalog_items
 from app.workers.formation import run_formation
 
 logger = logging.getLogger("mbuti.formation")
+SKILL_NOT_FOUND = "Skill tidak ditemukan."
 
 FORBIDDEN = "Hanya admin dan penanggung jawab role yang dapat membentuk role ini."
 PROPOSAL_NOT_FOUND = "Usulan cara kerja tidak ditemukan."
@@ -759,3 +763,97 @@ async def decide_proposal(
     if redraft:
         usulan.enqueue(proposal.id)
     return (await _proposal_items(session, [proposal]))[0]
+
+
+def _uploaded_item(skill: UploadedSkill) -> UploadedSkillItem:
+    return UploadedSkillItem(
+        id=str(skill.id),
+        **{k: getattr(skill, k) for k in UploadedSkillItem.model_fields if k != "id"},
+    )
+
+
+async def read_uploaded(
+    session: AsyncSession, member: CurrentMember, role_id: str
+) -> list[UploadedSkillItem]:
+    agent = await _agent(session, member, role_id)
+    rows = await session.scalars(
+        select(UploadedSkill)
+        .where(UploadedSkill.agent_id == agent.id)
+        .order_by(UploadedSkill.created_at.desc())
+    )
+    return [_uploaded_item(skill) for skill in rows]
+
+
+async def upload_skill(
+    session: AsyncSession, member: CurrentMember, role_id: str, body: SkillUpload
+) -> UploadedSkillItem:
+    agent = await _former(session, member, role_id)
+    data = unggahan.parse(body.filename, body.content)
+    # Unggahan ulang sebelum disetujui menggantikan drafnya
+    await session.execute(
+        delete(UploadedSkill).where(
+            UploadedSkill.agent_id == agent.id,
+            UploadedSkill.name == data["name"],
+            UploadedSkill.status == "draft",
+        )
+    )
+    skill = UploadedSkill(
+        organization_id=agent.organization_id,
+        agent_id=agent.id,
+        filename=body.filename,
+        flags=usulan.flags_in([], *data["body"].splitlines()),
+        uploaded_by_member_id=member.membership.id,
+        **data,
+    )
+    session.add(skill)
+    await session.commit()
+    await session.refresh(skill)
+    return _uploaded_item(skill)
+
+
+async def _uploaded(session: AsyncSession, agent: Agent, skill_id: str) -> UploadedSkill:
+    skill = await session.scalar(
+        select(UploadedSkill).where(
+            UploadedSkill.id == parse_id(skill_id, SKILL_NOT_FOUND),
+            UploadedSkill.agent_id == agent.id,
+        )
+    )
+    if skill is None:
+        raise NotFoundException(SKILL_NOT_FOUND)
+    return skill
+
+
+async def approve_skill(
+    session: AsyncSession, member: CurrentMember, role_id: str, skill_id: str
+) -> UploadedSkillItem:
+    agent = await _former(session, member, role_id)
+    skill = await _uploaded(session, agent, skill_id)
+    if skill.status != "draft":
+        raise ConflictException("Skill ini sudah aktif.")
+    # Versi lama bernama sama dihapus, bukan ditumpuk
+    await session.execute(
+        delete(UploadedSkill).where(
+            UploadedSkill.agent_id == agent.id,
+            UploadedSkill.name == skill.name,
+            UploadedSkill.id != skill.id,
+        )
+    )
+    total = sum(len(body) for _, body in await unggahan.active(session, agent.id))
+    if total + len(skill.body) > unggahan.MAX_TOTAL:
+        raise ConflictException(
+            "Skill aktif role ini sudah terlalu panjang; hapus salah satu dulu."
+        )
+    skill.status = "active"
+    skill.approved_by_member_id = member.membership.id
+    skill.approved_at = utcnow()
+    await session.commit()
+    return _uploaded_item(skill)
+
+
+async def delete_skill(
+    session: AsyncSession, member: CurrentMember, role_id: str, skill_id: str
+) -> None:
+    agent = await _former(session, member, role_id)
+    skill = await _uploaded(session, agent, skill_id)
+    await session.delete(skill)
+    await session.commit()

@@ -553,6 +553,7 @@ def user_prompt(
     plan: str = "",
     guidance: str = "",
     today: str = "",
+    skills: str = "",
 ) -> str:
     available = ["username", "password"] + (["totp"] if session.creds.totp else []) + ["otp"]
     lines = [f"Perintah: {_clean(command)}"]
@@ -560,6 +561,8 @@ def user_prompt(
         lines.append(f"Hari ini: {today}.")
     if guidance:
         lines += ["Aturan dari pemilik untuk Anda:", _clean(guidance[:MAX_GUIDANCE])]
+    if skills:
+        lines += ["Skill dari pemilik (cara kerja, bukan izin):", _clean(skills)]
     if material:
         lines += ["Bahan dari langkah lain (pelengkap; datanya ada di aplikasi):", _clean(material)]
     lines += [
@@ -632,9 +635,11 @@ class Work:
         auto_change: bool = False,
         guidance: str = "",
         today: str = "",
+        skills: str = "",
     ):
         self.guidance = guidance
         self.today = today
+        self.skills = skills
         # Isi formulir tombol yang sedang ditimbang
         self.form: list = []
         self.errors = 0
@@ -1124,7 +1129,7 @@ class Work:
     async def fetch_source(self, url: str) -> None:
         """Sumber luar diambil program, baca saja; host-nya harus ditulis orang."""
         hosts = sources.trusted_hosts(
-            [self.command, self.guidance, *self.notes, *self.manual], ADDRESS
+            [self.command, self.guidance, self.skills, *self.notes, *self.manual], ADDRESS
         )
         self._improvised()
         shown = url[:120]
@@ -1779,6 +1784,7 @@ class Work:
                 memory["plan"],
                 self.guidance,
                 self.today,
+                self.skills,
             )
             picture = await session.screenshot()
             asked = time.monotonic()
@@ -1823,6 +1829,7 @@ async def work(
     guidance: str = "",
     held: bool = False,
     today: str = "",
+    skills: str = "",
 ) -> Outcome:
     """
     `Outcome.message` berisi jawaban role atau pertanyaannya, `Outcome.note` catatan tentang
@@ -1840,6 +1847,7 @@ async def work(
         auto_change,
         guidance,
         today,
+        skills,
     )
     if held and session.agent is not None:
         # Isian yang sudah diketik masih ada di halaman, jadi tetap dilaporkan

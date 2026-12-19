@@ -10,6 +10,7 @@ from app.models.agent import (
     FlowPosition,
     SkillProposal,
     ToolRequest,
+    UploadedSkill,
 )
 from app.models.akuntabilitas import (
     ApprovalRecord,
@@ -105,6 +106,7 @@ __all__ = [
     "TaskStep",
     "SkillProposal",
     "ToolRequest",
+    "UploadedSkill",
     "Unit",
     "User",
     "UserTwoFactor",

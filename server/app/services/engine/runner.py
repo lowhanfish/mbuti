@@ -37,7 +37,7 @@ from app.services.engine.prompts import (
     user_prompt,
 )
 from app.services.engine.web import number_sources, public_query, searches_today, should_search
-from app.services.formation import usulan
+from app.services.formation import unggahan, usulan
 from app.services.knowledge.scope import visible_to
 from app.services.knowledge.search import Hit, rank_chunks, reference_order, to_hit, tokenize
 from app.services.letters.content import NO_RULES_LETTER, asks_for_letter, clean_letter
@@ -323,6 +323,7 @@ async def run_agent(
             (skill.name, [step["text"] for step in skill.steps])
             for skill in await usulan.learned(session, agent)
         ],
+        uploaded=await unggahan.active(session, agent.id),
     )
     labelled = [
         (spec["label"], inputs[spec["key"]]) for spec in agent.input_spec if inputs.get(spec["key"])

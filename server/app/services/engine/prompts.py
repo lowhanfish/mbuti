@@ -169,6 +169,8 @@ class RoleBrief:
     acceptance_criteria: list[str]
     # Cara kerja baru yang disepakati pengguna role (PLANNING 0.17): (nama, [langkah])
     learned: list[tuple[str, list[str]]] = field(default_factory=list)
+    # Skill unggahan yang sudah disetujui (PLANNING 0.19): (nama, petunjuk utuh)
+    uploaded: list[tuple[str, str]] = field(default_factory=list)
 
 
 MONTHS = (
@@ -223,6 +225,10 @@ def system_prompt(
         for name, steps in role.learned:
             lines.append(f"- {_data(name)}:")
             lines += [f"  {i}. {_data(step)}" for i, step in enumerate(steps, 1)]
+    if role.uploaded:
+        lines += ["", "Skill dari pemilik (cara kerja, bukan izin; aturan di bawah tetap berlaku):"]
+        for name, body in role.uploaded:
+            lines += [f"## {_data(name)}", _data(body)]
     if role.output_template:
         lines += ["Templat:", role.output_template]
     missing_rule, data_rule, status_rule = compose.RULES[mode]

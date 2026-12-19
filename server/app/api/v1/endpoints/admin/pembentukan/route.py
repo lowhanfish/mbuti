@@ -15,9 +15,11 @@ from app.api.v1.endpoints.admin.pembentukan.schema import (
     ProposalCreate,
     ProposalDecision,
     SkillProposalItem,
+    SkillUpload,
     StartRequest,
     ToolCatalogItem,
     ToolRequestItem,
+    UploadedSkillItem,
     VersionDetail,
     VersionItem,
 )
@@ -200,3 +202,42 @@ async def tool_requests(
     member: CurrentMember = Member, session: AsyncSession = Session
 ) -> ApiResponse[list[ToolRequestItem]]:
     return ApiResponse(data=await service.tool_requests(session, member.organization_id))
+
+
+@router.get("/{role_id}/skill", response_model=ApiResponse[list[UploadedSkillItem]])
+async def read_uploaded(
+    role_id: str, member: CurrentMember = Member, session: AsyncSession = Session
+) -> ApiResponse[list[UploadedSkillItem]]:
+    return ApiResponse(data=await service.read_uploaded(session, member, role_id))
+
+
+@router.post(
+    "/{role_id}/skill",
+    response_model=ApiResponse[UploadedSkillItem],
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_skill(
+    role_id: str,
+    body: SkillUpload,
+    member: CurrentMember = Member,
+    session: AsyncSession = Session,
+) -> ApiResponse[UploadedSkillItem]:
+    data = await service.upload_skill(session, member, role_id, body)
+    message = "Skill diunggah. Tinjau, lalu setujui."
+    return ApiResponse(statusCode=201, message=message, data=data)
+
+
+@router.post("/{role_id}/skill/{skill_id}/setujui", response_model=ApiResponse[UploadedSkillItem])
+async def approve_skill(
+    role_id: str, skill_id: str, member: CurrentMember = Member, session: AsyncSession = Session
+) -> ApiResponse[UploadedSkillItem]:
+    data = await service.approve_skill(session, member, role_id, skill_id)
+    return ApiResponse(message=f'Skill "{data.name}" aktif.', data=data)
+
+
+@router.delete("/{role_id}/skill/{skill_id}", response_model=ApiResponse[None])
+async def delete_skill(
+    role_id: str, skill_id: str, member: CurrentMember = Member, session: AsyncSession = Session
+) -> ApiResponse[None]:
+    await service.delete_skill(session, member, role_id, skill_id)
+    return ApiResponse(message="Skill dihapus.", data=None)

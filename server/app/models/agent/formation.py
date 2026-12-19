@@ -191,6 +191,44 @@ class ToolRequest(Base):
     created_at = created_at()
 
 
+class UploadedSkill(Base):
+    """
+    Skill berupa berkas `.md` yang diunggah manusia untuk sebuah role (PLANNING 0.19). Dibaca
+    tanpa dijalankan, ditinjau dulu, dan setelah aktif dibaca utuh setiap role bekerja. Bukan izin.
+    """
+
+    __tablename__ = "uploaded_skills"
+    __table_args__ = (CheckConstraint("status IN ('draft', 'active')", name="status"),)
+
+    id = uuid_pk()
+    organization_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    agent_id = Column(
+        UUID(as_uuid=True), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name = Column(String(120), nullable=False)
+    description = Column(String(600), nullable=False, default="")
+    body = Column(Text, nullable=False)
+    filename = Column(String(160), nullable=False, default="")
+    version = Column(String(40), nullable=False, default="")
+    license = Column(String(120), nullable=False, default="")
+    # Kalimat yang perlu diperiksa sebelum disetujui: [{text, why}]
+    flags = Column(JSONB, nullable=False, default=list)
+    status = Column(String(10), nullable=False, default="draft")
+    uploaded_by_member_id = Column(
+        UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True
+    )
+    approved_by_member_id = Column(
+        UUID(as_uuid=True), ForeignKey("memberships.id", ondelete="SET NULL"), nullable=True
+    )
+    approved_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = created_at()
+
+
 class SkillProposal(Base):
     """
     Usulan cara kerja baru untuk sebuah role (PLANNING 0.17): disusun AI dari alat yang ada, dan

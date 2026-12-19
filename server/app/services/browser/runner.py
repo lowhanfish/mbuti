@@ -51,6 +51,7 @@ from app.services.engine.dispatch import enqueue_task
 from app.services.engine.execution import store_result_in
 from app.services.engine.prompts import local_date_and_zone
 from app.services.engine.runner import Caller, RunResult, generate_with_fallback
+from app.services.formation import unggahan
 from app.services.knowledge import storage
 from app.services.knowledge.scope import visible_to
 from app.services.knowledge.search import Hit, rank_chunks, reference_order, to_hit, tokenize
@@ -300,6 +301,7 @@ class Job:
     auto_change: bool = False
     # Instruksi role: aturan dari pemilik yang ikut dibaca saat bekerja
     guidance: str = ""
+    skills: str = ""
     # Tanggal setempat organisasi, supaya "hari ini" tidak ditebak model
     today: str = ""
 
@@ -394,6 +396,7 @@ async def _claim(sessions: Sessions, run_id: uuid.UUID, holder: bool = False) ->
                 rules={n.button_key: n.verdict for n in notes if n.button_key},
                 auto_change=account.change_mode == "auto",
                 guidance=(agent.instructions or "").strip(),
+                skills=unggahan.as_text(await unggahan.active(session, agent.id)),
                 today=await _today(session, run.organization_id),
             )
             await session.commit()
@@ -564,6 +567,7 @@ async def _work(browser: Session, job: Job, hooks: DbHooks, ask, manual, held: b
             job.guidance,
             held=held,
             today=job.today,
+            skills=job.skills,
         )
     except Stop as stop:
         await hooks.event(stop.message, "failed", None, await browser.screenshot())

@@ -6,6 +6,7 @@ from app.models.agent.formation import (
     AgentSkill,
     SkillProposal,
     ToolRequest,
+    UploadedSkill,
 )
 from app.models.agent.relation import AgentRelation
 
@@ -19,4 +20,5 @@ __all__ = [
     "FlowPosition",
     "SkillProposal",
     "ToolRequest",
+    "UploadedSkill",
 ]

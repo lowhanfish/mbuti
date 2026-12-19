@@ -97,6 +97,11 @@ ACTIONS: dict[tuple[str, str], Action | None] = {
         "role.cara_kerja", "Memutuskan usulan cara kerja role"
     ),
     ("POST", "/role/{role_id}/pembentukan/final"): Action("role.final", "Mem-Final versi role"),
+    ("POST", "/role/{role_id}/skill"): Action("skill.unggah", "Mengunggah skill role"),
+    ("POST", "/role/{role_id}/skill/{skill_id}/setujui"): Action(
+        "skill.setujui", "Menyetujui skill role"
+    ),
+    ("DELETE", "/role/{role_id}/skill/{skill_id}"): Action("skill.hapus", "Menghapus skill role"),
     ("POST", "/role/{role_id}/versi/{version_id}/pulihkan"): Action(
         "role.pulihkan", "Memulihkan versi role"
     ),
