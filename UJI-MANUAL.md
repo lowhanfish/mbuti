@@ -80,5 +80,4 @@ Urut dari yang paling penting. Centang di bagian asalnya sesudah selesai.
 - [ ] D4. Surat dan spreadsheet dengan aturan atau berkas asli (mis. CSV), pada mode selain Dari data.
 - [ ] D5. Pencarian internet (dulu terhalang kuota).
 
-**Jangan diuji pada data asli:** brankas *mengubah data: otomatis* masih menekan tombol hapus tanpa bertanya
-(belum dibereskan, `PLANNING.md` 0.24). Biarkan akun uji pada *tanya dulu*.
+Brankas *mengubah data: otomatis* sejak 19 Desember tetap bertanya sebelum menghapus (diuji dengan aplikasi tiruan).

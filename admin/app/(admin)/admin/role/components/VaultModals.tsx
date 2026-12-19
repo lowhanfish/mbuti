@@ -230,7 +230,7 @@ const MODE_OPTIONS: Record<"access" | "change", Record<VaultMode, { label: strin
   },
   change: {
     ask: { label: "Tanya dulu", hint: "Setiap tombol kirim, simpan, atau hapus menunggu persetujuan." },
-    auto: { label: "Otomatis", hint: "Role langsung menekan tombol yang mengubah data. Pembayaran tetap tidak didukung." },
+    auto: { label: "Otomatis", hint: "Role langsung menekan tombol kirim atau simpan. Menghapus tetap ditanyakan; pembayaran tidak didukung." },
   },
 };
 

@@ -988,8 +988,9 @@ class Work:
             raise Refused(SKIPPED)
         if self.learning and (risk != "none" or self.rules.get(key) == "change"):
             raise Refused(LEARNING_NO_SEND)
-        granted = bool(self.memory.get("change_granted")) and risk != "delete"
-        allowed = self._approved_for(key) or self.auto_change or granted
+        # Menghapus selalu ditanyakan, juga pada brankas "mengubah data: otomatis"
+        granted = bool(self.memory.get("change_granted")) or self.auto_change
+        allowed = self._approved_for(key) or (granted and risk != "delete")
         if risk == "submit" and not allowed and _cannot_submit(element):
             # Dinilai mengubah data, tetapi bukan pengirim formulir: ditekan dengan penjaga
             # tertutup. Izin baru diminta bila memang ada yang hendak terkirim.
@@ -1269,7 +1270,7 @@ class Work:
             if step is not None:
                 await self.finish_step(step)
             return None
-        if effect != "baca" and not self.auto_change:
+        if effect == "hapus" or (effect != "baca" and not self.auto_change):
             raise Refused(
                 "Untuk mengubah atau menghapus, tekan tombolnya lewat nomor elemen agar bisa "
                 "disetujui pemilik; bila tidak terdaftar, tanya pemilik."

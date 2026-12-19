@@ -1163,8 +1163,8 @@ melarang akses otomatis. Karena itu bawaannya *tanya dulu*.
 - Tanya dulu untuk akses: sebelum peramban dibuka, role minta izin lewat persetujuan tugas ("Boleh saya akses
   e-Kinerja untuk mengerjakan tugas ...?"), yang juga dikirim ke WhatsApp. Satu izin berlaku untuk seluruh putaran;
   menolak menghentikan tugas.
-- Mengubah data otomatis: tombol kirim, simpan, dan hapus ditekan tanpa persetujuan; pembayaran tetap tidak, dan
-  tombol tanpa nama tetap ditanyakan fungsinya.
+- Mengubah data otomatis: tombol kirim dan simpan ditekan tanpa persetujuan; menghapus selalu ditanyakan (sejak 19
+  Desember), pembayaran tetap tidak, dan tombol tanpa nama tetap ditanyakan fungsinya.
 - Hanya penanggung jawab role yang menyimpan akun itu yang boleh memilih *otomatis*, dengan kode verifikasi dua
   langkah. Penanggung jawab, pemilik, atau admin boleh mencabutnya kapan saja tanpa kode. Saat penanggung jawab
   berganti dan akun dikonfirmasi, pilihan kembali ke *tanya dulu*.
@@ -1771,7 +1771,7 @@ aturan otomatis (0.23f).
 - [x] Halaman Manajer (disepakati 14 Desember): satu percakapan tanpa sesi; 30 pesan terakhir, yang lebih lama lewat
       tombol *Lihat pesan sebelumnya* atau gulir ke atas; pembatas tanggal. Menyusul bila terasa perlu: pencarian, dan
       strip berisi yang masih menunggu persetujuan.
-- [ ] Brankas *mengubah data: otomatis* juga menekan tombol hapus tanpa bertanya.
+- [x] Brankas *mengubah data: otomatis* tidak lagi menghapus tanpa bertanya (19 Desember).
 - [ ] Periksa isian (UJI COBA) ganda di e-Kinerja dari dua tugas 11 Desember.
 - [x] Rantai Multimedia di-commit dan di-push (13 Desember). Sebelum itu ditutup: program dari ruang kerja
       (transkrip, ffmpeg) dijalankan di luar pembatas, transkrip bisa memakai ruang kerja organisasi lain, dan lampiran

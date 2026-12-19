@@ -36,7 +36,7 @@ def app():
         yield server
 
 
-async def command(app, script, hooks=None, *, memory=None, rules=None, text=COMMAND):
+async def command(app, script, hooks=None, *, memory=None, rules=None, text=COMMAND, auto=False):
     hooks = hooks or FakeHooks()
     model = ScriptedModel(*script)
     async with open_session(credentials(app), hooks, captures=True) as browser:
@@ -49,6 +49,7 @@ async def command(app, script, hooks=None, *, memory=None, rules=None, text=COMM
             ["Pencarian pegawai ada di menu Data Pegawai."],
             rules,
             memory,
+            auto,
         )
     return outcome, model, hooks
 
@@ -108,6 +109,12 @@ async def test_a_delete_waits_for_approval_and_happens_once(app):
         app, (*PROFILE, ("click", "Hapus pegawai", "", "", "hapus"), *DONE), memory=memory
     )
     assert app.deleted == ["3"] and live.ALREADY_SENT in model.prompts[-1]
+
+
+async def test_automatic_vault_mode_still_asks_before_deleting(app):
+    delete = ("click", "Hapus pegawai", "", "", "hapus")
+    outcome, _, _ = await command(app, (*PROFILE, delete), auto=True)
+    assert outcome.status == "waiting_approval" and app.deleted == []
 
 
 async def test_learning_mode_never_presses_a_sending_button(app):
